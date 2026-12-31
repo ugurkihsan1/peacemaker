@@ -11,7 +11,10 @@ const BG=Color("#0b2a33")
 var g
 var stage
 var root: VBoxContainer
-var header: HBoxContainer
+var header: VBoxContainer
+var controls: HBoxContainer
+var card_scroll: ScrollContainer
+var rendered_mode=""
 var time_label: Label
 var resource_label: Label
 var clock: ProgressBar
@@ -51,7 +54,7 @@ func style(bg:Color,radius:int=9) -> StyleBoxFlat:
 
 func make_theme() -> Theme:
 	var t=Theme.new()
-	t.default_font_size=16
+	t.default_font_size=21
 	t.set_color("font_color","Label",INK)
 	t.set_color("font_color","Button",INK)
 	t.set_color("font_hover_color","Button",INK)
@@ -82,7 +85,7 @@ func hbox(parent:Node,gap:int=8) -> HBoxContainer:
 func label(parent:Node,value:String,sz:int=16,color:Color=INK) -> Label:
 	var l=Label.new()
 	l.text=value
-	l.add_theme_font_size_override("font_size",sz)
+	l.add_theme_font_size_override("font_size",maxi(20,sz))
 	l.add_theme_color_override("font_color",color)
 	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(l)
@@ -91,7 +94,9 @@ func label(parent:Node,value:String,sz:int=16,color:Color=INK) -> Label:
 func button(parent:Node,value:String,callback:Callable,enabled:bool=true,color:Color=Color("#1d5560")) -> Button:
 	var b=Button.new()
 	b.text=value
-	b.custom_minimum_size.y=40
+	b.custom_minimum_size.y=66
+	if "autowrap_mode" in b:
+		b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	b.disabled=not enabled
 	b.add_theme_stylebox_override("normal",style(color))
 	b.pressed.connect(callback)
@@ -114,33 +119,38 @@ func build_interface() -> void:
 	var head_bg=PanelContainer.new()
 	head_bg.add_theme_stylebox_override("panel",style(BG,0))
 	root.add_child(head_bg)
-	header=hbox(head_bg,8)
-	var hud=vbox(header,3)
-	hud.custom_minimum_size.x=420
-	hud.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var top=hbox(hud,8)
-	time_label=label(top,"",16,SUN)
-	time_label.custom_minimum_size.x=145
+	header=vbox(head_bg,6)
+	var top=hbox(header,8)
+	time_label=label(top,"",21,SUN)
+	time_label.custom_minimum_size.x=160
 	clock=ProgressBar.new()
 	clock.show_percentage=false
-	clock.custom_minimum_size=Vector2(230,10)
+	clock.custom_minimum_size=Vector2(84,10)
 	clock.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	top.add_child(clock)
-	resource_label=label(hud,"",16)
+	var resources_row=hbox(header,8)
+	resource_label=label(resources_row,"",21)
+	resource_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var help_btn=button(resources_row,"?",show_help)
+	help_btn.custom_minimum_size=Vector2(66,66)
+	help_btn.tooltip_text="Nasıl oynanır?"
+	var new_btn=button(resources_row,"Yeni",func():restart_dialog.popup_centered())
+	new_btn.custom_minimum_size=Vector2(78,66)
+	new_btn.tooltip_text="Yeni oyun"
+	controls=hbox(header,6)
 	for speed_value in [0.0,1.0,2.0]:
 		var caption="Ⅱ" if speed_value==0 else "%dx" % int(speed_value)
-		var b=button(header,caption,func():g.speed=speed_value;update_hud())
-		b.custom_minimum_size.x=46
+		var b=button(controls,caption,func():g.speed=speed_value;update_hud())
+		b.custom_minimum_size=Vector2(66,66)
 		b.toggle_mode=true
 		b.tooltip_text="Duraklat" if speed_value==0 else "Normal hız" if speed_value==1 else "İki kat hız"
 		speed_buttons[speed_value]=b
-	command_button=button(header,"Boştakilere iş ver",auto_command)
-	molotov_button=button(header,"Molotof",toggle_molotov)
-	button(header,"?",show_help).tooltip_text="Nasıl oynanır?"
-	button(header,"Yeni",func():restart_dialog.popup_centered()).tooltip_text="Yeni oyun"
+	command_button=flex_button(controls,"İş ver",auto_command)
+	molotov_button=flex_button(controls,"Molotof",toggle_molotov)
 	stage=Stage.new()
 	stage.state=g
 	stage.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	stage.size_flags_stretch_ratio=1.25
 	stage.character_clicked.connect(select_character)
 	stage.room_clicked.connect(select_room)
 	stage.zombie_clicked.connect(focus_zombie)
@@ -154,7 +164,11 @@ func build_interface() -> void:
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	status.custom_minimum_size.y=20
 	panel=ScrollContainer.new()
-	panel.custom_minimum_size.y=256
+	panel.custom_minimum_size.y=280
+	panel.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	panel.size_flags_stretch_ratio=1.0
+	panel.follow_focus=true
+	panel.scroll_deadzone=12
 	panel.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	panel.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
 	root.add_child(panel)
@@ -166,11 +180,13 @@ func build_interface() -> void:
 	panel_body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	help_dialog=AcceptDialog.new()
 	help_dialog.title="Nasıl oynanır?"
+	help_dialog.dialog_autowrap=true
 	help_dialog.dialog_text="• Beş kişi seçip yola çık. Birine tıkla, işini düğmelerden seç ya da karakteri odaya sürükle.\n• Boştakilere iş ver ve Savunmaya! düğmeleri işleri otomatik dağıtır.\n• Her durakta birkaç gece dayan, sonra göç et. Araç kapasitesi insan ve yük sınırını belirler.\n• Çubuklar: sağlık, tokluk, dinçlik, moral. Acıkan yer, yorulan uyur.\n• Dostlar birbirini korur; anlaşamayanlar kavga edebilir.\n• Zombiler çite zarar verir. Çitin arkasındakiler savaşır. Zombiye tıklayarak hedef seç.\n• Çit onarımı malzeme harcar. Silahlar keşifte bulunur; ses yeni zombi çekebilir."
 	help_dialog.get_ok_button().text="Anladım"
 	add_child(help_dialog)
 	restart_dialog=ConfirmationDialog.new()
 	restart_dialog.title="Yeni oyun"
+	restart_dialog.dialog_autowrap=true
 	restart_dialog.dialog_text="Mevcut yolculuğu bırakıp yeni bir ekip seçmek istiyor musun?"
 	restart_dialog.get_ok_button().text="Yeni oyun"
 	restart_dialog.confirmed.connect(func():
@@ -178,9 +194,29 @@ func build_interface() -> void:
 		clear_selection()
 		save_and_refresh())
 	add_child(restart_dialog)
+	resized.connect(update_safe_area)
+	update_safe_area()
+
+func update_safe_area() -> void:
+	# Device safe-area dimensions are in physical pixels; convert to logical canvas units.
+	var padding=Vector4.ZERO
+	if OS.has_feature("mobile"):
+		var screen=DisplayServer.get_display_safe_area()
+		var pixels=Vector2(DisplayServer.window_get_size())
+		if screen.size.x>0 and screen.size.y>0 and pixels.x>0 and pixels.y>0:
+			var ratio=size/pixels
+			padding=Vector4(maxf(0,screen.position.x)*ratio.x,maxf(0,screen.position.y)*ratio.y,maxf(0,pixels.x-screen.end.x)*ratio.x,maxf(0,pixels.y-screen.end.y)*ratio.y)
+	root.offset_left=padding.x
+	root.offset_top=padding.y
+	root.offset_right=-padding.z
+	root.offset_bottom=-padding.w
+	if is_instance_valid(panel_body):
+		for child in panel_body.get_children():
+			if child is GridContainer:
+				child.columns=mini(5,maxi(2,int((root.size.x-26)/225.0)))
 
 func show_help() -> void:
-	help_dialog.popup_centered(Vector2i(660,370))
+	help_dialog.popup_centered_clamped(Vector2i(480,620),0.9)
 
 func clear_selection() -> void:
 	selected_id=""
@@ -273,17 +309,20 @@ func add_card(parent:Node,id:String,mode:String,on:bool,callback:Callable) -> vo
 
 func card_row(parent:Node) -> HBoxContainer:
 	var scroll=ScrollContainer.new()
-	scroll.custom_minimum_size.y=118
+	scroll.custom_minimum_size.y=162
+	scroll.scroll_deadzone=12
+	scroll.follow_focus=true
+	card_scroll=scroll
 	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
 	parent.add_child(scroll)
-	var row=hbox(scroll,5)
+	var row=hbox(scroll,8)
 	row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	return row
 
 func action_grid(columns:int=5) -> GridContainer:
 	var grid=GridContainer.new()
-	grid.columns=columns
+	grid.columns=mini(columns, maxi(2, int((size.x-26)/225.0)))
 	grid.add_theme_constant_override("h_separation",6)
 	grid.add_theme_constant_override("v_separation",6)
 	panel_body.add_child(grid)
@@ -291,7 +330,8 @@ func action_grid(columns:int=5) -> GridContainer:
 
 func action(parent:Node,value:String,cb:Callable,enabled:bool=true) -> Button:
 	var b=flex_button(parent,value,cb,enabled)
-	b.custom_minimum_size.x=115
+	b.custom_minimum_size.x=0
+	b.custom_minimum_size.y=76
 	return b
 
 func make_detail(value:String="") -> Label:
@@ -315,6 +355,10 @@ func panel_key() -> String:
 	return str([s.team.map(func(y):return y.id),rooms,selected_id,selected_room,weapon_transfer,x.get("st",""),x.get("arm",""),affordability])
 
 func refresh_panel() -> void:
+	var old_mode=rendered_mode
+	var horizontal=card_scroll.scroll_horizontal if is_instance_valid(card_scroll) else 0
+	var vertical=panel.scroll_vertical
+	card_scroll=null
 	for child in panel_body.get_children():
 		panel_body.remove_child(child)
 		child.queue_free()
@@ -339,6 +383,13 @@ func refresh_panel() -> void:
 		if selected_id!="" and g.person(selected_id).is_empty():
 			selected_id=""
 		render_team()
+	rendered_mode=s.p
+	if old_mode==rendered_mode and is_instance_valid(card_scroll):
+		card_scroll.set_deferred("scroll_horizontal",horizontal)
+	if old_mode==rendered_mode and rendered_mode=="goc":
+		panel.set_deferred("scroll_vertical",vertical)
+	else:
+		panel.set_deferred("scroll_vertical",0)
 	last_key=panel_key()
 	stage.selected_id=selected_id
 	stage.selected_room=selected_room
@@ -519,19 +570,20 @@ func render_migration() -> void:
 		add_card(row,id,"goc",id in journey.come,func():g.toggle_passenger(id);save_and_refresh())
 	if journey.warn!="":
 		label(panel_body,journey.warn,16,Color("#ff958c"))
-	var loads=hbox(panel_body,10)
+	var loads=vbox(panel_body,6)
 	for item in [["y","Yemek"],["s","Su"],["m","Malzeme"]]:
 		var k=item[0]
 		var l=hbox(loads,5)
-		label(l,"%s %d/%d" % [item[1],journey.l[k],floori(s[k])],15)
-		button(l,"−",func():g.change_load(k,-1);save_and_refresh(),journey.l[k]>0)
-		button(l,"+",func():g.change_load(k,1);save_and_refresh(),journey.l[k]<floori(s[k]) and journey.l.y+journey.l.s+journey.l.m<car.load)
+		var amount=label(l,"%s %d/%d" % [item[1],journey.l[k],floori(s[k])],20)
+		amount.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		button(l,"−",func():g.change_load(k,-1);save_and_refresh(),journey.l[k]>0).custom_minimum_size.x=66
+		button(l,"+",func():g.change_load(k,1);save_and_refresh(),journey.l[k]<floori(s[k]) and journey.l.y+journey.l.s+journey.l.m<car.load).custom_minimum_size.x=66
 	var kept=s.kept.map(func(t):return g.data.ROOM[t].n)
 	label(panel_body,"Yük %d/%d%s" % [journey.l.y+journey.l.s+journey.l.m,car.load," • Araçta: "+", ".join(kept) if kept.size()>0 else ""],16,SUN)
 	if s.car+1<g.data.CAR.size():
 		var next=g.data.CAR[s.car+1]
 		flex_button(panel_body,"%s hazırla • %d malzeme • %d kişi, %d yük" % [next.n,next.c,next.seat,next.load],func():g.upgrade_car();save_and_refresh(),s.m>=next.c)
-	var ways=hbox(panel_body)
+	var ways=vbox(panel_body)
 	for way in journey.way:
 		var w=way
 		flex_button(ways,"%s\n%s" % [g.data.PLACE[w].n,g.data.PLACE[w].r],func():g.migrate(w);save_and_refresh(),true,HOT)
@@ -554,7 +606,8 @@ func update_hud() -> void:
 	time_label.text="PEACEMAKER" if s.p=="sec" else "Göç" if s.p=="goc" else "Yolculuk bitti" if s.p=="son" else "%s %d/%d%s" % [
 		"Gece" if s.night else "Gün",s.day,g.pl().days," · "+g.data.EVT[g.ev()][0] if g.ev()!="sakin" else ""]
 	clock.visible=playing
-	resource_label.text="Kapıdakiler" if s.p=="sec" else "%d yemek     %d su     %d malzeme" % [floori(s.y),floori(s.s),floori(s.m)]
+	controls.visible=playing
+	resource_label.text="Kapıdakiler" if s.p=="sec" else "%d yemek  ·  %d su  ·  %d malzeme" % [floori(s.y),floori(s.s),floori(s.m)]
 	clock.max_value=g.NIGHT if s.night else g.DAY
 	clock.value=clock.max_value-s.get("t",0)
 	for value in speed_buttons:
@@ -563,7 +616,7 @@ func update_hud() -> void:
 		b.set_pressed_no_signal(value==g.speed)
 	command_button.visible=playing and s.guest.is_empty() and s.gang.is_empty()
 	if playing:
-		command_button.text="Savunmaya!" if s.night or s.t>g.DAY-16 else "Boştakilere iş ver (%d)" % g.idle().size()
+		command_button.text="Savunma!" if s.night or s.t>g.DAY-16 else "İş ver (%d)" % g.idle().size()
 		command_button.disabled=not s.night and s.t<=g.DAY-16 and g.idle().is_empty()
 	molotov_button.visible=playing and s.night and s.get("mol",0)>0 and s.get("mn",0)<2
 	if molotov_button.visible:
