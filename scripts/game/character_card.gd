@@ -1,54 +1,119 @@
 extends Button
-## A compact portrait/status button with native Godot drag-and-drop.
-var record: Dictionary={}
-var cdata: Dictionary={}
+## Touch-friendly roster tile. Only active gameplay cards can be dragged.
+var record: Dictionary = {}
+var cdata: Dictionary = {}
 var portrait: Texture2D
 var model
-var mode="sec"
-var active=false
+var mode = "sec"
+var active = false
+var compact = false
+var transferring = false
+var weapon_button: Button
+signal weapon_pressed(id: String)
+const WEAPONS={
+	"balta":preload("res://assets/hud/axe.svg"),
+	"tabanca":preload("res://assets/hud/pistol.svg"),
+	"tufek":preload("res://assets/hud/rifle.svg")
+}
+
+const TEXT = Color("#f4f2e8")
+const SECONDARY = Color("#bfd1d1")
+const GOLD = Color("#ffd18c")
+const MINT = Color("#85dbbd")
+const METER_COLORS = [Color("#ef9189"), GOLD, Color("#77c7e4"), MINT]
 
 func _ready() -> void:
-	custom_minimum_size=Vector2(124,150)
-	mouse_filter=Control.MOUSE_FILTER_STOP
-	focus_mode=Control.FOCUS_ALL
+	custom_minimum_size.y = 82 if mode == "sec" else 96 if compact else 142
+	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	focus_mode = Control.FOCUS_ALL
+	clip_contents = true
+	if mode=="oyun":
+		custom_minimum_size.y=116
+		if record.arm in WEAPONS:
+			weapon_button=Button.new()
+			weapon_button.icon=WEAPONS[record.arm]
+			weapon_button.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			weapon_button.tooltip_text=model.data.ARM[record.arm].n+" · Aktar"
+			weapon_button.accessibility_name=weapon_button.tooltip_text
+			for state in ["normal","hover","pressed","disabled"]:
+				var box=StyleBoxFlat.new()
+				box.set_corner_radius_all(9)
+				box.bg_color=Color("#112930") if state in ["normal","disabled"] else Color("#426058")
+				weapon_button.add_theme_stylebox_override(state,box)
+			add_child(weapon_button)
+			weapon_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+			weapon_button.offset_left=-44
+			weapon_button.offset_right=-2
+			weapon_button.offset_top=3
+			weapon_button.offset_bottom=47
+			weapon_button.disabled=record.st=="out"
+			weapon_button.pressed.connect(func():weapon_pressed.emit(record.id))
 
-func label_at(value:String,p:Vector2,sz:int,color:Color) -> void:
-	var f=ThemeDB.fallback_font
-	# Keep Turkish names and job text inside narrow mobile cards.
-	var available=size.x-12
-	while value.length()>0 and f.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x>available:
-		value=value.left(value.length()-1)
-	var w=f.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x
-	draw_string(f,Vector2(p.x-w/2,p.y),value,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,color)
+func caption(value: String, x: float, baseline: float, width: float, font_size: int, color: Color, centered := false, bold := false) -> void:
+	var font = get_theme_font("font", "Title" if bold else "Label")
+	var alignment = HORIZONTAL_ALIGNMENT_CENTER if centered else HORIZONTAL_ALIGNMENT_LEFT
+	var line = TextLine.new()
+	line.add_string(value, font, font_size)
+	line.width = width
+	line.alignment = alignment
+	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	line.draw(get_canvas_item(),Vector2(x,baseline-line.get_line_ascent()),color)
+
+func draw_portrait(center: Vector2, radius: float) -> void:
+	draw_circle(center, radius, Color("#34645d") if active else Color("#304d55"),true,-1,true)
+	if portrait:
+		var bounds = Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2)
+		# Exclude carried tools at the right edge of the full-body sprites.
+		bounds.size.x *= 55.0/64.0
+		draw_texture_rect_region(portrait,bounds,Rect2(8,0,55,64))
 
 func _draw() -> void:
 	if cdata.is_empty():
 		return
-	var w=size.x
-	if active:
-		draw_rect(Rect2(2,2,w-4,size.y-4),Color("#ffc97a"),false,2)
-	if portrait:
-		# Crop the upper part of the supplied full-body SVG for the portrait.
-		draw_texture_rect_region(portrait,Rect2(w/2-26,8,52,55),Rect2(8,0,64,68))
-	label_at(cdata.n,Vector2(w/2,85),20,Color("#ffeed6"))
-	if mode=="sec":
-		label_at(cdata.j,Vector2(w/2,108),15,Color("#bcd3cd"))
-		label_at("Seçildi" if active else "Seç",Vector2(w/2,133),17,Color("#ffc97a") if active else Color("#bcd3cd"))
+	var w = size.x
+	if mode == "sec":
+		draw_portrait(Vector2(43,40),33)
+		caption(cdata.n,85,37,w-122,22,TEXT,false,true)
+		caption(cdata.j,85,63,w-89,17,SECONDARY)
+		var mark = Vector2(w-24,28)
+		if active:
+			draw_circle(mark,12,MINT,true,-1,true)
+			draw_polyline(PackedVector2Array([mark+Vector2(-6,0),mark+Vector2(-2,4),mark+Vector2(6,-5)]),Color("#103332"),3,true)
+		else:
+			draw_circle(mark,10,Color("#59767b"),false,2,true)
+		return
+	var task = model.job_text(record) if mode == "oyun" else "Geliyor" if active else "Kalıyor"
+	var values = [record.hp,record.tok,record.en,record.mor]
+	var base = size.y - 56
+	if mode=="oyun":
+		draw_portrait(Vector2(w/2 if record.arm=="" else (w-42)/2,25),18)
+		base=63
+		if transferring:
+			task="İptal" if active else "Dışarıda" if record.st=="out" else "Takas" if record.arm!="" else "Ver"
+	elif compact:
+		draw_portrait(Vector2(w/2-18,26),20)
+		base = 66
 	else:
-		label_at(model.job_text(record) if mode=="oyun" else "geliyor" if active else "kalıyor",Vector2(w/2,106),16,Color("#bcd3cd"))
-		var values=[record.hp,record.tok,record.en,record.mor]
-		var colors=[Color("#ff958c"),Color("#ffc97a"),Color("#7fd0e6"),Color("#8fdc9a")]
-		for i in range(4):
-			draw_rect(Rect2(10,113+i*7,w-20,5),Color("#254b54"))
-			draw_rect(Rect2(10,113+i*7,(w-20)*clampf(values[i]/100,0,1),5),colors[i])
+		draw_portrait(Vector2(w/2,32),28)
+	caption(cdata.n,3,base,w-6,18,GOLD if active else TEXT,true,true)
+	caption(task,3,base+19,w-6,16,MINT if transferring and record.st!="out" else SECONDARY,true)
+	for i in range(values.size()):
+		var bar = Rect2(10,base+27+i*6,w-20,4)
+		if mode=="oyun":
+			bar=Rect2(9,88+i*6,w-18,4)
+		elif compact:
+			bar = Rect2(w/2+7,12+i*8,31,5)
+		draw_rect(bar,Color("#385156"))
+		bar.size.x *= clampf(values[i]/100,0,1)
+		draw_rect(bar,METER_COLORS[i])
 
 func _get_drag_data(_pos: Vector2) -> Variant:
-	if OS.has_feature("mobile") or mode!="oyun" or not model.free_person(record):
+	if transferring or OS.has_feature("mobile") or mode != "oyun" or not model.free_person(record):
 		return null
-	var preview=TextureRect.new()
-	preview.texture=portrait
-	preview.custom_minimum_size=Vector2(42,73)
-	preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var preview = TextureRect.new()
+	preview.texture = portrait
+	preview.custom_minimum_size = Vector2(42,73)
+	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	set_drag_preview(preview)
 	return {"character":record.id}

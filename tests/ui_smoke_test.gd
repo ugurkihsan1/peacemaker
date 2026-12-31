@@ -34,7 +34,8 @@ func _run() -> void:
 	check(game.cards.size()==5,"game shows the selected team")
 	game.select_room(2)
 	await process_frame
-	check(game.selected_room==2 and game.detail.text.contains("Buraya"),"empty slot build menu")
+	var builds=game.panel_body.get_child(-1)
+	check(game.selected_room==2 and game.expanded and builds is GridContainer and builds.visible and builds.get_child_count()==g.data.BUILD.size(),"empty slot build menu")
 	check(g.build(2,"su","ferit"),"start construction")
 	game.clear_selection()
 	game.refresh_panel()

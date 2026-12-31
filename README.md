@@ -4,11 +4,11 @@ Peacemaker'ın temel oynanışı, ekip tarafından sağlanan **Kapıdakiler sür
 
 ## Çalıştırma
 
-1. Godot 4 (GDScript, Compatibility renderer) kur.
-2. Repoyu klonla, güncel `dev` dalını al ve Godot Project Manager üzerinden `project.godot` dosyasını içe aktar.
+1. Godot 4.8 (GDScript, Compatibility renderer) kur.
+2. İstediğin dalı klonla veya ZIP dosyasını çıkar. Godot Project Manager üzerinden `project.godot` dosyasını içe aktar.
 3. F5 ile çalıştır. 10 başlangıç karakterinden 5 kişi seç, oda inşa et, görev ata, geceyi atlat ve yeni durağa göç et.
 
-**Mobil düzen:** Oyun 540×960 mantıksal portre ekranında açılır; uzun telefonlar ve tabletlerde ölçeklenir. Dokunarak karakter/oda seçimi, büyük butonlar, yatay kart kaydırma ve dikey görev/olay paneli vardır. Desktop Godot penceresi telefon oranında açılır. Android/iOS dışa aktarma ve gerçek cihaz dokunmatik testi henüz yapılmadı.
+**Mobil düzen:** Oyun 540×960 mantıksal portre ekranında açılır; uzun telefonlar ve tabletlerde ölçeklenir. Dokunarak karakter/oda seçimi, büyük butonlar ve dikey görev/olay paneli vardır. Başlangıçtaki on karakter iki sütunda görünür. Kampta ve göçte beş kişiden büyük ekipler iki sıraya yayılır. Desktop Godot penceresi telefon oranında açılır. Android/iOS dışa aktarma ve gerçek cihaz dokunmatik testi henüz yapılmadı.
 
 Hedef Godot 4.3+; bu aktarım Godot 4.8 ile headless test edildi. Windows/macOS görsel ve dokunmatik test ayrıca yapılmalı. İhracat (export) ayarlarında `data/*.json` dosyalarını non-resource export filter üzerinden dahil et; hazır export paketi henüz yok.
 
@@ -18,11 +18,12 @@ Hedef Godot 4.3+; bu aktarım Godot 4.8 ile headless test edildi. Windows/macOS 
 - 9 oda alanı, yapım, yemek/su/malzeme, otomatik ihtiyaçlar ve keşif.
 - Orijinal 62 saniye gündüz / 42 saniye gece, hava olayları, çitler ve düşmanlar.
 - Kapıya gelen yabancıları sorgula, içeri al veya reddet; gizli özellikler ve çete haracı.
-- Molotof, silah bulma/aktarma ve savunma emirleri.
+- Yeni oyunda ilk seçtiğin karakter baltayla başlar. Sağ üstteki ekip listesinden silaha, ardından alıcıya dokun. İki kişi de silahlıysa silahlarını takas ederler.
+- Zombiler kat değiştirirken ortadaki merdiveni kullanır. Silahsızlar çit onarabilir. Kuleden ateş etmek için tabanca veya av tüfeği gerekir.
 - Orman, okul, benzinlik, köprü ve kasaba; araç ve yük kapasitesiyle göç.
 - Otomatik yerel kayıt ve yükleme. Godot kayıt biçimi HTML'nin localStorage kaydıyla uyumlu değildir.
 
-Geçici Godot çizim katmanı orijinal SVG karakter ve oda görsellerini kullanır. Animasyonlar, yeni gelen karakterlerin görünüm varyasyonları, bazı görsel efektler ve mobil davranışlar HTML ile birebir eşlenmemiştir. HTML'deki tanımlı fakat aktif akışta çağrılmayan genel EV olay listesi veri olarak korunmuştur; yeni olay sistemi kararı sonra alınabilir.
+Sığınakta çizimli oda ve orman arka planları kullanılır. Karakterlerin adımları ve görev hareketleri Godot içinde canlandırılır. Animasyonlar, yeni gelen karakterlerin görünüm varyasyonları, bazı görsel efektler ve mobil davranışlar HTML ile birebir eşlenmemiştir. HTML'deki tanımlı fakat aktif akışta çağrılmayan genel EV olay listesi veri olarak korunmuştur; yeni olay sistemi kararı sonra alınabilir.
 
 ## Ortak çalışma
 
