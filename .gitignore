@@ -8,3 +8,8 @@ Thumbs.db
 .vscode/
 .idea/
 .env
+
+# Local scratch copies and preview servers.
+upload/
+claude-preview/
+.codex/
