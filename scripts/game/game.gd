@@ -2,26 +2,69 @@ extends Control
 ## Native game controller. Simulation lives in GameState; art lives in stage.gd.
 const Stage=preload("res://scripts/game/stage.gd")
 const CharacterCard=preload("res://scripts/game/character_card.gd")
-const INK=Color("#ffeed6")
-const DIM=Color("#bcd3cd")
-const HOT=Color("#ff7450")
-const SUN=Color("#ffc97a")
-const PANEL=Color("#123c46")
-const BG=Color("#0b2a33")
+const INK=Color("#f3f1e8")
+const DIM=Color("#bed0d0")
+const HOT=Color("#ffd08a")
+const SUN=Color("#ffd08a")
+const PANEL=Color("#10252d")
+const BG=Color("#0d2028")
+const TILE=Color("#1b353f")
+const MINT=Color("#85dbbd")
+const TASK_ICONS={
+	"kapiL":preload("res://assets/hud/fence_left.svg"),
+	"kapiR":preload("res://assets/hud/fence_right.svg"),
+	"yatak":preload("res://assets/hud/bed.svg"),
+	"ates":preload("res://assets/hud/flame.svg"),
+	"mutfak":preload("res://assets/hud/bottle.svg"),
+	"bahce":preload("res://assets/hud/sprout.svg"),
+	"su":preload("res://assets/hud/water.svg"),
+	"kule":preload("res://assets/hud/tower.svg"),
+	"revir":preload("res://assets/hud/medic.svg"),
+	"build":preload("res://assets/hud/hammer.svg"),
+	"food":preload("res://assets/hud/food.svg"),
+	"materials":preload("res://assets/hud/supplies.svg"),
+}
+const HELP_TEXT="• Beş kişi seçip yola çık. Birine tıkla, işini düğmelerden seç ya da karakteri odaya sürükle.\n• Hız düğmesine dokunarak 1×, 2× ve duraklatma arasında geçiş yap.\n• İş ver ve Savunma düğmeleri işleri otomatik dağıtır.\n• Her durakta birkaç gece dayan, sonra göç et. Araç kapasitesi insan ve yük sınırını belirler.\n• Çubuklar: sağlık, tokluk, dinçlik, moral. Acıkan yer, yorulan uyur.\n• Dostlar birbirini korur; anlaşamayanlar kavga edebilir.\n• Zombiler çite zarar verir. Zombilerle yalnızca silahlılar savaşır. Kulede ateşli silah gerekir. Zombiye tıklayarak hedef seç.\n• Çit onarımı malzeme harcar. Silahlar keşifte bulunur; ses yeni zombi çekebilir."
 var g
 var stage
 var root: VBoxContainer
 var header: VBoxContainer
-var controls: HBoxContainer
-var card_scroll: ScrollContainer
+var roster: GridContainer
+var status_bg: PanelContainer
+var head_bg: PanelContainer
+var intro_help: Button
 var rendered_mode=""
 var time_label: Label
-var resource_label: Label
+var phase_icon: TextureRect
+const DAY_ICON=preload("res://assets/hud/day.svg")
+const NIGHT_ICON=preload("res://assets/hud/night.svg")
+const WORK_ICON=preload("res://assets/hud/work.svg")
+const DEFENSE_ICON=preload("res://assets/hud/defense.svg")
+var resource_labels: Array[Label]=[]
 var clock: ProgressBar
-var speed_buttons: Dictionary={}
+var speed_button: Button
 var command_button: Button
 var molotov_button: Button
 var status: Label
+var panel_slot: Control
+var drawer: VBoxContainer
+var drawer_button: Button
+var quick_actions: HBoxContainer
+var destinations: Button
+var scouting: Button
+var team_panel: PanelContainer
+var team_arrow: Button
+var info_panel: PanelContainer
+var info_button: Button
+var profile_name: Label
+var profile_job: Label
+var profile_stats: Array[Label]=[]
+var team_info: Label
+var transfer_button: Button
+var team_slide: Tween
+var viewed_id=""
+var expanded=false
+var task_page="main"
 var panel: ScrollContainer
 var panel_body: VBoxContainer
 var cards: Array=[]
@@ -36,6 +79,7 @@ var last_key=""
 var refresh_timer=0.0
 var save_timer=0.0
 var last_message_id=-1
+var message_timer=0.0
 
 func _ready() -> void:
 	g=GameState
@@ -54,19 +98,24 @@ func style(bg:Color,radius:int=9) -> StyleBoxFlat:
 
 func make_theme() -> Theme:
 	var t=Theme.new()
-	t.default_font_size=21
+	t.default_font_size=20
+	var bold=FontVariation.new()
+	bold.base_font=ThemeDB.fallback_font
+	bold.variation_embolden=0.65
+	t.set_font("font","Title",bold)
 	t.set_color("font_color","Label",INK)
 	t.set_color("font_color","Button",INK)
 	t.set_color("font_hover_color","Button",INK)
 	t.set_color("font_pressed_color","Button",INK)
-	t.set_color("font_disabled_color","Button",Color("#82a3a5"))
-	t.set_stylebox("normal","Button",style(Color("#1d5560")))
-	t.set_stylebox("hover","Button",style(Color("#286b77")))
-	t.set_stylebox("pressed","Button",style(Color("#476f73")))
-	t.set_stylebox("disabled","Button",style(Color("#20414a")))
-	t.set_stylebox("focus","Button",style(Color(1,1,1,0.08)))
-	t.set_stylebox("background","ProgressBar",style(Color("#244d56"),4))
-	t.set_stylebox("fill","ProgressBar",style(SUN,4))
+	t.set_color("font_disabled_color","Button",Color("#a9bfc1"))
+	t.set_stylebox("normal","Button",style(Color("#254751")))
+	t.set_stylebox("hover","Button",style(Color("#305966")))
+	t.set_stylebox("pressed","Button",style(Color("#32685e")))
+	t.set_stylebox("disabled","Button",style(Color("#223e47")))
+	var focus=style(Color.TRANSPARENT,12)
+	focus.set_border_width_all(2)
+	focus.border_color=MINT
+	t.set_stylebox("focus","Button",focus)
 	return t
 
 func vbox(parent:Node,gap:int=8) -> VBoxContainer:
@@ -85,27 +134,109 @@ func hbox(parent:Node,gap:int=8) -> HBoxContainer:
 func label(parent:Node,value:String,sz:int=16,color:Color=INK) -> Label:
 	var l=Label.new()
 	l.text=value
-	l.add_theme_font_size_override("font_size",maxi(20,sz))
+	l.add_theme_font_size_override("font_size",maxi(19,sz))
+	l.add_theme_constant_override("line_spacing",3)
+	if sz>=23:
+		l.add_theme_font_override("font",theme.get_font("font","Title"))
 	l.add_theme_color_override("font_color",color)
 	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(l)
 	return l
 
-func button(parent:Node,value:String,callback:Callable,enabled:bool=true,color:Color=Color("#1d5560")) -> Button:
+func button(parent:Node,value:String,callback:Callable,enabled:bool=true,color:Color=Color("#254751")) -> Button:
 	var b=Button.new()
 	b.text=value
 	b.custom_minimum_size.y=66
 	if "autowrap_mode" in b:
 		b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	b.disabled=not enabled
-	b.add_theme_stylebox_override("normal",style(color))
+	b.add_theme_stylebox_override("normal",style(color,12))
+	if color==HOT:
+		b.add_theme_stylebox_override("hover",style(HOT.lightened(0.12),12))
+		b.add_theme_stylebox_override("pressed",style(HOT.darkened(0.1),12))
+		for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+			b.add_theme_color_override(state,BG)
+		b.add_theme_font_override("font",theme.get_font("font","Title"))
 	b.pressed.connect(callback)
 	parent.add_child(b)
 	return b
 
-func flex_button(parent:Node,value:String,callback:Callable,enabled:bool=true,color:Color=Color("#1d5560")) -> Button:
+func flex_button(parent:Node,value:String,callback:Callable,enabled:bool=true,color:Color=Color("#254751")) -> Button:
 	var b=button(parent,value,callback,enabled,color)
 	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	return b
+
+func hud_button(parent: Node, caption: String, width: int, callback: Callable) -> Button:
+	var control=button(parent,caption,callback)
+	control.custom_minimum_size=Vector2(width,54)
+	control.add_theme_font_size_override("font_size",19)
+	return control
+
+func cycle_speed() -> void:
+	g.speed=0.0 if g.speed==2.0 else g.speed+1.0
+	update_hud()
+
+func bar_button(parent:Node,caption:String,width:int,callback:Callable,icon:Texture2D=null,primary:bool=false) -> Button:
+	var b=hud_button(parent,caption,width,callback)
+	b.icon=icon
+	b.autowrap_mode=TextServer.AUTOWRAP_OFF
+	b.add_theme_constant_override("h_separation",6)
+	b.add_theme_font_size_override("font_size",18)
+	if primary:
+		b.add_theme_font_override("font",theme.get_font("font","Title"))
+	for state in ["normal","hover","pressed","disabled","focus"]:
+		var fill=Color("#eccc90") if primary else Color.TRANSPARENT
+		if state=="hover":
+			fill=Color("#ffdfa6") if primary else TILE
+		elif state=="pressed":
+			fill=Color("#d5ad70") if primary else Color("#29444b")
+		elif state=="disabled":
+			fill=TILE
+		var box=style(fill,7)
+		box.set_content_margin_all(4)
+		box.expand_margin_top=-4
+		box.expand_margin_bottom=-4
+		if primary or callback==cycle_speed:
+			box.content_margin_left=13
+			box.content_margin_right=10
+		if state=="focus":
+			box.bg_color=Color.TRANSPARENT
+			box.set_border_width_all(1)
+			box.border_color=MINT
+		b.add_theme_stylebox_override(state,box)
+		var key="font_color" if state=="normal" else "font_"+state+"_color"
+		b.add_theme_color_override(key,BG if primary and state!="disabled" else DIM)
+	return b
+
+func task_button(caption:String,page:String,icon:Texture2D,primary:bool) -> Button:
+	var b=bar_button(quick_actions,"",0,toggle_tasks.bind(page),null,primary)
+	b.toggle_mode=true
+	b.accessibility_name=caption
+	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size.y=56
+	var group=hbox(b,10)
+	group.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	group.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var image=TextureRect.new()
+	image.texture=icon
+	image.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	image.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	group.add_child(image)
+	var title=label(group,caption,19,BG if primary else INK)
+	title.autowrap_mode=TextServer.AUTOWRAP_OFF
+	title.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	title.add_theme_font_override("font",theme.get_font("font","Title"))
+	for state in ["normal","hover","pressed","hover_pressed"]:
+		var color=Color("#eccc90") if primary else TILE
+		if state=="hover":
+			color=color.lightened(0.08)
+		var box=style(color,7)
+		box.set_expand_margin_all(-4)
+		if state.ends_with("pressed"):
+			box.border_width_bottom=4
+			box.border_color=Color("#b97c36") if primary else MINT
+		b.add_theme_stylebox_override(state,box)
 	return b
 
 func build_interface() -> void:
@@ -116,37 +247,63 @@ func build_interface() -> void:
 	add_child(background)
 	root=vbox(self,0)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var head_bg=PanelContainer.new()
-	head_bg.add_theme_stylebox_override("panel",style(BG,0))
+	head_bg=PanelContainer.new()
+	var head_style=style(BG,0)
+	head_style.set_content_margin_all(0)
+	head_bg.add_theme_stylebox_override("panel",head_style)
 	root.add_child(head_bg)
-	header=vbox(head_bg,6)
-	var top=hbox(header,8)
-	time_label=label(top,"",21,SUN)
-	time_label.custom_minimum_size.x=160
+	header=vbox(head_bg,0)
+	var stats=hbox(header,8)
+	stats.custom_minimum_size.y=36
+	var inset=Control.new()
+	inset.custom_minimum_size.x=6
+	stats.add_child(inset)
+	phase_icon=TextureRect.new()
+	phase_icon.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	stats.add_child(phase_icon)
+	time_label=label(stats,"",19,INK)
+	time_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	time_label.add_theme_font_override("font",theme.get_font("font","Title"))
+	time_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var names=["Yemek","Su","Malzeme"]
+	var icons=[preload("res://assets/hud/food.svg"),preload("res://assets/hud/water.svg"),preload("res://assets/hud/supplies.svg")]
+	for i in range(3):
+		var group=hbox(stats,6)
+		group.custom_minimum_size.x=74
+		var icon=TextureRect.new()
+		icon.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		icon.texture=icons[i]
+		icon.tooltip_text=names[i]
+		icon.mouse_filter=Control.MOUSE_FILTER_PASS
+		group.add_child(icon)
+		var stat=label(group,"",19)
+		stat.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		stat.autowrap_mode=TextServer.AUTOWRAP_OFF
+		stat.tooltip_text=names[i]
+		stat.mouse_filter=Control.MOUSE_FILTER_PASS
+		resource_labels.append(stat)
+	var controls=hbox(header,6)
+	speed_button=bar_button(controls,"1×",84,cycle_speed)
+	speed_button.add_theme_font_override("font",theme.get_font("font","Title"))
+	command_button=bar_button(controls,"İş ver",144,auto_command,WORK_ICON,true)
+	molotov_button=bar_button(controls,"Molotof",134,toggle_molotov)
+	controls.add_spacer(false)
+	var help_btn=bar_button(controls,"",52,show_help,preload("res://assets/hud/help.svg"))
+	help_btn.tooltip_text="Nasıl oynanır?"
+	help_btn.accessibility_name=help_btn.tooltip_text
+	var new_btn=bar_button(controls,"Yeni",88,func():restart_dialog.popup_centered(),preload("res://assets/hud/restart.svg"))
+	new_btn.tooltip_text="Yeni oyun"
+	var gap=Control.new()
+	gap.custom_minimum_size.y=2
+	header.add_child(gap)
 	clock=ProgressBar.new()
 	clock.show_percentage=false
-	clock.custom_minimum_size=Vector2(84,10)
-	clock.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	top.add_child(clock)
-	var resources_row=hbox(header,8)
-	resource_label=label(resources_row,"",21)
-	resource_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var help_btn=button(resources_row,"?",show_help)
-	help_btn.custom_minimum_size=Vector2(66,66)
-	help_btn.tooltip_text="Nasıl oynanır?"
-	var new_btn=button(resources_row,"Yeni",func():restart_dialog.popup_centered())
-	new_btn.custom_minimum_size=Vector2(78,66)
-	new_btn.tooltip_text="Yeni oyun"
-	controls=hbox(header,6)
-	for speed_value in [0.0,1.0,2.0]:
-		var caption="Ⅱ" if speed_value==0 else "%dx" % int(speed_value)
-		var b=button(controls,caption,func():g.speed=speed_value;update_hud())
-		b.custom_minimum_size=Vector2(66,66)
-		b.toggle_mode=true
-		b.tooltip_text="Duraklat" if speed_value==0 else "Normal hız" if speed_value==1 else "İki kat hız"
-		speed_buttons[speed_value]=b
-	command_button=flex_button(controls,"İş ver",auto_command)
-	molotov_button=flex_button(controls,"Molotof",toggle_molotov)
+	clock.custom_minimum_size.y=3
+	for part in ["background","fill"]:
+		var track=style(SUN if part=="fill" else TILE,2)
+		track.set_content_margin_all(0)
+		clock.add_theme_stylebox_override(part,track)
+	header.add_child(clock)
 	stage=Stage.new()
 	stage.state=g
 	stage.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -157,31 +314,61 @@ func build_interface() -> void:
 	stage.character_dropped.connect(assign_drop)
 	stage.side_clicked.connect(use_molotov)
 	root.add_child(stage)
-	var status_bg=PanelContainer.new()
-	status_bg.add_theme_stylebox_override("panel",style(PANEL,0))
-	root.add_child(status_bg)
+	intro_help=button(stage,"?",show_help)
+	intro_help.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	intro_help.offset_left=-76
+	intro_help.offset_right=-16
+	intro_help.offset_top=16
+	intro_help.offset_bottom=76
+	intro_help.custom_minimum_size=Vector2(60,60)
+	intro_help.tooltip_text="Nasıl oynanır?"
+	status_bg=PanelContainer.new()
+	var status_style=style(PANEL,0)
+	status_style.set_content_margin_all(4)
+	status_bg.add_theme_stylebox_override("panel",status_style)
+	stage.add_child(status_bg)
+	status_bg.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	status_bg.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	status=label(status_bg,"",16,SUN)
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	status.custom_minimum_size.y=20
 	panel=ScrollContainer.new()
-	panel.custom_minimum_size.y=280
+	panel.custom_minimum_size.y=0
 	panel.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	panel.size_flags_stretch_ratio=1.0
 	panel.follow_focus=true
 	panel.scroll_deadzone=12
 	panel.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	panel.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
-	root.add_child(panel)
+	panel_slot=Control.new()
+	panel_slot.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	root.add_child(panel_slot)
+	drawer=vbox(panel_slot,0)
+	drawer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	drawer_button=hud_button(drawer,"",0,toggle_drawer)
+	quick_actions=hbox(drawer,0)
+	quick_actions.custom_minimum_size.y=56
+	destinations=task_button("Odaya gönder","rooms",preload("res://assets/hud/room.svg"),true)
+	scouting=task_button("Keşif","scout",preload("res://assets/hud/compass.svg"),false)
+	drawer.add_child(panel)
+	build_team_panel()
+	close_team()
 	var panel_bg=PanelContainer.new()
-	panel_bg.add_theme_stylebox_override("panel",style(PANEL,0))
+	var panel_style=style(PANEL,0)
+	panel_style.content_margin_left=16
+	panel_style.content_margin_right=16
+	panel_style.content_margin_bottom=8
+	panel_bg.add_theme_stylebox_override("panel",panel_style)
+	panel_bg.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	panel_bg.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	panel.add_child(panel_bg)
-	panel_body=vbox(panel_bg,8)
+	panel_body=vbox(panel_bg,10)
 	panel_body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	panel_body.minimum_size_changed.connect(fit_drawer)
+	root.resized.connect(fit_drawer)
 	help_dialog=AcceptDialog.new()
 	help_dialog.title="Nasıl oynanır?"
 	help_dialog.dialog_autowrap=true
-	help_dialog.dialog_text="• Beş kişi seçip yola çık. Birine tıkla, işini düğmelerden seç ya da karakteri odaya sürükle.\n• Boştakilere iş ver ve Savunmaya! düğmeleri işleri otomatik dağıtır.\n• Her durakta birkaç gece dayan, sonra göç et. Araç kapasitesi insan ve yük sınırını belirler.\n• Çubuklar: sağlık, tokluk, dinçlik, moral. Acıkan yer, yorulan uyur.\n• Dostlar birbirini korur; anlaşamayanlar kavga edebilir.\n• Zombiler çite zarar verir. Çitin arkasındakiler savaşır. Zombiye tıklayarak hedef seç.\n• Çit onarımı malzeme harcar. Silahlar keşifte bulunur; ses yeni zombi çekebilir."
 	help_dialog.get_ok_button().text="Anladım"
 	add_child(help_dialog)
 	restart_dialog=ConfirmationDialog.new()
@@ -211,12 +398,17 @@ func update_safe_area() -> void:
 	root.offset_right=-padding.z
 	root.offset_bottom=-padding.w
 	if is_instance_valid(panel_body):
-		for child in panel_body.get_children():
-			if child is GridContainer:
-				child.columns=mini(5,maxi(2,int((root.size.x-26)/225.0)))
+		if g.s.p=="sec":
+			panel_slot.custom_minimum_size.y=selection_height()
+
+func selection_height() -> float:
+	# Reserve five rows and room for relationship details above the start button.
+	return clampf(roundf(root.size.y*0.77),734,800)
 
 func show_help() -> void:
-	help_dialog.popup_centered_clamped(Vector2i(480,620),0.9)
+	var location=g.pl().n+"\n"+g.pl().r+"\n\n" if g.s.p=="oyun" else ""
+	help_dialog.dialog_text=location+HELP_TEXT
+	help_dialog.popup_centered_clamped(Vector2i(490,730),0.95)
 
 func clear_selection() -> void:
 	selected_id=""
@@ -225,8 +417,11 @@ func clear_selection() -> void:
 	molotov_mode=false
 
 func select_character(id:String) -> void:
+	if info_panel.visible:
+		close_team()
 	if weapon_transfer and selected_id!="" and selected_id!=id:
-		g.give_weapon(selected_id,id)
+		if not g.give_weapon(selected_id,id):
+			return
 		weapon_transfer=false
 		selected_id=id
 	elif selected_room>=0 and (g.s.rooms[selected_room].t!="" or g.s.rooms[selected_room].b!="") and g.s.rooms[selected_room].t!="atolye":
@@ -239,8 +434,14 @@ func select_character(id:String) -> void:
 	save_and_refresh()
 
 func select_room(i:int) -> void:
+	if weapon_transfer:
+		clear_selection()
+		refresh_panel()
+		return
+	if info_panel.visible:
+		close_team()
 	if i<0:
-		selected_room=-1
+		clear_selection()
 		refresh_panel()
 		return
 	if selected_id!="" and (g.s.rooms[i].t!="" or g.s.rooms[i].b!=""):
@@ -257,7 +458,7 @@ func assign_drop(id:String,i:int) -> void:
 		selected_id=id
 		selected_room=i
 	elif g.s.rooms[i].t=="atolye":
-		g.notify("Atölyede çalışmak gerekmez, etkisi hep açık.")
+		g.notify("Atölye zaten çalışıyor.")
 	else:
 		g.assign(id,i)
 		clear_selection()
@@ -300,39 +501,60 @@ func add_card(parent:Node,id:String,mode:String,on:bool,callback:Callable) -> vo
 	b.record=g.person(id)
 	b.portrait=stage.character_texture(id)
 	b.active=on
+	if mode=="oyun":
+		b.transferring=weapon_transfer
+		b.weapon_pressed.connect(select_weapon)
 	b.tooltip_text="%s • %s" % [b.cdata.n,b.cdata.j]
-	b.add_theme_stylebox_override("normal",style(Color("#092c35")))
-	b.add_theme_stylebox_override("hover",style(Color("#1d5560")))
+	b.compact=mode=="oyun" or (mode=="goc" and g.s.team.size()>5)
+	var tile=style(Color("#204941") if on else TILE,14)
+	tile.set_border_width_all(2 if on else 1)
+	tile.border_color=MINT if on else Color("#29464e")
+	b.add_theme_stylebox_override("normal",tile)
+	var hover=tile.duplicate()
+	hover.bg_color=tile.bg_color.lightened(0.07)
+	b.add_theme_stylebox_override("hover",hover)
+	b.add_theme_stylebox_override("pressed",hover)
 	b.pressed.connect(callback)
 	parent.add_child(b)
 	cards.append(b)
 
-func card_row(parent:Node) -> HBoxContainer:
-	var scroll=ScrollContainer.new()
-	scroll.custom_minimum_size.y=162
-	scroll.scroll_deadzone=12
-	scroll.follow_focus=true
-	card_scroll=scroll
-	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
-	parent.add_child(scroll)
-	var row=hbox(scroll,8)
-	row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	return row
+func card_grid(count:int) -> GridContainer:
+	roster=GridContainer.new()
+	roster.columns=2 if g.s.p=="sec" else clampi(count if count<=5 else ceili(count/2.0),1,5)
+	var gap=10 if g.s.p=="sec" else 6
+	roster.add_theme_constant_override("h_separation",gap)
+	roster.add_theme_constant_override("v_separation",gap)
+	if g.s.p=="oyun":
+		team_panel.add_child(roster)
+	else:
+		panel_body.add_child(roster)
+	return roster
 
-func action_grid(columns:int=5) -> GridContainer:
+func action_grid() -> GridContainer:
 	var grid=GridContainer.new()
-	grid.columns=mini(columns, maxi(2, int((size.x-26)/225.0)))
+	grid.columns=3
 	grid.add_theme_constant_override("h_separation",6)
 	grid.add_theme_constant_override("v_separation",6)
 	panel_body.add_child(grid)
 	return grid
 
 func action(parent:Node,value:String,cb:Callable,enabled:bool=true) -> Button:
-	var b=flex_button(parent,value,cb,enabled)
+	var b=flex_button(parent,value,cb,enabled,TILE)
+	b.add_theme_font_size_override("font_size",18)
 	b.custom_minimum_size.x=0
-	b.custom_minimum_size.y=76
+	b.custom_minimum_size.y=66
 	return b
+
+func task_option(grid:GridContainer,caption:String,kind:String,callback:Callable) -> void:
+	var b=action(grid,caption,callback)
+	b.icon=TASK_ICONS[kind]
+	b.add_theme_constant_override("h_separation",6)
+	b.add_theme_font_size_override("font_size",17)
+	for state in ["normal","hover","pressed"]:
+		var box=style({"normal":TILE,"hover":Color("#29444b"),"pressed":Color("#34585b")}[state],7)
+		box.content_margin_left=11
+		box.content_margin_right=6
+		b.add_theme_stylebox_override(state,box)
 
 func make_detail(value:String="") -> Label:
 	detail=label(panel_body,value,16,DIM)
@@ -352,19 +574,217 @@ func panel_key() -> String:
 	if selected_room>=0 and s.rooms[selected_room].t=="" and s.rooms[selected_room].b=="":
 		for t in g.data.BUILD:
 			affordability.append(g.can_build(selected_room,t))
-	return str([s.team.map(func(y):return y.id),rooms,selected_id,selected_room,weapon_transfer,x.get("st",""),x.get("arm",""),affordability])
+	return str([s.team.map(func(y):return [y.id,y.arm,y.st=="out"]),rooms,selected_id,selected_room,weapon_transfer,x.get("st",""),x.get("arm",""),affordability])
+
+func build_team_panel() -> void:
+	team_panel=PanelContainer.new()
+	team_panel.add_theme_stylebox_override("panel",style(PANEL,14))
+	stage.add_child(team_panel)
+	team_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	team_panel.offset_top=8
+	team_panel.offset_right=460
+	team_panel.minimum_size_changed.connect(func():team_panel.size.y=0)
+	info_panel=PanelContainer.new()
+	info_panel.add_theme_stylebox_override("panel",style(PANEL,16))
+	stage.add_child(info_panel)
+	info_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	info_panel.offset_top=8
+	info_panel.offset_left=-532
+	info_panel.offset_right=-72
+	info_panel.minimum_size_changed.connect(func():info_panel.size.y=0)
+	var body=vbox(info_panel,10)
+	var heading=hbox(body,8)
+	hud_button(heading,"‹",54,step_profile.bind(-1))
+	profile_name=label(heading,"",24,MINT)
+	profile_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	profile_name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	profile_name.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	hud_button(heading,"›",54,step_profile.bind(1))
+	profile_job=label(body,"",19,SUN)
+	profile_job.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var stats=GridContainer.new()
+	stats.columns=2
+	body.add_child(stats)
+	for color in CharacterCard.METER_COLORS:
+		var stat=label(stats,"",19,color)
+		stat.add_theme_stylebox_override("normal",style(TILE,8))
+		stat.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		profile_stats.append(stat)
+	team_info=label(body,"",19,INK)
+	transfer_button=button(body,"Silahı ver",begin_transfer)
+	team_arrow=hud_button(stage,"‹",56,toggle_team)
+	team_arrow.add_theme_font_size_override("font_size",30)
+	info_button=hud_button(stage,"Bilgi",56,toggle_info)
+	info_button.add_theme_font_size_override("font_size",17)
+	for control in [team_arrow,info_button]:
+		control.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		control.offset_left=-64
+		control.offset_right=-8
+		control.offset_top=8 if control==team_arrow else 72
+		control.offset_bottom=control.offset_top+56
+
+func toggle_team() -> void:
+	if team_panel.visible:
+		close_team()
+		if weapon_transfer:
+			clear_selection()
+			refresh_panel()
+		return
+	close_team()
+	team_arrow.text="›"
+	team_arrow.tooltip_text="Ekibi kapat"
+	team_panel.visible=true
+	team_slide=create_tween()
+	team_slide.tween_property(team_panel,"position:x",stage.size.x-532,0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+func toggle_info() -> void:
+	if weapon_transfer:
+		clear_selection()
+		refresh_panel()
+	if info_panel.visible:
+		close_team()
+		return
+	close_team()
+	if expanded:
+		toggle_drawer()
+	viewed_id=selected_id if selected_id!="" else g.s.team[0].id
+	info_panel.visible=true
+	info_button.text="×"
+	refresh_team_info()
+
+func close_team() -> void:
+	if team_slide:
+		team_slide.kill()
+	team_arrow.text="‹"
+	team_arrow.tooltip_text="Ekip"
+	team_panel.visible=false
+	team_panel.position.x=stage.size.x
+	team_panel.size.x=460
+	info_panel.visible=false
+	info_button.text="Bilgi"
+
+func step_profile(direction:int) -> void:
+	var index=g.s.team.find(g.person(viewed_id))
+	viewed_id=g.s.team[posmod(index+direction,g.s.team.size())].id
+	refresh_team_info()
+
+func refresh_team_info() -> void:
+	if not info_panel.visible or g.s.team.is_empty():
+		return
+	if g.person(viewed_id).is_empty():
+		viewed_id=g.s.team[0].id
+	var person=g.person(viewed_id)
+	var character=g.character(viewed_id)
+	profile_name.text=character.n
+	profile_job.text="%s  ·  %s" % [character.j,g.job_text(person)]
+	var values=[person.hp,person.tok,person.en,person.mor]
+	var titles=["Sağlık","Tokluk","Enerji","Moral"]
+	for i in range(values.size()):
+		profile_stats[i].text="%s   %d" % [titles[i],roundi(values[i])]
+	team_info.text=profile_text(person,false)
+	transfer_button.visible=person.arm!="" and g.free_person(person)
+
+func begin_transfer() -> void:
+	select_weapon(viewed_id)
+
+func select_weapon(id:String) -> void:
+	if weapon_transfer:
+		select_character(id)
+		return
+	var owner=g.person(id)
+	if owner.is_empty() or owner.arm=="" or owner.st=="out":
+		return
+	clear_selection()
+	selected_id=id
+	weapon_transfer=true
+	refresh_panel()
+	if not team_panel.visible:
+		toggle_team()
+
+func toggle_tasks(page:String) -> void:
+	if info_panel.visible:
+		close_team()
+	expanded=not expanded or task_page!=page
+	task_page=page
+	weapon_transfer=false
+	refresh_panel()
+
+func toggle_drawer() -> void:
+	if info_panel.visible:
+		close_team()
+	expanded=not expanded
+	layout_panel()
+	panel.scroll_vertical=0
+
+func layout_panel() -> void:
+	var selecting=g.s.p=="sec"
+	var camp=g.s.p=="oyun" and is_instance_valid(roster)
+	var has_selection=camp and (selected_id!="" or selected_room>=0)
+	panel_slot.size_flags_vertical=Control.SIZE_FILL if g.s.p in ["oyun","son"] else Control.SIZE_EXPAND_FILL
+	panel_body.add_theme_constant_override("separation",6 if camp else 10)
+	stage.size_flags_stretch_ratio=0.46 if selecting else 0.75 if g.s.p=="goc" else 1.25
+	panel.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED if camp else ScrollContainer.SCROLL_MODE_AUTO
+	team_arrow.visible=camp and not g.s.team.is_empty()
+	info_button.visible=team_arrow.visible
+	if not team_arrow.visible:
+		close_team()
+	quick_actions.visible=has_selection and selected_room<0 and g.free_person(g.person(selected_id)) and not weapon_transfer
+	drawer_button.visible=has_selection and not quick_actions.visible and not weapon_transfer
+	destinations.set_pressed_no_signal(expanded and task_page=="rooms")
+	scouting.set_pressed_no_signal(expanded and task_page=="scout")
+	drawer.offset_top=0
+	if g.s.p not in ["oyun","son"]:
+		panel_slot.custom_minimum_size.y=selection_height() if selecting else 280
+		return
+	# The drawer overlaps the stage without changing its size or camera transform.
+	panel_slot.custom_minimum_size.y=72
+	if not camp:
+		panel.scroll_vertical=0
+		fit_drawer()
+		return
+	if drawer_button.visible:
+		var title="Oda bilgisi"
+		if selected_room>=0:
+			if g.s.rooms[selected_room].t=="":
+				title="İnşaat"
+		else:
+			title="Silahı kime verelim?" if weapon_transfer else g.person_name(selected_id)+" · Bilgi"
+		drawer_button.text=title+("   ▾" if expanded else "   ▴")
+	for child in panel_body.get_children():
+		if child!=roster:
+			child.visible=not has_selection or expanded or weapon_transfer
+	fit_drawer()
+
+func fit_drawer() -> void:
+	if g.s.p in ["oyun","son"] and not is_instance_valid(roster):
+		var height=panel_body.get_combined_minimum_size().y+16
+		drawer.offset_top=-clampf(height-72,0,root.size.y*0.5)
+		return
+	if not expanded or not (drawer_button.visible or quick_actions.visible) or not is_instance_valid(roster):
+		return
+	var content=panel_body.get_combined_minimum_size().y
+	drawer.offset_top=-maxf(0,content+16+(quick_actions.custom_minimum_size.y if quick_actions.visible else drawer_button.custom_minimum_size.y)-72)
 
 func refresh_panel() -> void:
 	var old_mode=rendered_mode
-	var horizontal=card_scroll.scroll_horizontal if is_instance_valid(card_scroll) else 0
+	var previous_selection=[stage.selected_id,stage.selected_room]
+	if [selected_id,selected_room]!=previous_selection:
+		task_page="main"
 	var vertical=panel.scroll_vertical
-	card_scroll=null
+	if is_instance_valid(roster) and roster.get_parent()==team_panel:
+		team_panel.remove_child(roster)
+		roster.queue_free()
+	roster=null
 	for child in panel_body.get_children():
 		panel_body.remove_child(child)
 		child.queue_free()
 	cards.clear()
 	detail=null
 	var s=g.s
+	var selecting=s.p=="sec"
+	head_bg.visible=not selecting
+	intro_help.visible=selecting
+	stage.custom_minimum_size.y=108 if selecting else 340
 	if s.p=="oyun" and not s.guest.is_empty():
 		clear_selection()
 		render_guest()
@@ -381,11 +801,14 @@ func refresh_panel() -> void:
 		render_end()
 	else:
 		if selected_id!="" and g.person(selected_id).is_empty():
-			selected_id=""
+			clear_selection()
+		elif weapon_transfer and (g.person(selected_id).get("arm","")=="" or g.person(selected_id).st=="out"):
+			clear_selection()
 		render_team()
+	if [selected_id,selected_room]!=previous_selection:
+		expanded=selected_room>=0
+	layout_panel()
 	rendered_mode=s.p
-	if old_mode==rendered_mode and is_instance_valid(card_scroll):
-		card_scroll.set_deferred("scroll_horizontal",horizontal)
 	if old_mode==rendered_mode and rendered_mode=="goc":
 		panel.set_deferred("scroll_vertical",vertical)
 	else:
@@ -399,23 +822,29 @@ func refresh_panel() -> void:
 
 func render_selection() -> void:
 	var s=g.s
-	var title=label(panel_body,"Beş kişi seç",25)
-	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var row=card_row(panel_body)
+	var heading=hbox(panel_body)
+	var title=label(heading,"Ekibini seç",29)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var count=label(heading,"%d / 5" % s.sel.size(),23,MINT)
+	count.custom_minimum_size.x=70
+	count.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	var row=card_grid(g.data.C.size())
 	for c in g.data.C:
 		var id=c.id
 		add_card(row,id,"sec",id in s.sel,func():g.toggle_selection(id);save_and_refresh())
-	var d="Kapıyı kime açacağına sen karar verirsin, o insanlarla yola devam edersin."
+	var d="Yola çıkacak beş kişiyi seç. Birine dokununca yeteneklerini ve ekiple ilişkilerini görebilirsin."
 	if s.look!="":
 		var c=g.character(s.look)
-		d="%s, %s. İkna %d, hız %d, güç %d. %s" % [c.n,c.j,c.i,c.h,c.g,g.data.TRAIT[c.id]]
+		d="%s     İkna %d    Hız %d    Güç %d\n%s" % [c.n,c.i,c.h,c.g,g.data.TRAIT[c.id]]
 		var relationships=[]
 		for id in s.sel:
 			if id!=c.id and g.rel(id,c.id)!=0:
 				relationships.append("%s %s" % [g.person_name(id),"dostu" if g.rel(id,c.id)>0 else "ile geçinemez"])
 		if relationships.size()>0:
-			d+="\n"+", ".join(relationships)
-	label(panel_body,d,15,DIM)
+			d+="\n"+", ".join(relationships)+"."
+	var info=label(panel_body,d,19,DIM)
+	info.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	info.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	flex_button(panel_body,"Yola çık" if s.sel.size()==5 else "%d kişi daha seç" % (5-s.sel.size()),func():
 		if g.start(s.sel.duplicate()):
 			clear_selection()
@@ -424,21 +853,23 @@ func render_selection() -> void:
 
 func render_team() -> void:
 	var s=g.s
-	var row=card_row(panel_body)
+	var row=card_grid(s.team.size())
 	for x in s.team:
 		var id=x.id
 		add_card(row,id,"oyun",selected_id==id,func():select_character(id))
 	make_detail()
+	if selected_id=="" and selected_room<0:
+		detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	if selected_room>=0 and (selected_id=="" or (s.rooms[selected_room].t=="" and s.rooms[selected_room].b=="")):
 		var r=s.rooms[selected_room]
 		if r.t=="" and r.b=="":
 			var i=selected_room
-			var grid=action_grid(5)
+			var grid=action_grid()
 			for kind in g.data.BUILD:
 				var t=kind
 				var spec=g.data.ROOM[t]
 				var exists=s.rooms.any(func(q):return q.t==t or q.b==t)
-				var info="zaten var" if exists else "%d malzeme" % spec.c
+				var info="Kurulu" if exists else "%d malz." % spec.c
 				action(grid,"%s\n%s" % [spec.n,info],func():
 					g.build(i,t,selected_id)
 					clear_selection()
@@ -447,27 +878,69 @@ func render_team() -> void:
 	if selected_id=="":
 		return
 	var x=g.person(selected_id)
-	if not g.free_person(x):
+	if not g.free_person(x) or weapon_transfer:
+		task_page="profile"
 		return
-	var grid=action_grid(5)
-	var indices=[3,5,0,1,4,2,6,7,8]
-	for i in indices:
-		var r=s.rooms[i]
-		if r.t=="" and r.b=="" or r.t=="atolye":
+	if task_page=="rooms":
+		var grid=action_grid()
+		for index in [3,5,0,1,4,2,6,7,8]:
+			add_room_task(grid,index)
+	elif task_page=="scout":
+		var grid=action_grid()
+		grid.columns=2
+		task_option(grid,"Erzak","food",scout.bind("y"))
+		task_option(grid,"Malzeme","materials",scout.bind("m"))
+
+func scout(resource:String) -> void:
+	g.send_out(selected_id,resource)
+	clear_selection()
+	save_and_refresh()
+
+func add_room_task(grid:GridContainer,index:int) -> void:
+	var room=g.s.rooms[index]
+	var kind=room.t if room.t!="" else room.b
+	if kind=="" or kind=="atolye":
+		return
+	var title={"yatak":"Yatak","kule":"Kule","su":"Pompa"}.get(kind,g.data.ROOM[kind].n)
+	if kind=="mutfak":
+		title="Molotof · 5"
+	elif room.b!="":
+		title="Kur · "+title
+	task_option(grid,title,"build" if room.b!="" else kind,func():
+		g.assign(selected_id,index)
+		clear_selection()
+		save_and_refresh())
+
+func profile_text(x:Dictionary,include_stats:bool=true) -> String:
+	var s=g.s
+	var c=g.character(x.id)
+	var friends=[]
+	var enemies=[]
+	for y in s.team:
+		if y.id==x.id:
 			continue
-		var kind=r.t if r.t!="" else r.b
-		var name="Kur: %s" % g.data.ROOM[kind].n if r.b!="" else g.data.ROOM[kind].n
-		if kind=="mutfak":
-			name="Molotof yap\n5 malzeme"
-		var j=i
-		action(grid,name,func():
-			g.assign(selected_id,j)
-			clear_selection()
-			save_and_refresh())
-	action(grid,"Erzak ara\ndışarı",func():g.send_out(selected_id,"y");clear_selection();save_and_refresh())
-	action(grid,"Malz. ara\ndışarı",func():g.send_out(selected_id,"m");clear_selection();save_and_refresh())
+		var r=g.rel(x.id,y.id)
+		if r>0:
+			friends.append(g.person_name(y.id))
+		elif r<0:
+			enemies.append(g.person_name(y.id))
+	var known="" if x.known=="" else " • "+g.data.SECRET[x.known]
+	var info="Güç %d     Hız %d     İkna %d\n%s%s" % [c.g,c.h,c.i,g.data.TRAIT[g.archetype(x.id)],known]
+	if include_stats:
+		info+="\nSağlık %d   Tokluk %d   Enerji %d   Moral %d" % [roundi(x.hp),roundi(x.tok),roundi(x.en),roundi(x.mor)]
+	if not friends.is_empty():
+		info+="\nDostları · "+", ".join(friends)
+	if not enemies.is_empty():
+		info+="\nAnlaşamadıkları · "+", ".join(enemies)
 	if x.arm!="":
-		action(grid,"Kime?" if weapon_transfer else "Silahı ver\n"+g.data.ARM[x.arm].n,func():weapon_transfer=not weapon_transfer;refresh_panel())
+		info+="\n"+g.data.ARM[x.arm].n
+	if x.st=="out":
+		info+="\nDönüşe %d sn." % ceili(x.tm)
+	elif not g.free_person(x):
+		info+="\nŞu an görev alamaz."
+	elif x.mor<45 and x.why!="":
+		info+="\nÜzgün: "+x.why
+	return info.strip_edges()
 
 func update_detail() -> void:
 	if detail==null or not is_instance_valid(detail) or g.s.p!="oyun":
@@ -476,39 +949,22 @@ func update_detail() -> void:
 	if selected_room>=0 and (selected_id=="" or (s.rooms[selected_room].t=="" and s.rooms[selected_room].b=="")):
 		var r=s.rooms[selected_room]
 		if r.b!="":
-			detail.text="%s kuruluyor, %%%d. Yukarıdan birine dokunup çalıştırabilirsin." % [g.data.ROOM[r.b].n,roundi(r.p*100)]
+			detail.text="%s · %%%d" % [g.data.ROOM[r.b].n,roundi(r.p*100)]
 		elif r.t=="":
-			detail.text="Buraya ne kurulsun? Malzemen: %d" % floori(s.m)
+			detail.text="Boş oda  ·  %d malzeme" % floori(s.m)
 		else:
 			var here=s.team.filter(func(x):return x.job==selected_room and (x.hold or r.t!="mutfak")).map(func(x):return g.person_name(x.id))
-			detail.text="%s — %s. %s" % [g.data.ROOM[r.t].n,g.data.ROOM[r.t].d,"Burada: "+", ".join(here) if here.size()>0 else "Burada kimse yok."]
+			detail.text="%s  ·  %s" % [g.data.ROOM[r.t].n,", ".join(here) if here.size()>0 else "Boş"]
 		return
 	var x=g.person(selected_id)
 	if not x.is_empty():
-		var c=g.character(x.id)
-		var friends=[]
-		var enemies=[]
-		for y in s.team:
-			if y.id==x.id:
-				continue
-			var r=g.rel(x.id,y.id)
-			if r>0:
-				friends.append(g.person_name(y.id))
-			elif r<0:
-				enemies.append(g.person_name(y.id))
-		var known="" if x.known=="" else " • "+g.data.SECRET[x.known]
-		detail.text="%s — güç %d, hız %d, ikna %d. %s%s\nSağlık %d, tokluk %d, dinçlik %d, moral %d. %s%s" % [
-			c.n,c.g,c.h,c.i,g.data.TRAIT[g.archetype(x.id)],known,roundi(x.hp),roundi(x.tok),roundi(x.en),roundi(x.mor),
-			"Dostu: "+", ".join(friends)+". " if friends.size()>0 else "",
-			"Kavgalı: "+", ".join(enemies)+"." if enemies.size()>0 else ""]
-		if x.st=="out":
-			detail.text+="\nDışarıda. %d saniye sonra döner." % ceili(x.tm)
-		elif not g.free_person(x):
-			detail.text+="\nKrizde veya kavgada, şu an emir almaz."
-		elif x.mor<45 and x.why!="":
-			detail.text+="\nÜzgün: "+x.why
+		detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		if weapon_transfer:
+			detail.text="%s  ·  %s  →  Kime?" % [g.person_name(x.id),g.data.ARM[x.arm].n]
+			return
+		detail.text=profile_text(x) if task_page=="profile" else "Sağlık %d   Tokluk %d   Enerji %d   Moral %d" % [roundi(x.hp),roundi(x.tok),roundi(x.en),roundi(x.mor)]
 	else:
-		detail.text="Zaman durdu, acele yok. Birine tıkla ve işini seç. Ya da + işaretli yere dokun ve bir oda kur." if not s.td[0] else "Savunma: zombiler çiti yıkar. Çitin arkasındaki kişiler onları öldürür." if s.night else "%s — %s. %d kişi boşta." % [g.pl().n,g.pl().r,g.idle().size()]
+		detail.text="%s  ·  %d kişi" % [g.pl().n,g.home().size()]
 
 func render_guest() -> void:
 	var s=g.s
@@ -524,19 +980,27 @@ func render_guest() -> void:
 	var text=vbox(row,4)
 	text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	label(text,"%s kapıda" % c.n,25)
-	label(text,"%s. İkna %d, hız %d, güç %d. %s" % [c.j,c.i,c.h,c.g,g.data.TRAIT[g.archetype(c.id)]],16,DIM)
+	label(text,"%s  ·  İkna %d   Hız %d   Güç %d\n%s" % [c.j,c.i,c.h,c.g,g.data.TRAIT[g.archetype(c.id)]],16,DIM)
 	if guest.hurt:
 		label(text,"Ağır yaralı ve aç.",16,Color("#ff958c"))
+	var ties=[]
+	var history=[]
 	for x in s.team:
 		var r=g.rel(guest.id,x.id)
 		if r:
-			label(text,"%s: %s (%s)" % ["Dostu" if r>0 else "Geçinemez",g.person_name(x.id),g.why(guest.id,x.id)],15)
-	label(text,g.data.SECRET[guest.sec] if guest.ask==2 else "Kaçamak konuştu." if guest.ask else "İzlenim: "+guest.clue+" Yanılabilirsin.",17,SUN)
-	if guest.ask==0:
-		flex_button(panel_body,"Sorgula — gerçeği öğrenme şansı %%%d; +1 zombi" % roundi(g.ask_odds()*100),func():g.ask_guest();save_and_refresh())
+			var name=g.person_name(x.id)
+			ties.append(("+ " if r>0 else "− ")+name)
+			history.append(name+" · "+g.why(guest.id,x.id))
+	if not ties.is_empty():
+		var relations=label(text,"    ".join(ties),17,DIM)
+		relations.tooltip_text="\n".join(history)
+		relations.mouse_filter=Control.MOUSE_FILTER_PASS
+	label(text,g.data.SECRET[guest.sec] if guest.ask==2 else "Kaçamak konuştu." if guest.ask else guest.clue,17,SUN)
 	var buttons=hbox(panel_body)
+	if guest.ask==0:
+		flex_button(buttons,"Sorgula",func():g.ask_guest();save_and_refresh())
 	flex_button(buttons,"İçeri al",func():g.answer_guest(true);save_and_refresh(),true,Color("#2f7f63"))
-	flex_button(buttons,"Dışarıda bırak",func():g.answer_guest(false);save_and_refresh(),true,Color("#7b3437"))
+	flex_button(buttons,"Geri çevir",func():g.answer_guest(false);save_and_refresh(),true,Color("#7b3437"))
 
 func render_gang() -> void:
 	var s=g.s
@@ -550,13 +1014,14 @@ func render_gang() -> void:
 	row.add_child(portrait)
 	var content=vbox(row,4)
 	content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	label(content,"Çete haraç istiyor",25)
-	label(content,"“%d yemek verin, bu gece rahat uyuyun.”\n%d yemeğin var, ekibin %d kişi." % [gang.y,floori(s.y),s.team.size()],17)
+	label(content,"Çete kapıda",25)
+	label(content,"“%d yemek istiyoruz.”" % gang.y,19)
 	if gang.old!="":
-		label(content,"Arkada %s duruyor. Onu kapıda bırakmıştın." % g.person_name(gang.old),16,Color("#ff958c"))
-	flex_button(panel_body,"Haracı öde — yemek -%d, moral düşer" % gang.y,func():g.gang_decision("ode");save_and_refresh(),s.y>=gang.y)
-	flex_button(panel_body,"Pazarlık et — %%%d şans; tutarsa yemek -%d" % [roundi(g.talk_odds()*100),mini(floori(s.y),floori(gang.y/3.0))],func():g.gang_decision("ikna");save_and_refresh())
-	flex_button(panel_body,"Reddet — gece %d kişi %s saldırır" % [gang.n+(1 if gang.old!="" else 0),"soldan" if gang.side=="L" else "sağdan"],func():g.gang_decision("red");save_and_refresh(),true,Color("#7b3437"))
+		label(content,"%s de aralarında." % g.person_name(gang.old),16,Color("#ff958c"))
+	var choices=hbox(panel_body,8)
+	flex_button(choices,"Öde",func():g.gang_decision("ode");save_and_refresh(),s.y>=gang.y)
+	flex_button(choices,"Pazarlık et",func():g.gang_decision("ikna");save_and_refresh())
+	flex_button(choices,"Reddet",func():g.gang_decision("red");save_and_refresh(),true,Color("#7b3437"))
 
 func render_migration() -> void:
 	var s=g.s
@@ -564,7 +1029,7 @@ func render_migration() -> void:
 	var car=g.data.CAR[s.car]
 	label(panel_body,"%s atlatıldı" % g.pl().n,25)
 	label(panel_body,"%s: %d kişi, %d yük. %d kişi geride kalacak." % [car.n,car.seat,car.load,s.team.size()-journey.come.size()],16,DIM)
-	var row=card_row(panel_body)
+	var row=card_grid(s.team.size())
 	for x in s.team:
 		var id=x.id
 		add_card(row,id,"goc",id in journey.come,func():g.toggle_passenger(id);save_and_refresh())
@@ -601,22 +1066,29 @@ func render_end() -> void:
 	flex_button(panel_body,"Yeni grupla yola çık",func():g.new_selection();clear_selection();save_and_refresh(),true,HOT)
 
 func update_hud() -> void:
+	refresh_team_info()
 	var s=g.s
 	var playing=s.p=="oyun"
-	time_label.text="PEACEMAKER" if s.p=="sec" else "Göç" if s.p=="goc" else "Yolculuk bitti" if s.p=="son" else "%s %d/%d%s" % [
+	time_label.text="Göç" if s.p=="goc" else "Yolculuk bitti" if s.p=="son" else "" if s.p=="sec" else "%s %d/%d%s" % [
 		"Gece" if s.night else "Gün",s.day,g.pl().days," · "+g.data.EVT[g.ev()][0] if g.ev()!="sakin" else ""]
-	clock.visible=playing
-	controls.visible=playing
-	resource_label.text="Kapıdakiler" if s.p=="sec" else "%d yemek  ·  %d su  ·  %d malzeme" % [floori(s.y),floori(s.s),floori(s.m)]
+	phase_icon.texture=NIGHT_ICON if playing and s.night else DAY_ICON
+	phase_icon.visible=playing
+	clock.visible=playing or s.p=="son"
+	speed_button.visible=playing
+	for i in range(3):
+		resource_labels[i].text=str(floori(s.get(["y","s","m"][i],0)))
 	clock.max_value=g.NIGHT if s.night else g.DAY
 	clock.value=clock.max_value-s.get("t",0)
-	for value in speed_buttons:
-		var b=speed_buttons[value]
-		b.visible=playing
-		b.set_pressed_no_signal(value==g.speed)
+	if playing:
+		speed_button.icon=null if g.speed==0 else preload("res://assets/hud/speed.svg")
+		speed_button.text="Ⅱ" if g.speed==0 else "%d×" % int(g.speed)
+		speed_button.tooltip_text={0:"Duraklatıldı · Devam et",1:"Normal hız · Hızlandır",2:"İki kat hız · Duraklat"}[int(g.speed)]
+		speed_button.add_theme_color_override("font_color",SUN if g.speed==0 else MINT)
 	command_button.visible=playing and s.guest.is_empty() and s.gang.is_empty()
 	if playing:
-		command_button.text="Savunma!" if s.night or s.t>g.DAY-16 else "İş ver (%d)" % g.idle().size()
+		var defending=s.night or s.t>g.DAY-16
+		command_button.icon=DEFENSE_ICON if defending else WORK_ICON
+		command_button.text="Savunma" if defending else "İş ver (%d)" % g.idle().size()
 		command_button.disabled=not s.night and s.t<=g.DAY-16 and g.idle().is_empty()
 	molotov_button.visible=playing and s.night and s.get("mol",0)>0 and s.get("mn",0)<2
 	if molotov_button.visible:
@@ -625,25 +1097,45 @@ func update_hud() -> void:
 	stage.selected_room=selected_room
 	stage.armed=molotov_mode
 	var message=s.get("msg",{})
-	status.text=message.get("t","") if message.size()>0 else ""
-	status.add_theme_color_override("font_color",Color("#ff958c") if message.get("bad",false) else SUN)
+	var message_id=message.get("n",-1)
+	if message_id!=last_message_id:
+		last_message_id=message_id
+		message_timer=6.0
+	status.text=message.get("t","")
+	var notice=playing and is_instance_valid(roster) and message_timer>0 and not status.text.is_empty()
+	var color=Color("#ff958c") if message.get("bad",false) else SUN
+	# Reuse the camp summary so short notifications don't move rooms under the pointer.
+	var overview=playing and is_instance_valid(roster) and is_instance_valid(detail) and selected_id=="" and selected_room<0
+	var inline_notice=false
+	if overview:
+		var font=detail.get_theme_font("font")
+		var text_width=font.get_string_size(status.text,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x
+		inline_notice=notice and text_width<=root.size.x-32
+		if inline_notice:
+			detail.text=status.text
+		detail.add_theme_color_override("font_color",color if inline_notice else DIM)
+	status_bg.visible=notice and not inline_notice
+	status.add_theme_color_override("font_color",color)
 
 func _process(delta:float) -> void:
 	var s=g.s
 	if s.p=="oyun" and s.guest.is_empty() and s.gang.is_empty() and not help_dialog.visible and not restart_dialog.visible and s.td[0]:
-		var dt=minf(delta,0.06)*(0.22 if selected_id!="" or selected_room>=0 or stage.dragging else 1.0)
+		var dt=minf(delta,0.06)*(0.75 if selected_id!="" or stage.dragging else 0.22 if selected_room>=0 else 1.0)
 		for i in range(int(g.speed)):
 			g.tick(dt)
-	stage.queue_redraw()
+	if s.p!="sec":
+		stage.queue_redraw()
 	refresh_timer+=delta
+	message_timer=maxf(0.0,message_timer-delta)
 	save_timer+=delta
 	if refresh_timer>=0.2:
 		refresh_timer=0.0
 		if panel_key()!=last_key:
 			refresh_panel()
 			g.save_game()
-		for b in cards:
-			b.queue_redraw()
+		if s.p=="oyun":
+			for b in cards:
+				b.queue_redraw()
 		update_detail()
 		update_hud()
 	if save_timer>=4.0:
