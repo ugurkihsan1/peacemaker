@@ -24,7 +24,7 @@ const OUTLINE=Color("#0b2a33")
 func _ready() -> void:
 	visuals=JSON.parse_string(FileAccess.get_file_as_string("res://data/visuals.json"))
 	mouse_filter=Control.MOUSE_FILTER_STOP
-	custom_minimum_size.y=350
+	custom_minimum_size.y=340
 	clip_contents=true
 
 func texture_for(path: String) -> Texture2D:
@@ -37,7 +37,9 @@ func character_texture(id: String) -> Texture2D:
 	return texture_for("res://assets/characters/%s.svg" % archetype)
 
 func view_transform() -> void:
-	scale_factor=minf(size.x/404.0,size.y/446.0)
+	# On portrait screens crop unused sky, not rooms, so touch targets stay large.
+	var framing_height=360.0 if size.x<size.y*1.6 else 446.0
+	scale_factor=minf(size.x/404.0,size.y/framing_height)
 	scale_factor=maxf(0.1,scale_factor)
 	origin=Vector2(size.x/2-200*scale_factor,size.y-408*scale_factor)
 
