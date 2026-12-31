@@ -86,6 +86,9 @@ func _run() -> void:
 		check(game.speed_button.text==("Ⅱ" if value==0 else "%d×" % value),"speed caption follows state")
 	game.stage.view_transform()
 	check(game.stage.scale_factor.y*340>stage_before.size.y*0.78,"tall camp uses vertical space")
+	for actor in g.home():
+		var torso=game.stage.origin+Vector2(actor.x,actor.y)*game.stage.scale_factor-Vector2(0,34)*game.stage.actor_scale
+		check(game.stage.person_at(game.stage.world_point(torso))==actor.id,"smaller survivor remains selectable: "+actor.id)
 	for slot in range(2):
 		var bed=game.stage.bed_rect(0,slot,2)
 		check(game.stage.room_at(bed.get_center())==0,"bunk stays inside bedroom")
