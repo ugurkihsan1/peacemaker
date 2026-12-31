@@ -1,31 +1,32 @@
-# Architecture (initial draft)
+# Peacemaker architecture — Kapıdakiler v5 native port
 
-## Design
+## Source of truth
 
-Peacemaker is an original, stylized 2D shelter-survival management game. The current playable screen is a temporary prototype, not the final art direction.
+The supplied original browser prototype is archived verbatim at `reference/kapidakiler-surum-5.html`. The Godot project is the next development baseline. It uses the source's gameplay rules, timers, rooms, resource values, character definitions, relationships and route structure. It does not run the HTML inside a browser.
 
 ## Modules
 
-- `scripts/core/game_state.gd`: autoload GameState, owner of shared clock and inventory.
-- `scripts/shelter/`, `scenes/shelter/`: shelter rooms, construction and its placeholder interface.
-- `scripts/characters/`: character data, needs and tasks (planned).
-- `scripts/events/`: event definitions and choices (planned).
-- `scripts/enemies/`: threat and attack simulation (planned).
-- `assets/`: original game assets (planned).
-- `tests/`: headless smoke tests.
+- `project.godot`: starts `scenes/game/game.tscn`, autoloads GameState.
+- `data/kapidakiler.json`: original character, location, resource, weather, relationship, room, weapon and event definitions extracted from the reference.
+- `data/visuals.json`: original palette.
+- `scripts/core/game_state.gd`: native simulation and persistent state.
+- `scripts/game/game.gd`: controls and HUD, setup, events, migration, help and end screen.
+- `scripts/game/stage.gd`: temporary renderer, hit-testing, movement display and drag/drop.
+- `scripts/game/character_card.gd`: character portrait/needs cards.
+- `assets/characters/`, `assets/rooms/`, `assets/vehicles/`: SVG artwork extracted from the supplied HTML. Visuals can be replaced independently.
+- `tests/`: simulation and scene smoke tests, plus a two-stop integration journey with a protective test fixture.
+- `tools/extract_reference.cjs`: development-only script to regenerate extracted data/assets from the trusted archived HTML. Never needed at Godot runtime.
 
-## GameState contract
+## Core API
 
-Resources: `food`, `water`, `materials` (nonnegative integers).
-- `get_resource(key)` reads an amount.
-- `can_afford(cost)`, `spend(cost)` support a Dictionary such as `{"materials": 3}`; spend is all-or-nothing.
-- `add_resource(key, amount)` adjusts an amount, rejecting negative totals and unknown keys.
-- `set_speed(value)`: 0.0, 1.0, 2.0.
-- `day`, `elapsed_seconds`, `clock_minutes()`, `is_night()` are readable clock state.
-- `resources_changed`, `clock_changed`, `speed_changed` notify views.
+Selection: `new_selection`, `toggle_selection`, `start`.
+Simulation: `tick(dt)`, `assign`, `build`, `send_out`, `auto_day`, `auto_defense`, `give_weapon`, `throw_molotov`.
+Events: `ask_guest`, `answer_guest`, `gang_decision`.
+Migration: `toggle_passenger`, `change_load`, `upgrade_car`, `migrate`.
+Persistence: `save_game`, `load_game`; Godot-local save, not compatible with browser localStorage.
 
-No character/event system should write the resource dictionary directly. Future mechanics may introduce domain signals for hour/day changes and a centralized save format. No save/load or ongoing consumption is implemented yet.
+`s` is the simulation snapshot. Modes: `sec` (character selection), `oyun` (playing), `goc` (migration), `son` (end). The compact keys are retained for easier comparison with the canonical HTML. `data` contains immutable design definitions. The view reads these dictionaries but uses commands for mutations other than UI selection and focus. The simulation clock pauses for decisions, help and manual pause; UI selection slows time as in the original.
 
-## Next milestone
+## Scope and follow-up
 
-Character assignment, daily resource production and consumption, event choices, nighttime threats, and save/load. Add these through independent modules and agree on any shared API changes before integration.
+The prototype logic is native GDScript. The currently used source gameplay is ported; the HTML's inactive standalone EV event definitions are preserved as data. Some presentation-level details are approximate: generated guests reuse archetype sprites, pose animations and transient browser effects are simplified, and network fonts are replaced with Godot's fallback font. Full visual parity and mobile touch QA are not claimed. Godot 4.8 headless smoke tests cover the main mechanics; actual Windows/macOS rendering and a full-length manual playthrough remain to be tested. Future refactoring may split the core into independent character, construction, event and enemy systems while retaining public contracts.

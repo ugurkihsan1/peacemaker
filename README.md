@@ -1,14 +1,26 @@
-# Peacemaker
+# Peacemaker — Kapıdakiler (Godot)
 
-Bağımsız 2D sığınak yönetimi ve hayatta kalma oyunu. Kendi dünyamızı, karakterlerimizi, görsel kimliğimizi ve olaylarımızı oluşturacağız.
+Peacemaker'ın temel oynanışı, ekip tarafından sağlanan **Kapıdakiler sürüm 5** HTML prototipinden Godot 4 / GDScript'e taşındı. Eski bağımsız sığınak denemesi artık ana oyun değil. HTML'nin orijinali değiştirilmeden `reference/kapidakiler-surum-5.html` içinde saklanır.
 
 ## Çalıştırma
 
 1. Godot 4 (GDScript, Compatibility renderer) kur.
-2. Depoyu klonla ve Godot Project Manager üzerinden `project.godot` dosyasını içe aktar.
-3. F6 ile sahneyi veya F5 ile projeyi çalıştır.
+2. Repoyu klonla, güncel `dev` dalını al ve Godot Project Manager üzerinden `project.godot` dosyasını içe aktar.
+3. F5 ile çalıştır. 10 başlangıç karakterinden 5 kişi seç, oda inşa et, görev ata, geceyi atlat ve yeni durağa göç et.
 
-İlk prototipte geçici sığınak ekranı, kaynaklar, saat, duraklatma/hız kontrolleri ve malzeme harcayarak oda kurma var. Su üretimi, karakterler, saldırılar, olaylar ve kayıt sistemi henüz yok.
+Hedef Godot 4.3+; bu aktarım Godot 4.8 ile headless test edildi. Windows/macOS görsel ve dokunmatik test ayrıca yapılmalı. İhracat (export) ayarlarında `data/*.json` dosyalarını non-resource export filter üzerinden dahil et; hazır export paketi henüz yok.
+
+## Oynanış
+
+- 10 başlangıç karakteri, özellikler, ilişki ve arkadaşlık/kavga.
+- 9 oda alanı, yapım, yemek/su/malzeme, otomatik ihtiyaçlar ve keşif.
+- Orijinal 62 saniye gündüz / 42 saniye gece, hava olayları, çitler ve düşmanlar.
+- Kapıya gelen yabancıları sorgula, içeri al veya reddet; gizli özellikler ve çete haracı.
+- Molotof, silah bulma/aktarma ve savunma emirleri.
+- Orman, okul, benzinlik, köprü ve kasaba; araç ve yük kapasitesiyle göç.
+- Otomatik yerel kayıt ve yükleme. Godot kayıt biçimi HTML'nin localStorage kaydıyla uyumlu değildir.
+
+Geçici Godot çizim katmanı orijinal SVG karakter ve oda görsellerini kullanır. Animasyonlar, yeni gelen karakterlerin görünüm varyasyonları, bazı görsel efektler ve mobil davranışlar HTML ile birebir eşlenmemiştir. HTML'deki tanımlı fakat aktif akışta çağrılmayan genel EV olay listesi veri olarak korunmuştur; yeni olay sistemi kararı sonra alınabilir.
 
 ## Ortak çalışma
 
@@ -19,7 +31,9 @@ Bağımsız 2D sığınak yönetimi ve hayatta kalma oyunu. Kendi dünyamızı, 
 ```sh
 godot --headless --path . --editor --import --quit
 godot --headless --path . --script tests/smoke_test.gd
+godot --headless --path . --script tests/ui_smoke_test.gd
+godot --headless --path . --script tests/journey_test.gd
 godot --headless --path . --quit-after 10
 ```
 
-Godot çalıştırılabilir dosyasının adı sistemine göre `godot4` veya farklı olabilir.
+Testlerde gerçek oyun kaydını etkilememek için geçici bir kullanıcı veri dizini kullan (ör. Linux/macOS: `XDG_DATA_HOME="$(mktemp -d)"` komut ön eki). Godot çalıştırılabilir dosyasının adı sistemine göre `godot4` olabilir.

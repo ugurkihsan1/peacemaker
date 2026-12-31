@@ -1,0 +1,1021 @@
+{
+  "C": [
+    {
+      "id": "defne",
+      "n": "Defne",
+      "j": "Acil doktoru",
+      "i": 3,
+      "h": 2,
+      "g": 1,
+      "t": "Her sabah en yaralı kişiyi 14 sağlık puanı iyileştirir.",
+      "s": "#d9a07a",
+      "k": "#e9f1ee",
+      "hr": "bun",
+      "hc": "#3a2119"
+    },
+    {
+      "id": "kemal",
+      "n": "Kemal",
+      "j": "Emekli komiser",
+      "i": 4,
+      "h": 1,
+      "g": 3,
+      "t": "Kapıdakileri sorgularken çok daha başarılıdır.",
+      "s": "#c98f69",
+      "k": "#6b4a3a",
+      "hr": "stache",
+      "hc": "#c9c5bd"
+    },
+    {
+      "id": "zeynep",
+      "n": "Zeynep",
+      "j": "Maratoncu",
+      "i": 2,
+      "h": 5,
+      "g": 2,
+      "t": "Dışarıda yaralanma riski yarıya iner.",
+      "s": "#b87a55",
+      "k": "#ffc23d",
+      "hr": "tail",
+      "hc": "#1d1414"
+    },
+    {
+      "id": "ferit",
+      "n": "Ferit",
+      "j": "Güreşçi",
+      "i": 1,
+      "h": 2,
+      "g": 5,
+      "t": "Günde iki porsiyon yer.",
+      "s": "#d6a07c",
+      "k": "#c93a35",
+      "hr": "bald",
+      "hc": "#2b1b14"
+    },
+    {
+      "id": "nilgun",
+      "n": "Nilgün",
+      "j": "Aşçı",
+      "i": 3,
+      "h": 2,
+      "g": 2,
+      "t": "Ekip her gün bir porsiyon az harcar.",
+      "s": "#e0b08e",
+      "k": "#f3e3c8",
+      "hr": "scarf",
+      "hc": "#d94f70"
+    },
+    {
+      "id": "can",
+      "n": "Can",
+      "j": "Sokak müzisyeni",
+      "i": 4,
+      "h": 3,
+      "g": 1,
+      "t": "Her gece herkese 4 moral verir.",
+      "s": "#d29a74",
+      "k": "#3d6fa8",
+      "hr": "curly",
+      "hc": "#5b3420"
+    },
+    {
+      "id": "yusuf",
+      "n": "Yusuf",
+      "j": "Marangoz",
+      "i": 2,
+      "h": 2,
+      "g": 4,
+      "t": "Barikat onarırken 3 puan fazla ekler.",
+      "s": "#b9805c",
+      "k": "#7f8f3d",
+      "hr": "cap",
+      "hc": "#e0803a"
+    },
+    {
+      "id": "elif",
+      "n": "Elif",
+      "j": "Telsiz operatörü",
+      "i": 2,
+      "h": 3,
+      "g": 2,
+      "t": "Olaylarda başarı şansı 10 puan artar.",
+      "s": "#e2b694",
+      "k": "#8a5aa0",
+      "hr": "bob",
+      "hc": "#a83f24"
+    },
+    {
+      "id": "riza",
+      "n": "Rıza",
+      "j": "Kaçakçı",
+      "i": 3,
+      "h": 4,
+      "g": 3,
+      "t": "Erzak ararken 2 fazla bulur ama ekip ona güvenmez: her gece 2 moral gider.",
+      "s": "#c08a64",
+      "k": "#2b2b33",
+      "hr": "slick",
+      "hc": "#15100f"
+    },
+    {
+      "id": "hatice",
+      "n": "Hatice",
+      "j": "Emekli öğretmen",
+      "i": 5,
+      "h": 1,
+      "g": 1,
+      "t": "Ekip içi gerginliğin etkisini yarıya indirir.",
+      "s": "#dcae8c",
+      "k": "#4f8a83",
+      "hr": "bun",
+      "hc": "#e4e0da"
+    }
+  ],
+  "R0": [
+    [
+      "defne",
+      "kemal",
+      1,
+      "karakolun eski doktoru"
+    ],
+    [
+      "defne",
+      "riza",
+      -2,
+      "karaborsada ilaç satmıştı"
+    ],
+    [
+      "kemal",
+      "riza",
+      -2,
+      "yıllarca peşindeydi"
+    ],
+    [
+      "ferit",
+      "yusuf",
+      2,
+      "dayı yeğen"
+    ],
+    [
+      "ferit",
+      "can",
+      -1,
+      "gürültüsüne katlanamıyor"
+    ],
+    [
+      "can",
+      "zeynep",
+      2,
+      "çocukluk arkadaşı"
+    ],
+    [
+      "nilgun",
+      "hatice",
+      2,
+      "kırk yıllık komşu"
+    ],
+    [
+      "nilgun",
+      "ferit",
+      -1,
+      "tencereyi hep o bitiriyor"
+    ],
+    [
+      "elif",
+      "hatice",
+      1,
+      "eski öğrencisi"
+    ],
+    [
+      "elif",
+      "can",
+      1,
+      "aynı müziği seviyorlar"
+    ],
+    [
+      "riza",
+      "zeynep",
+      1,
+      "birlikte bir gece kaçtılar"
+    ],
+    [
+      "yusuf",
+      "kemal",
+      -1,
+      "eski bir dava"
+    ],
+    [
+      "yusuf",
+      "defne",
+      1,
+      "elini o dikmişti"
+    ],
+    [
+      "elif",
+      "riza",
+      -1,
+      "telsizini çalmaya kalktı"
+    ]
+  ],
+  "EV": [
+    {
+      "t": "Eczanenin alarmı",
+      "x": "İki sokak ötedeki eczanenin camı sağlam. Ama alarmı çalıyor ve ses ölüleri topluyor.",
+      "c": [
+        {
+          "t": "Koşup ilaçları al",
+          "s": "h",
+          "ok": [
+            "{a} iki çanta ilaçla döndü.",
+            {
+              "ha": 12,
+              "m": 4
+            }
+          ],
+          "no": [
+            "{a} sıkıştı, yaralı kurtuldu.",
+            {
+              "h": -28
+            }
+          ]
+        },
+        {
+          "t": "Uzak dur",
+          "ok": [
+            "Alarm gece yarısı sustu. Kimse konuşmadı.",
+            {
+              "m": -4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "Son konserve",
+      "x": "Bir konserve kayıp. {a} ile {b} birbirini suçluyor.",
+      "c": [
+        {
+          "t": "Konuşturup barıştır",
+          "s": "i",
+          "pair": 1,
+          "ok": [
+            "Konserve rafın arkasından çıktı. İkisi de güldü.",
+            {
+              "rel": 1,
+              "m": 5
+            }
+          ],
+          "no": [
+            "Laf lafı açtı, iş büyüdü.",
+            {
+              "rel": -1,
+              "m": -6
+            }
+          ]
+        },
+        {
+          "t": "Herkesin çantasını ara",
+          "ok": [
+            "Konserve bulundu, güven kayboldu.",
+            {
+              "f": 1,
+              "m": -9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "Kamyon",
+      "x": "Devrilmiş bir market kamyonu. Kapağı sıkışmış.",
+      "c": [
+        {
+          "t": "Kapağı zorla",
+          "s": "g",
+          "ok": [
+            "Kapak açıldı. İçi dolu!",
+            {
+              "f": 7
+            }
+          ],
+          "no": [
+            "Gürültü ölüleri çekti, kaçarken yara aldınız.",
+            {
+              "h": -18,
+              "f": 1
+            }
+          ]
+        },
+        {
+          "t": "Dağılmış kolileri topla",
+          "ok": [
+            "Az ama temiz iş.",
+            {
+              "f": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "Haraç",
+      "x": "Kırmızı bantlı bir çete duvarın önünde. “Dört porsiyon verin, bu gece rahat uyuyun.”",
+      "c": [
+        {
+          "t": "Haracı öde (4 erzak)",
+          "need": 4,
+          "ok": [
+            "Erzakı alıp gittiler. Bu gece duvarın önünde onlar nöbet tutuyor.",
+            {
+              "f": -4,
+              "atk": -14
+            }
+          ]
+        },
+        {
+          "t": "Pazarlık et",
+          "s": "i",
+          "ok": [
+            "{a} ile anlaştılar: bir porsiyon yetti.",
+            {
+              "f": -1,
+              "atk": -8
+            }
+          ],
+          "no": [
+            "Gülüp gittiler. Gece geri dönecekler.",
+            {
+              "atk": 12,
+              "m": -4
+            }
+          ]
+        },
+        {
+          "t": "Gözdağı ver",
+          "s": "g",
+          "ok": [
+            "{a} öne çıktı. Geri çekildiler.",
+            {
+              "m": 8
+            }
+          ],
+          "no": [
+            "Taş ve sopa yağdı.",
+            {
+              "h": -20,
+              "w": -3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "Telsizdeki ses",
+      "x": "“Bizi duyan var mı? Üç kişiyiz, okuldayız.” Ses gittikçe zayıflıyor.",
+      "c": [
+        {
+          "t": "Yardıma git",
+          "s": "h",
+          "ok": [
+            "Okula vardınız. Size erzaklarının yarısını verip kuzeye yürüdüler.",
+            {
+              "f": 4,
+              "m": 10
+            }
+          ],
+          "no": [
+            "Okul boştu. Ses bir kayıttı.",
+            {
+              "h": -16,
+              "m": -6
+            }
+          ]
+        },
+        {
+          "t": "Cevap verme",
+          "ok": [
+            "Telsiz bir saat daha cızırdadı.",
+            {
+              "m": -10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "Duvarda çatlak",
+      "x": "Doğu duvarında bir çatlak büyüyor.",
+      "c": [
+        {
+          "t": "Hemen destekle",
+          "s": "g",
+          "ok": [
+            "Kalaslar oturdu, duvar eskisinden sağlam.",
+            {
+              "w": 6
+            }
+          ],
+          "no": [
+            "Kalas kaydı, omzuna düştü.",
+            {
+              "h": -15,
+              "w": 2
+            }
+          ]
+        },
+        {
+          "t": "Dolapla kapat",
+          "ok": [
+            "Bu geceyi çıkarır. Belki.",
+            {
+              "w": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "Jeneratör",
+      "x": "Bodrumda çalışan bir jeneratör var. Işık moral verir, ses ise davettir.",
+      "c": [
+        {
+          "t": "Bir saat çalıştır",
+          "ok": [
+            "Sıcak su, ışık, kahkaha. Uzakta uluma.",
+            {
+              "m": 16,
+              "atk": 9
+            }
+          ]
+        },
+        {
+          "t": "Parçalarını sök",
+          "ok": [
+            "Demir aksam barikata gitti.",
+            {
+              "w": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "Isıran köpek",
+      "x": "Avluda sıska bir köpek hırlıyor. Boynunda tasma var.",
+      "c": [
+        {
+          "t": "Yatıştır",
+          "s": "i",
+          "ok": [
+            "Adı Paşa’ymış. Gece ilk o havlayacak.",
+            {
+              "m": 10,
+              "atk": -6
+            }
+          ],
+          "no": [
+            "Kolunu kaptı ve kaçtı.",
+            {
+              "h": -14
+            }
+          ]
+        },
+        {
+          "t": "Kov",
+          "ok": [
+            "Köpek gitti. {b} arkasından uzun uzun baktı.",
+            {
+              "m": -5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "Uykusuz",
+      "x": "{a} üç gecedir uyumuyor. Bugün elindeki bıçağı boşluğa salladı.",
+      "c": [
+        {
+          "t": "Yanına otur, dinle",
+          "s": "i",
+          "act": "b",
+          "ok": [
+            "Sabaha kadar konuştular.",
+            {
+              "rel": 1,
+              "m": 6
+            }
+          ],
+          "no": [
+            "Sustu, sonra kapıyı çarptı.",
+            {
+              "m": -6
+            }
+          ]
+        },
+        {
+          "t": "Bir gün izin ver, erzakını artır",
+          "need": 2,
+          "ok": [
+            "Derin bir uyku. İyi geldi.",
+            {
+              "f": -2,
+              "m": 7,
+              "ha": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "Çatıdaki bidonlar",
+      "x": "Yan binanın çatısında yağmur suyu dolu bidonlar var. Arada iki metre boşluk.",
+      "c": [
+        {
+          "t": "Atla",
+          "s": "h",
+          "ok": [
+            "Bidonlar iple indirildi.",
+            {
+              "f": 5
+            }
+          ],
+          "no": [
+            "Ayağı kaydı. Son anda tutundu.",
+            {
+              "h": -22
+            }
+          ]
+        },
+        {
+          "t": "Merdiven yap (barikattan tahta sök)",
+          "ok": [
+            "Güvenli ama pahalı.",
+            {
+              "f": 4,
+              "w": -4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "Gizli stok",
+      "x": "{b} yatağının altına üç porsiyon saklamış.",
+      "c": [
+        {
+          "t": "Ortak depoya kat",
+          "ok": [
+            "Kimse yüzüne bakmıyor.",
+            {
+              "f": 3,
+              "m": -5,
+              "rel": -1
+            }
+          ]
+        },
+        {
+          "t": "Gizlice konuş",
+          "s": "i",
+          "ok": [
+            "Kendi eliyle getirdi, özür diledi.",
+            {
+              "f": 3,
+              "rel": 1,
+              "m": 3
+            }
+          ],
+          "no": [
+            "İnkâr etti. Sabah stok yoktu.",
+            {
+              "rel": -1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "Sürü",
+      "x": "Ana caddeden yüzlercesi geçiyor. Biri başını size çevirdi.",
+      "c": [
+        {
+          "t": "Yem olup uzaklaştır",
+          "s": "h",
+          "ok": [
+            "{a} sürüyü iki mahalle öteye taşıdı.",
+            {
+              "atk": -16,
+              "m": 6
+            }
+          ],
+          "no": [
+            "Dönüş yolu kapalıydı.",
+            {
+              "h": -30,
+              "atk": -6
+            }
+          ]
+        },
+        {
+          "t": "Işıkları söndür, bekle",
+          "ok": [
+            "Bir kısmı geçti. Bir kısmı kaldı.",
+            {
+              "atk": 7,
+              "m": -4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "Doğum günü",
+      "x": "Takvime bakan {b} mırıldandı: “Bugün benim doğum günüm.”",
+      "c": [
+        {
+          "t": "Ziyafet çek (3 erzak)",
+          "need": 3,
+          "ok": [
+            "Bir geceliğine dünya sona ermemişti.",
+            {
+              "f": -3,
+              "m": 18
+            }
+          ]
+        },
+        {
+          "t": "Tebrik et, işe dön",
+          "ok": [
+            "Gülümsedi. Yarım bir gülümseme.",
+            {
+              "m": -2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "Takas",
+      "x": "Tek başına bir satıcı. “Çivi, kalas, tel. Karşılığında yemek.”",
+      "c": [
+        {
+          "t": "3 erzak ver, malzeme al",
+          "need": 3,
+          "ok": [
+            "Barikat artık gıcırdamıyor.",
+            {
+              "f": -3,
+              "w": 9
+            }
+          ]
+        },
+        {
+          "t": "Fiyatı kır",
+          "s": "i",
+          "ok": [
+            "Bir porsiyona razı oldu.",
+            {
+              "f": -1,
+              "w": 8
+            }
+          ],
+          "no": [
+            "Alındı ve gitti.",
+            {}
+          ]
+        },
+        {
+          "t": "Gönder",
+          "ok": [
+            "El salladı, sokakta kayboldu.",
+            {}
+          ]
+        }
+      ]
+    },
+    {
+      "t": "Yağma planı",
+      "x": "Kırmızı bantlıların deposu bu gece boş. {a} fısıldadı: “Onlar bize yapardı.”",
+      "c": [
+        {
+          "t": "Depoyu bas",
+          "s": "g",
+          "ok": [
+            "Dört sırt çantası dolusu.",
+            {
+              "f": 8,
+              "m": -4,
+              "atk": 5
+            }
+          ],
+          "no": [
+            "Tuzakmış.",
+            {
+              "h": -26,
+              "atk": 10
+            }
+          ]
+        },
+        {
+          "t": "Biz onlar değiliz",
+          "ok": [
+            "{b} başını salladı. Ekip birbirine biraz daha yakın.",
+            {
+              "m": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "t": "Kırık cam",
+      "x": "Sabah içeride kan izi var. Biri gece dışarı çıkmış ve söylememiş.",
+      "c": [
+        {
+          "t": "Herkesi kontrol et",
+          "ok": [
+            "Yalnızca camdan bir kesik. Ama herkes incindi.",
+            {
+              "m": -6,
+              "ha": 4
+            }
+          ]
+        },
+        {
+          "t": "Dürüstlük iste",
+          "s": "i",
+          "ok": [
+            "{b} anlattı: kardeşinin fotoğrafını almaya gitmiş.",
+            {
+              "m": 8,
+              "rel": 1
+            }
+          ],
+          "no": [
+            "Kimse konuşmadı.",
+            {
+              "m": -8
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "SAY": [
+    "“Lütfen. Arkamdalar.”",
+    "“Tek başımayım. Kimsenin yükü olmam.”",
+    "“Bir gece. Sadece bir gece.”",
+    "“Işığınızı gördüm. Üç gündür yürüyorum.”",
+    "“Çalışırım. Ne iş varsa yaparım.”"
+  ],
+  "DAY": 62,
+  "NIGHT": 42,
+  "DOOR": 100,
+  "T": {
+    "hunger": 0.44,
+    "tired": 0.62,
+    "moral": 0.09,
+    "zbase": 5,
+    "zday": 2.4,
+    "zplace": 3.5,
+    "zhp": 28,
+    "zhpInc": 2,
+    "zdps": 2.2,
+    "zbite": 4.5,
+    "molC": 5,
+    "molT": 17,
+    "molD": 32,
+    "molN": 2,
+    "start": {
+      "y": 8,
+      "s": 8,
+      "m": 14
+    }
+  },
+  "PLACE": {
+    "orman": {
+      "n": "Orman kampı",
+      "r": "Kural yok, ısınma yeri.",
+      "days": 3
+    },
+    "okul": {
+      "n": "Okul",
+      "r": "Bodrumda saklananlar var. Revir hazır, sokakta daha çok şey bulunur.",
+      "days": 3,
+      "loot": 2,
+      "in": 2,
+      "pre": "revir"
+    },
+    "benzin": {
+      "n": "Benzinlik",
+      "r": "Malzeme bol. Silah sesi iki kat zombi çeker.",
+      "days": 3,
+      "mat": 12,
+      "noise": 2
+    },
+    "kopru": {
+      "n": "Köprü",
+      "r": "Hepsi tek yönden gelir ama daha kalabalıklar.",
+      "days": 3,
+      "one": 1,
+      "more": 1.25
+    },
+    "kasaba": {
+      "n": "Kasaba meydanı",
+      "r": "Büyük kuşatma: 4 gece. Atlatan silah bulur.",
+      "days": 4,
+      "more": 1.15,
+      "prize": 1
+    }
+  },
+  "CAR": [
+    {
+      "n": "Yürüyerek",
+      "seat": 5,
+      "load": 20
+    },
+    {
+      "n": "Kamyonet",
+      "seat": 6,
+      "load": 32,
+      "c": 12
+    },
+    {
+      "n": "Minibüs",
+      "seat": 8,
+      "load": 44,
+      "c": 18
+    }
+  ],
+  "ARM": {
+    "balta": {
+      "n": "Balta",
+      "p": 4,
+      "d": "sessiz"
+    },
+    "tabanca": {
+      "n": "Tabanca",
+      "p": 6,
+      "gun": 1,
+      "z": 0.05,
+      "d": "uzaktan, sesli"
+    },
+    "tufek": {
+      "n": "Av tüfeği",
+      "p": 11,
+      "gun": 1,
+      "z": 0.1,
+      "d": "çok güçlü, çok sesli"
+    }
+  },
+  "ROOM": {
+    "yatak": {
+      "n": "Yatak yeri",
+      "d": "Uyku ve biraz sağlık"
+    },
+    "ates": {
+      "n": "Ateş başı",
+      "d": "Moral yükselir"
+    },
+    "mutfak": {
+      "n": "Mutfak",
+      "d": "Yemek burada yenir. Gönderdiğin kişi 5 malzemeyle molotof yapar"
+    },
+    "kapiL": {
+      "n": "Sol çit",
+      "d": "Çiti malzemeyle onarır, gelenle dövüşür"
+    },
+    "kapiR": {
+      "n": "Sağ çit",
+      "d": "Çiti malzemeyle onarır, gelenle dövüşür"
+    },
+    "su": {
+      "n": "Su pompası",
+      "d": "Su çıkarır",
+      "c": 5
+    },
+    "bahce": {
+      "n": "Bahçe",
+      "d": "Sudan yemek yetiştirir",
+      "c": 6
+    },
+    "revir": {
+      "n": "Revir",
+      "d": "Hızlı iyileştirir",
+      "c": 6
+    },
+    "kule": {
+      "n": "Gözcü kulesi",
+      "d": "Tek kişi, iki çite de uzaktan ateş eder",
+      "c": 9
+    },
+    "atolye": {
+      "n": "Atölye",
+      "d": "Çitler %50 sağlam, onarım iki kat",
+      "c": 8
+    }
+  },
+  "EVT": {
+    "sakin": [
+      "sakin",
+      ""
+    ],
+    "yagmur": [
+      "yağmur",
+      "Su pompası iki kat verir"
+    ],
+    "sis": [
+      "sis",
+      "Kaç zombi geleceği görünmüyor"
+    ],
+    "suru": [
+      "sürü",
+      "Bu gece hepsi tek yönden gelecek"
+    ],
+    "soguk": [
+      "ayaz",
+      "Ateş başında kimse yoksa moral hızlı düşer"
+    ],
+    "pazar": [
+      "boş yollar",
+      "Dışarıdan 3 fazla getirirsin"
+    ]
+  },
+  "BUILD": [
+    "su",
+    "bahce",
+    "revir",
+    "kule",
+    "atolye"
+  ],
+  "TRAIT": {
+    "defne": "Yanındaki yaralıları iyileştirir.",
+    "kemal": "Yalanı yakalar: sorguda çok başarılı.",
+    "zeynep": "Dışarıdan iki kat hızlı döner.",
+    "ferit": "Çok güçlü ama iki kat acıkır.",
+    "nilgun": "Onun yemekleri herkesi daha çok doyurur.",
+    "can": "Bulunduğu yerde moral yükselir.",
+    "yusuf": "İki kat hızlı kurar ve onarır.",
+    "elif": "Gözcü kulesinde iki kat iyi.",
+    "riza": "Dışarıdan çok getirir ama yanındakilerin morali düşer.",
+    "hatice": "Kavgaları yatıştırır."
+  },
+  "SECRET": {
+    "isirik": "Kolunda taze ısırık var. Yarın gece dönüşür.",
+    "hirsiz": "Hırsız. Mutsuz olursa erzakla kaçar.",
+    "muhbir": "Çetenin adamı. Bu gece bir çiti açar.",
+    "temiz": "Doğru söylüyor."
+  },
+  "CLUE": {
+    "isirik": "Kolunu saklıyor.",
+    "hirsiz": "Gözü yiyeceklerde.",
+    "muhbir": "Karanlığa işaret veriyor gibi.",
+    "temiz": "Gözünü kaçırmıyor."
+  },
+  "NAMES": [
+    "Murat",
+    "Selin",
+    "Okan",
+    "Derya",
+    "Tuncay",
+    "Meral",
+    "Baran",
+    "Leyla",
+    "Cemil",
+    "Aslı",
+    "Volkan",
+    "Nermin",
+    "Sinan",
+    "Pelin",
+    "Haydar",
+    "Gül",
+    "Emre",
+    "Sevgi",
+    "İlker",
+    "Zehra"
+  ],
+  "JOBS": {
+    "defne": "Hemşire",
+    "kemal": "Gümrük memuru",
+    "zeynep": "Bisikletçi",
+    "ferit": "Hamal",
+    "nilgun": "Lokantacı",
+    "can": "Radyocu",
+    "yusuf": "Kaynakçı",
+    "elif": "Avcı",
+    "riza": "Hurdacı",
+    "hatice": "Psikolog"
+  },
+  "GOOD": [
+    "aynı mahalledendiler",
+    "bir kez canını kurtarmıştı",
+    "eski iş arkadaşı",
+    "kuzeni çıktı"
+  ],
+  "BAD": [
+    "eski bir alacak meselesi",
+    "kardeşini yolda bırakmıştı",
+    "aynı kampta kavga etmişlerdi",
+    "ona hiç güvenmedi"
+  ]
+}
