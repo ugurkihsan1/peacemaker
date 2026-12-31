@@ -134,6 +134,7 @@ func start(ids: Array) -> bool:
 		"pool": [], "kept": [], "gg": 0, "g": {}}
 	for i in range(ids.size()):
 		s.team.append(make_person(ids[i], 130.0 + i * 32.0, 4))
+	s.team[0].arm="balta"
 	for c in data.C:
 		if c.id not in ids:
 			s.pool.append(c.id)
@@ -257,7 +258,11 @@ func auto_defense() -> void:
 	var tower = room_index("kule")
 	if tower>=0 and team.size()>2:
 		team.sort_custom(func(a,b): return character(a.id).h>character(b.id).h)
-		assign(team.pop_front().id,tower,true)
+		for guard in team:
+			if data.ARM.get(guard.arm,{}).get("gun",0):
+				assign(guard.id,tower,true)
+				team.erase(guard)
+				break
 	team.sort_custom(func(a,b): return defense_score(a)>defense_score(b))
 	var a = 0.0
 	var b = 0.0
@@ -327,6 +332,11 @@ func give_weapon(a: String, b: String) -> bool:
 	var old=x.arm
 	x.arm=y.arm
 	y.arm=old
+	for actor in [x,y]:
+		if actor.act=="vur" and actor.get("aim",[]).size()==2:
+			actor.act=""
+			actor.aim=[]
+			actor.shot=false
 	return true
 
 func find_weapon(x: Dictionary) -> String:
@@ -375,6 +385,15 @@ func slot(x: Dictionary) -> float:
 		return XR-19-i*13
 	return room_x(x.job)-24+(i%4)*17
 
+func quiet_routine_speech() -> void:
+	var danger=s.z.any(func(enemy):return not enemy.lurk and enemy.hp>0)
+	if not danger and not s.team.any(func(actor):return actor.act=="vur" or actor.st in ["kos","kavga"]):
+		return
+	for actor in s.team:
+		if actor.sayT>0 and actor.say in ["Acıktım","Uykum var","Yemek yok!","Su yok!"]:
+			actor.sayT=0.0
+			actor.say=""
+
 func talk(x: Dictionary, message: String) -> void:
 	x.say=message
 	x.sayT=2.8
@@ -421,9 +440,13 @@ func spawn(side: String, options: Dictionary = {}) -> void:
 	z.lh=z.hp
 	s.z.append(z)
 
-func threat(x: Dictionary) -> Dictionary:
+func can_engage(x: Dictionary, enemy: Dictionary) -> bool:
+	# Raiders retain the original hand-to-hand rules.
+	return enemy.k or data.ARM.has(x.arm)
+
+func threat(x: Dictionary, defender: Dictionary = {}) -> Dictionary:
 	for z in s.z:
-		if not z.lurk and absf(z.y-x.y)<6 and absf(z.x-x.x)<24:
+		if z.hp>0 and (defender.is_empty() or can_engage(defender,z)) and not z.lurk and absf(z.y-x.y)<6 and absf(z.x-x.x)<24:
 			return z
 	return {}
 
@@ -472,9 +495,12 @@ func update_person(x: Dictionary, dt: float) -> void:
 		return
 	var near_list=s.z.filter(func(z): return absf(z.y-x.y)<6 and absf(z.x-x.x)<24 and z.hp>0)
 	near_list.sort_custom(func(a,b): return absf(a.x-x.x)<absf(b.x-x.x))
-	var near=near_list[0] if near_list.size()>0 else {}
-	if not near.is_empty():
-		near.lurk=false
+	var near={}
+	for candidate in near_list:
+		candidate.lurk=false
+		if can_engage(x,candidate):
+			near=candidate
+			break
 	var r=s.rooms[x.job]
 	var side="L" if r.t=="kapiL" else "R" if r.t=="kapiR" else ""
 	var at_door=side!="" and absf(x.y-288)<2 and absf(x.x-(XL if side=="L" else XR))<92
@@ -486,7 +512,7 @@ func update_person(x: Dictionary, dt: float) -> void:
 	var reach=75 if arm.get("gun",0) else 30
 	var line=[]
 	if at_door and x.st=="":
-		line=s.z.filter(func(z): return z.side==side and z.y==288 and absf(z.x-(XL if side=="L" else XR))<reach and z.hp>0)
+		line=s.z.filter(func(z): return can_engage(x,z) and z.side==side and z.y==288 and absf(z.x-(XL if side=="L" else XR))<reach and z.hp>0)
 	var foe=near
 	if foe.is_empty():
 		for z in line:
@@ -518,7 +544,7 @@ func update_person(x: Dictionary, dt: float) -> void:
 	x.cd-=dt
 	if x.st=="" and foe.is_empty() and x.cd<=0 and x.hp>30:
 		for f in home():
-			if f.id!=x.id and rel(x.id,f.id)>0 and f.hp<75 and not threat(f).is_empty() and absf(f.x-x.x)+absf(f.y-x.y)>26:
+			if f.id!=x.id and rel(x.id,f.id)>0 and f.hp<75 and not threat(f,x).is_empty() and absf(f.x-x.x)+absf(f.y-x.y)>26:
 				x.st="kos"
 				x.run=f.id
 				x.tm=9.0
@@ -527,7 +553,7 @@ func update_person(x: Dictionary, dt: float) -> void:
 	if x.st=="kos":
 		x.tm-=dt
 		var f=person(x.run)
-		if f.is_empty() or x.tm<=0 or threat(f).is_empty():
+		if f.is_empty() or x.tm<=0 or threat(f,x).is_empty():
 			x.st=""
 			x.cd=8.0
 		else:
@@ -693,8 +719,8 @@ func update_person(x: Dictionary, dt: float) -> void:
 	elif r.t=="revir":
 		x.hp=minf(100,x.hp+2.8*dt)
 		x.act="uyu"
-	elif r.t=="kule":
-		var guards=s.team.filter(func(y): return y.job==x.job and y.st=="")
+	elif r.t=="kule" and arm.get("gun",0):
+		var guards=s.team.filter(func(y): return y.job==x.job and y.st=="" and data.ARM.get(y.arm,{}).get("gun",0))
 		if guards.size()>0 and guards[0].id==x.id:
 			var targets=s.z.filter(func(z): return not z.lurk and z.x>4 and z.x<396 and z.hp>0)
 			targets.sort_custom(func(a,b):
@@ -703,7 +729,7 @@ func update_person(x: Dictionary, dt: float) -> void:
 				return absf(a.x-200)<absf(b.x-200))
 			if targets.size()>0:
 				var z=targets[0]
-				z.hp-=(1.2+c.h*0.75+(arm.get("p",0)*0.5 if arm.get("gun",0) else 0))*power(x)*(2 if k=="elif" else 1)*dt
+				z.hp-=(1.2+c.h*0.75+arm.p*0.5)*power(x)*(2 if k=="elif" else 1)*dt
 				z.by=x.id
 				x.act="vur"
 				x.shot=true
@@ -743,7 +769,24 @@ func update_zombie(z: Dictionary, dt: float) -> void:
 		return
 	z.act=false
 	if not prey.is_empty():
-		go_to(z,prey.x,prey.y,z.v,dt)
+		pursue(z,prey,dt)
+
+func pursue(z: Dictionary, prey: Dictionary, dt: float) -> void:
+	# A moving target may change floors or reverse mid-climb. Leave the shaft
+	# only at a landing, and never snap sideways to start a climb.
+	var step=z.v*dt
+	var on_floor=z.y in FY
+	if z.y!=prey.y or not on_floor:
+		if z.x==LAD:
+			z.y=move_toward(z.y,prey.y,step)
+			return
+		if not on_floor:
+			# Recover an off-shaft position from an older save.
+			z.x=move_toward(z.x,LAD,step)
+			return
+		go_to(z,LAD,z.y,z.v,dt)
+		return
+	go_to(z,prey.x,z.y,z.v,dt)
 
 func generate_stranger() -> String:
 	var t=data.JOBS.keys().pick_random()
@@ -853,7 +896,7 @@ func gang_decision(action: String) -> bool:
 	else:
 		s.raid={"n":g.n+(1 if g.old!="" else 0)+(1 if action=="ikna" else 0),"side":g.side,"old":g.old}
 		s.grudge=""
-		notify("Bu gece %s gelecekler" % ("soldan" if g.side=="L" else "sağdan"),true)
+		notify("Pazarlık bozuldu." if action=="ikna" else "Çete geri çekildi.",true)
 		note("Çete ikna olmadı" if action=="ikna" else "Çeteye karşı koydun",true)
 	return true
 
@@ -923,6 +966,7 @@ func tick(dt: float) -> void:
 			update_person(x,dt)
 	for z in s.z.duplicate():
 		update_zombie(z,dt)
+	quiet_routine_speech()
 	for z in s.z.duplicate():
 		z.ac+=z.lh-z.hp
 		z.lh=z.hp
@@ -978,9 +1022,9 @@ func tick(dt: float) -> void:
 				s.q.append([5.0+i*1.6,s.raid.side,1])
 		s.q.sort_custom(func(a,b):return a[0]<b[0])
 		if s.raid.get("old","")!="":
-			notify("Çete geldi. Aralarında %s var, kapıda bıraktığın" % person_name(s.raid.old),true)
-		else:
-			notify("Gece çöktü. Sol %d, sağ %d zombi" % [s.fc.L,s.fc.R] if s.raid.is_empty() else "Gece çöktü. Çete geliyor",true)
+			notify("%s çeteyle geri döndü." % person_name(s.raid.old),true)
+		elif not s.raid.is_empty():
+			notify("Çete geri döndü.",true)
 	elif s.night and s.t>=NIGHT:
 		s.night=false
 		s.t=0.0
@@ -998,7 +1042,7 @@ func tick(dt: float) -> void:
 		s.day+=1
 		forecast()
 		var q=data.EVT[ev()]
-		notify("%d. gün, %s. %s" % [s.day,q[0],q[1]])
+		notify("%d. gün · %s" % [s.day,q[0]])
 
 func transportable_rooms() -> Array:
 	return s.rooms.filter(func(r):return r.t in data.BUILD).map(func(r):return r.t)
@@ -1150,5 +1194,7 @@ func load_game() -> bool:
 		return false
 	s=doc.state
 	meta=doc.get("meta",meta)
+	if s.p=="oyun":
+		quiet_routine_speech()
 	speed=0.0 if s.p=="oyun" else 1.0
 	return true
