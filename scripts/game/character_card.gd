@@ -17,9 +17,9 @@ const WEAPONS={
 }
 
 const TEXT = Color("#f4f2e8")
-const SECONDARY = Color("#bfd1d1")
+const SECONDARY = Color("#cec7b4")
 const GOLD = Color("#ffd18c")
-const MINT = Color("#85dbbd")
+const MINT = Color("#aec8a6")
 const METER_COLORS = [Color("#ef9189"), GOLD, Color("#77c7e4"), MINT]
 
 func _ready() -> void:
@@ -37,8 +37,8 @@ func _ready() -> void:
 			weapon_button.accessibility_name=weapon_button.tooltip_text
 			for state in ["normal","hover","pressed","disabled"]:
 				var box=StyleBoxFlat.new()
-				box.set_corner_radius_all(9)
-				box.bg_color=Color("#112930") if state in ["normal","disabled"] else Color("#426058")
+				box.set_corner_radius_all(3)
+				box.bg_color=Color("#1b211e") if state in ["normal","disabled"] else Color("#515e49")
 				weapon_button.add_theme_stylebox_override(state,box)
 			add_child(weapon_button)
 			weapon_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -60,7 +60,7 @@ func caption(value: String, x: float, baseline: float, width: float, font_size: 
 	line.draw(get_canvas_item(),Vector2(x,baseline-line.get_line_ascent()),color)
 
 func draw_portrait(center: Vector2, radius: float) -> void:
-	draw_circle(center, radius, Color("#34645d") if active else Color("#304d55"),true,-1,true)
+	draw_circle(center, radius, Color("#7b6646") if active else Color("#4a5146"),true,-1,true)
 	if portrait:
 		var bounds = Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2)
 		# Exclude carried tools at the right edge of the full-body sprites.
@@ -78,14 +78,16 @@ func _draw() -> void:
 		var mark = Vector2(w-24,28)
 		if active:
 			draw_circle(mark,12,MINT,true,-1,true)
-			draw_polyline(PackedVector2Array([mark+Vector2(-6,0),mark+Vector2(-2,4),mark+Vector2(6,-5)]),Color("#103332"),3,true)
+			draw_polyline(PackedVector2Array([mark+Vector2(-6,0),mark+Vector2(-2,4),mark+Vector2(6,-5)]),Color("#242c23"),3,true)
 		else:
-			draw_circle(mark,10,Color("#59767b"),false,2,true)
+			draw_circle(mark,10,Color("#868675"),false,2,true)
 		return
 	var task = model.job_text(record) if mode == "oyun" else "Geliyor" if active else "Kalıyor"
 	var values = [record.hp,record.tok,record.en,record.mor]
 	var base = size.y - 56
 	if mode=="oyun":
+		if active:
+			draw_rect(Rect2(5,0,w-10,3),GOLD)
 		draw_portrait(Vector2(w/2 if record.arm=="" else (w-42)/2,25),18)
 		base=63
 		if transferring:
@@ -103,7 +105,7 @@ func _draw() -> void:
 			bar=Rect2(9,88+i*6,w-18,4)
 		elif compact:
 			bar = Rect2(w/2+7,12+i*8,31,5)
-		draw_rect(bar,Color("#385156"))
+		draw_rect(bar,Color("#454c42"))
 		bar.size.x *= clampf(values[i]/100,0,1)
 		draw_rect(bar,METER_COLORS[i])
 

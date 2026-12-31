@@ -882,12 +882,12 @@
       "d": "Yemek burada yenir. Gönderdiğin kişi 5 malzemeyle molotof yapar"
     },
     "kapiL": {
-      "n": "Sol çit",
-      "d": "Çiti malzemeyle onarır, gelenle dövüşür"
+      "n": "Kiler",
+      "d": "Erzak ve malzeme deposu. Sol çit burada onarılır."
     },
     "kapiR": {
-      "n": "Sağ çit",
-      "d": "Çiti malzemeyle onarır, gelenle dövüşür"
+      "n": "Telsiz",
+      "d": "Keşif ekibinin dönüşünü takip eder. Sağ çit burada onarılır."
     },
     "su": {
       "n": "Su pompası",

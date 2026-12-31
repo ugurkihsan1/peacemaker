@@ -125,11 +125,12 @@ func _drop_data(at_position: Vector2, value: Variant) -> void:
 
 func text_center(value: String, x: float, y: float, font_size: int=13, color: Color=INK) -> void:
 	var font=ThemeDB.fallback_font
-	var w=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
-	draw_set_transform(origin+Vector2(x,y)*scale_factor,0,Vector2.ONE*scale_factor.x)
-	var p=Vector2(-w/2,0)
-	draw_string_outline(font,p,value,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,3,OUTLINE)
-	draw_string(font,p,value,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,color)
+	var pixels=maxi(9,roundi(font_size*scale_factor.x))
+	var w=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x
+	draw_set_transform((origin+Vector2(x,y)*scale_factor).round(),0,Vector2.ONE)
+	var p=Vector2(roundf(-w/2),0)
+	draw_string_outline(font,p,value,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels,3,Color("#20201e"))
+	draw_string(font,p,value,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels,color)
 	draw_set_transform(origin,0,scale_factor)
 
 func polygon(points: Array, color: Color) -> void:
@@ -340,21 +341,30 @@ func draw_roof(s: Dictionary, look: Dictionary) -> void:
 		draw_circle(Vector2(x,90),2,BRASS)
 
 func draw_empty(rect: Rect2) -> void:
-	draw_rect(rect,Color("#152832"))
+	draw_rect(rect,Color("#282d2b"))
 	var p=rect.position
-	for j in range(6):
-		draw_rect(Rect2(p+Vector2(2,j*16+1),Vector2(rect.size.x-4,14)),Color("#213941"))
-	for i in [-1,1]:
-		draw_line(rect.get_center()-Vector2(38,i*42),rect.get_center()+Vector2(38,i*42),Color("#2b454b"),5,true)
-		for j in [-1,1]:
-			draw_circle(rect.get_center()+Vector2(i*38,j*42),1.8,Color("#779194"))
+	for j in range(8):
+		var plank=p+Vector2(1,1+j*12)
+		draw_rect(Rect2(plank,Vector2(rect.size.x-2,11)),Color("#3c4039") if j%3 else Color("#363c37"))
+		draw_rect(Rect2(plank,Vector2(rect.size.x-2,1)),Color("#494d43"))
+		draw_line(plank+Vector2(15+j*3,7),plank+Vector2(32+j*3,7),Color("#343a34"),1)
 	var center=rect.get_center()
-	if absf(center.x-state.LAD)<1:
-		center.x+=26
-	draw_circle(center,17,Color("#122933"),true,-1,true)
-	draw_circle(center,16,Color("#75adab"),false,1.6,true)
+	var shaft=absf(center.x-state.LAD)<1
+	for side in [-1,1]:
+		var start=p+Vector2(6 if side<0 else 85,6)
+		var end=p+Vector2(31 if shaft and side<0 else 61 if shaft else 85 if side<0 else 6,90)
+		draw_line(start,end,Color("#272d2a"),9,true)
+		draw_line(start,end,Color("#585548"),6,true)
+		for t in [0.04,0.96]:
+			draw_circle(start.lerp(end,t),1.3,Color("#b6a283"),true,-1,true)
+	if shaft:
+		center.x+=24
+	draw_set_transform(origin+center*scale_factor,0,Vector2.ONE*scale_factor.x)
+	draw_circle(Vector2.ZERO,14,Color("#202522"),true,-1,true)
+	draw_circle(Vector2.ZERO,13,Color("#ac956a"),false,1.2,true)
 	for axis in [Vector2.RIGHT,Vector2.DOWN]:
-		draw_line(center-axis*8,center+axis*8,Color("#b1dfcc"),3,true)
+		draw_line(-axis*6,axis*6,Color("#f4d59d"),2,true)
+	draw_set_transform(origin,0,scale_factor)
 
 func draw_room_effects(kind: String, p: Vector2) -> void:
 	match kind:
@@ -378,6 +388,16 @@ func draw_room_effects(kind: String, p: Vector2) -> void:
 
 func draw_interior(rect: Rect2, kind: String, night: bool) -> void:
 	var p=rect.position
+	if kind in ["kapiL","kapiR"]:
+		var asset="pantry" if kind=="kapiL" else "radio"
+		var room=texture_for("res://assets/rooms/%s.svg" % asset)
+		draw_texture_rect(room,rect,false,Color("#c1c7d5") if night else Color.WHITE)
+		if kind=="kapiR":
+			for i in range(6):
+				var level=1.5+sin(ambient*4+i*2.5)
+				draw_rect(Rect2(p+Vector2(15+i*2,59-level),Vector2(1.2,level)),Color("#9de6b1"))
+			draw_circle(p+Vector2(30,55),1.1,Color("#fb8b55") if fmod(ambient,1.4)<0.95 else TIMBER)
+		return
 	var wall=Color(visuals.WALL[kind]).darkened(0.23 if night else 0.05)
 	draw_rect(rect,wall)
 	for i in range(1,7):
@@ -394,7 +414,7 @@ func draw_interior(rect: Rect2, kind: String, night: bool) -> void:
 			draw_circle(light,8,Color(1,0.65,0.2,0.21))
 			draw_rect(Rect2(light-Vector2(4,1),Vector2(8,2)),Color("#ffda8d"))
 		return
-	var window_x=52 if kind in ["ates","su","kapiL"] else 8
+	var window_x=52 if kind in ["ates","su"] else 8
 	var frame=p+Vector2(window_x,27)
 	draw_rect(Rect2(frame,Vector2(30,25)),TIMBER)
 	draw_rect(Rect2(frame+Vector2(2,2),Vector2(26,21)),Color("#334c70") if night else Color("#efaf7c"))
@@ -410,16 +430,9 @@ func draw_interior(rect: Rect2, kind: String, night: bool) -> void:
 			for axis in [Vector2.RIGHT,Vector2.DOWN]:
 				draw_line(p+Vector2(68,48)-axis*7,p+Vector2(68,48)+axis*7,Color("#c9594c"),4)
 		return
-	if kind in ["kapiL","kapiR"]:
-		for i in range(3):
-			var crate=p+Vector2(9+i*25,71-i%2*8)
-			draw_rect(Rect2(crate,Vector2(23,25)),Color("#855438"))
-			draw_rect(Rect2(crate,Vector2(23,25)),BRASS,false,2)
-			draw_line(crate,crate+Vector2(23,25),BRASS,2)
-	else:
-		var tex=texture_for("res://assets/rooms/%s.svg" % kind)
-		if tex:
-			draw_texture_rect(tex,rect,false)
+	var tex=texture_for("res://assets/rooms/%s.svg" % kind)
+	if tex:
+		draw_texture_rect(tex,rect,false)
 
 func bed_rect(index: int, slot: int, count: int) -> Rect2:
 	var columns=ceili(maxi(1,count)/3.0)
@@ -514,9 +527,12 @@ func draw_room(index: int, room: Dictionary, night: bool) -> void:
 		for y in range(7,96,13):
 			draw_rect(Rect2(state.LAD-7,p.y+y,15,2.2),Color(0.78,0.61,0.42,0.65))
 	if kind!="":
-		draw_rect(Rect2(p,Vector2(rect.size.x,18)),Color(0.035,0.085,0.11,0.87))
+		draw_rect(Rect2(p,Vector2(rect.size.x,18)),Color("#282824"))
+		draw_rect(Rect2(p+Vector2(0,17),Vector2(rect.size.x,1)),Color("#99754a"))
+		for edge in [4,rect.size.x-4]:
+			draw_circle(p+Vector2(edge,9),1.1,Color("#ba9765"))
 		var title=state.data.ROOM[room.t].n if room.t!="" else "Kuruluyor"
-		text_center(title,rect.get_center().x,p.y+13.5,12 if title.length()>10 else 13)
+		text_center(title,rect.get_center().x,p.y+13.5,11 if title.length()>10 else 12)
 	if room.p>0:
 		draw_rect(Rect2(p+Vector2(2,18),Vector2(rect.size.x-4,3)),OUTLINE)
 		draw_rect(Rect2(p+Vector2(2,18),Vector2((rect.size.x-4)*minf(1,room.p),3)),Color("#85dbbd"))
@@ -550,7 +566,9 @@ func draw_shelter(s: Dictionary,look: Dictionary) -> void:
 				for nail in [-7,7]:
 					draw_circle(Vector2(x+nail,y+2.5),1,TIMBER)
 		var label_x=edge+direction*21
-		text_center("%d/%d" % [roundi(s.door[side]),int(state.door_max())],label_x,210,11,Color("#ff958c") if strength<0.3 else INK)
+		draw_rect(Rect2(label_x-17,215,34,3),Color("#302822"))
+		draw_rect(Rect2(label_x-17,215,34*strength,3),Color("#e5b96d") if strength>0.3 else Color("#e57a59"))
+		text_center("%%%d" % roundi(strength*100),label_x,211,10,Color("#ff958c") if strength<0.3 else INK)
 		if s.p=="oyun":
 			var count=state.side_count(side)
 			var text="? zombi" if not s.night and state.ev()=="sis" else "%d zombi" % count

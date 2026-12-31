@@ -191,6 +191,34 @@ func _run() -> void:
 	check(g.s.team[0].sayT==0 and g.s.team[2].sayT>0,"combat suppresses needs and keeps alerts")
 	g.s.team[1].act=""
 	g.s.team.resize(5)
+	game.clear_selection()
+	game.refresh_panel()
+	for index in [3,5]:
+		var side="L" if index==3 else "R"
+		var title="Kiler" if index==3 else "Telsiz"
+		game.select_room(index)
+		await settle()
+		check(game.drawer_button.text.begins_with(title) and game.station_action.visible,title+" exposes fence controls")
+		check(game.stage.get_global_rect()==stage_before,title+" preserves camera")
+		game.station_action.pressed.emit()
+		await settle()
+		check(game.team_panel.visible,title+" opens guard picker")
+		var actor=g.s.team[0]
+		game.cards[0].pressed.emit()
+		await settle()
+		check(actor.job==index,title+" assigns guard")
+		actor.x=g.slot(actor)
+		actor.y=g.floor_y(index)
+		var before=g.s.door[side]
+		var materials=g.s.m
+		g.update_person(actor,0.1)
+		check(g.s.door[side]>before and g.s.m<materials,title+" repairs adjacent fence")
+		game.team_arrow.pressed.emit()
+	g.send_out("kemal","m")
+	game.select_room(5)
+	await settle()
+	check(game.detail.text.contains("Kemal"),"radio shows departing scout")
+	game.select_room(-1)
 	g.guest_come()
 	game.refresh_panel()
 	game.update_hud()
