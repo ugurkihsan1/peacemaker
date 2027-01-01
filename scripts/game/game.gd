@@ -30,6 +30,11 @@ var stage
 var root: VBoxContainer
 var header: VBoxContainer
 var toolbar: BoxContainer
+var mixer=preload("res://scripts/game/game_audio.gd").new()
+var sound_button: Button
+var intro_sound: Button
+var sound_panel: PanelContainer
+var sound_sliders={}
 var roster: GridContainer
 var status_bg: PanelContainer
 var head_bg: PanelContainer
@@ -86,7 +91,8 @@ var last_message_id=-1
 var message_timer=0.0
 
 func _ready() -> void:
-	create_tween().tween_property($Music,"volume_db",-8.0,2.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	add_child(mixer)
+	mixer.setup($Music)
 	g=GameState
 	g.load_game()
 	build_interface()
@@ -310,6 +316,9 @@ func build_interface() -> void:
 		stat.tooltip_text=names[i]
 		stat.mouse_filter=Control.MOUSE_FILTER_PASS
 		resource_labels.append(stat)
+	sound_button=bar_button(stats,"",52,toggle_sound,preload("res://assets/hud/sound.svg"))
+	sound_button.custom_minimum_size.y=36
+	sound_button.tooltip_text="Ses ayarları"
 	var controls=hbox(toolbar,6)
 	controls.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	speed_button=bar_button(controls,"1×",84,cycle_speed)
@@ -351,6 +360,13 @@ func build_interface() -> void:
 	intro_help.offset_bottom=76
 	intro_help.custom_minimum_size=Vector2(60,60)
 	intro_help.tooltip_text="Nasıl oynanır?"
+	intro_sound=bar_button(stage,"",60,toggle_sound,preload("res://assets/hud/sound.svg"))
+	intro_sound.tooltip_text="Ses ayarları"
+	intro_sound.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	intro_sound.offset_left=-144
+	intro_sound.offset_right=-84
+	intro_sound.offset_top=16
+	intro_sound.offset_bottom=76
 	status_bg=PanelContainer.new()
 	var status_style=style(PANEL,0)
 	status_style.set_content_margin_all(4)
@@ -412,10 +428,84 @@ func build_interface() -> void:
 		clear_selection()
 		save_and_refresh())
 	add_child(restart_dialog)
+	build_sound_panel()
 	resized.connect(update_safe_area)
 	update_safe_area()
 
+func build_sound_panel() -> void:
+	sound_panel=PanelContainer.new()
+	add_child(sound_panel)
+	sound_panel.add_theme_stylebox_override("panel",style(PANEL,10))
+	var body=vbox(sound_panel,6)
+	var heading=hbox(body)
+	var title=label(heading,"Ses ayarları",21,SUN)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	hud_button(heading,"×",52,toggle_sound)
+	var captions={"master":"Genel","music":"Müzik","effects":"Efektler"}
+	for key in captions:
+		var row=hbox(body)
+		var caption=label(row,captions[key],19)
+		caption.custom_minimum_size.x=84
+		caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		var slider=HSlider.new()
+		slider.custom_minimum_size=Vector2(194,50)
+		slider.value=mixer.levels[key]
+		slider.accessibility_name=captions[key]
+		slider.add_theme_stylebox_override("slider",style(BG,5))
+		slider.add_theme_stylebox_override("grabber_area",style(SUN,5))
+		slider.add_theme_stylebox_override("grabber_area_highlight",style(SUN,5))
+		row.add_child(slider)
+		sound_sliders[key]=slider
+		var amount=label(row,"%%%d" % slider.value,19)
+		amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		amount.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		amount.custom_minimum_size.x=64
+		slider.value_changed.connect(func(value):
+			amount.text="%%%d" % value
+			mixer.levels[key]=int(value)
+			mixer.apply_levels()
+			update_sound_icon()
+			if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+				mixer.save_levels())
+		slider.drag_ended.connect(func(changed):
+			if changed:
+				mixer.save_levels())
+	sound_panel.hide()
+	update_sound_icon()
+
+func update_sound_icon() -> void:
+	var muted=mixer.levels.master==0 or (mixer.levels.music==0 and mixer.levels.effects==0)
+	sound_button.icon=preload("res://assets/hud/mute.svg") if muted else preload("res://assets/hud/sound.svg")
+	intro_sound.icon=sound_button.icon
+
+func toggle_sound() -> void:
+	sound_panel.visible=not sound_panel.visible
+	if sound_panel.visible:
+		sound_panel.modulate.a=0.0
+		await get_tree().process_frame
+		if not sound_panel.visible:
+			return
+		sound_panel.reset_size()
+		sound_panel.modulate.a=1.0
+		var anchor=intro_sound if intro_sound.visible else sound_button
+		var bounds=anchor.get_global_rect()
+		sound_panel.global_position=Vector2(clampf(bounds.end.x-sound_panel.size.x,root.global_position.x+8,root.get_global_rect().end.x-sound_panel.size.x-8),maxf(bounds.end.y,head_bg.get_global_rect().end.y if head_bg.visible else 0.0)+6)
+
+func _input(event: InputEvent) -> void:
+	if not is_instance_valid(sound_panel) or not sound_panel.visible:
+		return
+	if event.is_action_pressed("ui_cancel"):
+		sound_panel.hide()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed:
+		var anchor=intro_sound if intro_sound.visible else sound_button
+		if not sound_panel.get_global_rect().has_point(event.position) and not anchor.get_global_rect().has_point(event.position):
+			sound_panel.hide()
+			get_viewport().set_input_as_handled()
+
 func update_safe_area() -> void:
+	sound_panel.hide()
 	# Device safe-area dimensions are in physical pixels; convert to logical canvas units.
 	var padding=Vector4.ZERO
 	if OS.has_feature("mobile"):
@@ -834,6 +924,7 @@ func refresh_panel() -> void:
 	var selecting=s.p=="sec"
 	head_bg.visible=not selecting
 	intro_help.visible=selecting
+	intro_sound.visible=selecting
 	stage.custom_minimum_size.y=108 if selecting else 170 if s.p=="goc" else 340
 	if s.p=="oyun" and not s.guest.is_empty():
 		clear_selection()
@@ -1219,7 +1310,9 @@ func _process(delta:float) -> void:
 	if s.p=="oyun" and s.guest.is_empty() and s.gang.is_empty() and not help_dialog.visible and not restart_dialog.visible and s.td[0]:
 		var dt=minf(delta,0.06)*(0.75 if selected_id!="" or stage.dragging else 0.22 if selected_room>=0 else 1.0)
 		for i in range(int(g.speed)):
+			var previous=s.run
 			g.tick(dt)
+			mixer.combat(g,previous)
 	if s.p!="sec":
 		stage.queue_redraw()
 	refresh_timer+=delta

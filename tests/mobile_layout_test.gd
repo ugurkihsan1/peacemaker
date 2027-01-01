@@ -324,8 +324,9 @@ func _run() -> void:
 	root.size=Vector2i(768,1024)
 	await settle()
 	check_layout(game,"768x1024 tablet")
+	game.get_node("Music").stop()
 	game.queue_free()
-	await settle()
+	await create_timer(0.35).timeout
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
 	print("Mobile layout checks: ",failures," failures")
 	quit(1 if failures else 0)

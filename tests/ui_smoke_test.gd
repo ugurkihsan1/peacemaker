@@ -15,6 +15,7 @@ func _run() -> void:
 	var singleton=root.get_node("GameState")
 	singleton.save_path="user://kapidakiler_ui_test_%d.save" % OS.get_process_id()
 	var game=load("res://scenes/game/game.tscn").instantiate()
+	game.mixer.settings_path="user://audio_test_%d.cfg" % OS.get_process_id()
 	root.add_child(game)
 	await process_frame
 	var music=game.get_node("Music")
@@ -37,6 +38,35 @@ func _run() -> void:
 	game.update_hud()
 	await process_frame
 	check(game.cards.size()==5,"game shows the selected team")
+	game.sound_button.pressed.emit()
+	await process_frame
+	await process_frame
+	check(game.sound_panel.visible and game.sound_panel.size.y<300,"compact audio overlay")
+	game.sound_sliders.master.value=0
+	check(music.volume_linear<0.001 and game.mixer.voices.fence.volume_linear<0.001,"master silences both channels")
+	game.sound_sliders.master.value=100
+	game.sound_sliders.effects.value=38
+	game.sound_sliders.music.value=0
+	check(music.volume_linear<0.001 and game.mixer.voices.fence.volume_linear>0.0,"independent music and effects")
+	var saved=ConfigFile.new()
+	check(saved.load(game.mixer.settings_path)==OK and saved.get_value("audio","effects")==38,"sound settings persist")
+	game.sound_button.pressed.emit()
+	var scene=g.s.duplicate(true)
+	var fighter=scene.team[0]
+	fighter.act="vur"
+	fighter.aim=[120,258]
+	scene.z=[{"id":1,"x":g.XL-8,"y":288,"side":"L","act":true,"hp":10}]
+	var battle={"s":scene,"XL":g.XL,"XR":g.XR}
+	for weapon in ["tabanca","balta","tufek"]:
+		fighter.arm=weapon
+		for i in range(24):
+			scene.run=(i+1)*0.05
+			game.mixer.combat(battle,i*0.05)
+		check(game.mixer.voices[weapon].playing,"weapon effect "+weapon)
+	check(game.mixer.voices.fence.playing,"barricade impact")
+	for voice in game.mixer.voices.values():
+		voice.stop()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.mixer.settings_path))
 	check(music.playing and music.pitch_scale==1.0,"music continues into camp at normal speed")
 	game.select_room(2)
 	await process_frame
