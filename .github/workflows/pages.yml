@@ -27,7 +27,8 @@ jobs:
           echo "b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78  templates.zip" | sha256sum -c -
           unzip -q editor.zip
           install -m755 Godot_v4.8-stable_linux.x86_64 "$RUNNER_TEMP/godot"
-          unzip -jo templates.zip 'templates/web_nothreads_release.zip' -d "$HOME/.local/share/godot/export_templates/4.8.stable"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.8.stable"
+          unzip -jo templates.zip 'templates/web*.zip' -d "$HOME/.local/share/godot/export_templates/4.8.stable"
       - name: Export game
         run: |
           "$RUNNER_TEMP/godot" --headless --import
