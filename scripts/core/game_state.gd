@@ -24,17 +24,16 @@ const PAIN_HP = 80.0
 # Kept low because the garage stop already spends materials on rooms and the truck.
 const PISTOL_COST = 2
 const JEWEL_VALUE = 3
-const EXPEDITIONS = ["y","m","ilac","part"]
-const PART_EXTRA_TIME = 19.0
 # Repair speed at a fence whose Kiler or Telsiz is not built yet.
 const BARE_REPAIR = 0.5
 const HELPLESS = ["doze","down"]
 const MED_NAMES = {"sargi":"sargı","agri":"ağrı kesici"}
 # Also merged into older saves, which do not have these keys.
 const ITEM_DEFAULTS = {"med":{"sargi":1,"agri":0},"jewel":0,"broken":0,"book":false,"wall":[]}
-const PERSON_DEFAULTS = {"hit":-99.0,"fell":-1,"woken":-1,"read":-1,"pain":false,"safe":false}
+const PERSON_DEFAULTS = {"hit":-99.0,"fell":-1,"woken":-1,"read":-1,"pain":false,"safe":false,"part":false}
 
 var data: Dictionary
+var scouting: Dictionary
 var s: Dictionary = {}
 var meta: Dictionary = {"far": 0, "runs": 0, "car": 0}
 var speed: float = 1.0
@@ -42,6 +41,7 @@ var save_path: String = SAVE_PATH
 
 func _init() -> void:
 	data = JSON.parse_string(FileAccess.get_file_as_string("res://data/kapidakiler.json"))
+	scouting = JSON.parse_string(FileAccess.get_file_as_string("res://data/scouting.json"))
 	new_selection()
 
 func notify(message: String, important: bool = false, seconds: float = 6.0) -> void:
@@ -187,14 +187,14 @@ func next_part() -> String:
 	return PARTS[s.repair.step*2+s.repair.found]
 
 func part_scout() -> bool:
-	return s.team.any(func(x): return x.st in ["git","out"] and x.what=="part")
+	return s.team.any(func(x): return x.st in ["git","out"] and x.part)
 
 func garage_status() -> String:
 	if road_ready():
 		return "Kamyonet hazır"
 	var info=SYSTEMS[s.repair.step]
 	if next_part()!="":
-		return info+"   ·   "+next_part()+(" aranıyor" if part_scout() else " eksik")
+		return info+"   ·   "+next_part()+(" aranıyor" if part_scout() else " eksik (%s)" % place(part_place()).n)
 	if s.repair.progress==0 and s.m<REPAIR_COST:
 		return info+"   ·   3 malzeme gerekli"
 	if not busy(GARAGE):
@@ -242,6 +242,7 @@ func settle() -> void:
 	var p = pl()
 	if p.has("pre"):
 		s.rooms[8].t = p.pre
+	stock_places()
 	for kind in s.kept:
 		if room_index(kind) < 0:
 			for r in s.rooms:
@@ -296,6 +297,7 @@ func assign(id: String, i: int, automatic: bool = false) -> bool:
 		x.dj = i
 	if x.st=="tasi":
 		x.cd = 6.0
+	x.part = false
 	x.ad = i if automatic else -1
 	x.job = i
 	x.st = ""
@@ -407,10 +409,13 @@ func auto_defense() -> void:
 
 func send_out(id: String, what: String) -> bool:
 	var x = person(id)
-	if what=="part" and (next_part()=="" or part_scout()):
+	if what=="part":
+		if part_scout():
+			return false
+		what = part_place()
+	if s.p!="oyun" or not free_person(x) or not can_scout(what):
 		return false
-	if not free_person(x) or what not in EXPEDITIONS:
-		return false
+	x.part=seeks_part(what)
 	x.back=x.job
 	x.st="git"
 	x.what=what
@@ -418,34 +423,106 @@ func send_out(id: String, what: String) -> bool:
 	s.td[2]=1
 	return true
 
-func trip_time(x: Dictionary, what: String = "y") -> float:
-	return (30-character(x.id).h*2.4)/(2 if archetype(x.id)=="zeynep" else 1)+4+(PART_EXTRA_TIME if what=="part" else 0.0)
+## Scouting. Places, stocks and odds are tuned in data/scouting.json.
+func place(id: String) -> Dictionary:
+	return scouting.PLACES.get(id,scouting.SWEEP)
+
+func danger(id: String) -> Dictionary:
+	return scouting.DANGER[int(place(id).danger)]
+
+func stock_places() -> void:
+	s.places = {}
+	for id in scouting.PLACES:
+		var spot = scouting.PLACES[id]
+		if spot.at==s.pl:
+			s.places[id] = {"y":int(spot.y),"s":int(spot.s),"m":int(spot.m),"med":int(spot.med),"gun":spot.get("gun","")}
+
+func part_place() -> String:
+	var part = next_part()
+	for id in s.places:
+		if part!="" and part in scouting.PLACES[id].get("parts",[]):
+			return id
+	return ""
+
+func place_open(id: String) -> bool:
+	return s.places.has(id) and (s.no>1 or s.day>=danger(id).day or id==part_place())
+
+func place_empty(id: String) -> bool:
+	var left = s.places[id]
+	return left.y+left.s+left.m+left.med<=0 and left.gun==""
+
+func place_busy(id: String) -> bool:
+	return s.team.any(func(x):return x.st in ["git","out"] and x.what==id)
+
+## A trip to the place of the next truck part looks for that part first.
+func seeks_part(id: String) -> bool:
+	return id!="" and id==part_place() and not part_scout()
+
+## Open places with something left come first. The sweep is always possible.
+func scout_places() -> Array:
+	var open = s.places.keys().filter(place_open)
+	var worth = open.filter(func(id):return seeks_part(id) or not place_empty(id))
+	return worth+["sweep"]+open.filter(func(id):return id not in worth)
+
+func can_scout(id: String) -> bool:
+	return id=="sweep" or place_open(id) and not place_busy(id) and (seeks_part(id) or not place_empty(id))
+
+func injury_chance(x: Dictionary, id: String) -> float:
+	var risk = danger(id)
+	if archetype(x.id)=="zeynep":
+		return risk.injury*scouting.TUNING.zeynep
+	return risk.injury*(scouting.TUNING.armed if x.arm!="" and int(place(id).danger)>0 else 1.0)
+
+func may_die(x: Dictionary, id: String) -> bool:
+	return x.hp<=danger(id).hurt[1]
+
+func trip_time(x: Dictionary, id: String = "sweep") -> float:
+	return (30-character(x.id).h*2.4)/(2 if archetype(x.id)=="zeynep" else 1)+4+danger(id).time+(scouting.TUNING.part_time if x.part or seeks_part(id) else 0.0)
 
 ## True if the trip would end after dark, so the interface can warn first.
-func returns_late(x: Dictionary, what: String = "y") -> bool:
+func returns_late(x: Dictionary, what: String = "sweep") -> bool:
 	var left = s.door.L<=0 or (pl().get("one",0) and s.fc.R>0) or x.x<LAD
 	var walk = absf(x.x-(0.0 if left else 400.0))
 	if absf(x.y-288)>=1:
 		walk = absf(x.x-LAD)+absf(x.y-288)+LAD
 	return s.night or s.t+walk/move_speed(x)+trip_time(x,what)>DAY
 
-func haul(x: Dictionary) -> Dictionary:
-	var cargo = expected_haul(x,x.what,randi_range(0,2))
-	if x.what=="ilac":
-		cargo["med"] = ["sargi","sargi","agri"].pick_random()
-	return cargo
+func capacity(x: Dictionary) -> int:
+	var tuning = scouting.TUNING
+	if x.part:
+		return int(tuning.part_carry)
+	return int(tuning.carry)+ceili(character(x.id).g/2.0)+int(danger(x.what).carry)+(int(tuning.riza) if archetype(x.id)=="riza" else 0)+(3 if ev()=="pazar" else 0)+int(pl().get("loot",0))
 
-## What a trip brings at average luck, before extra finds. Shown before sending.
-func expected_haul(x: Dictionary, what: String, luck: int = 1) -> Dictionary:
-	var q = 3+roundi(character(x.id).h*0.6)+luck+(3 if archetype(x.id)=="riza" else 0)+(3 if ev()=="pazar" else 0)+int(pl().get("loot",0))
-	var extra = maxi(1,floori(q/6.0))
-	if what=="part":
-		return {"y":1,"s":1,"m":0}
-	if what=="m":
-		return {"y":extra,"s":extra,"m":roundi(q*0.66)}
-	if what=="ilac":
-		return {"y":roundi(q*0.33),"s":extra,"m":0}
-	return {"y":ceili(q*0.6),"s":ceili(q*0.3),"m":extra}
+## Takes the load out of the place's stock. Most of it is what the place has most of.
+func haul(x: Dictionary) -> Dictionary:
+	if not s.places.has(x.what):
+		return {"y":int(scouting.SWEEP.y),"s":int(scouting.SWEEP.s),"m":int(scouting.SWEEP.m)}
+	var stock = s.places[x.what]
+	var cargo = {"y":0,"s":0,"m":0}
+	var room = capacity(x)
+	# A clinic or pharmacy always yields medicine; elsewhere it takes luck.
+	if stock.med>0 and (place(x.what).med>=4 or randf()<scouting.TUNING.medicine):
+		stock.med -= 1
+		room -= 1
+		cargo["med"] = ["sargi","sargi","agri"].pick_random()
+	var main = "y"
+	for key in ["s","m"]:
+		if stock[key]>stock[main]:
+			main = key
+	cargo[main] = mini(stock[main],roundi(room*scouting.TUNING.main))
+	stock[main] -= cargo[main]
+	for i in range(room-cargo[main]):
+		var left = stock.y+stock.s+stock.m
+		if left<=0:
+			break
+		var pick = randi_range(1,left)
+		for key in ["y","s","m"]:
+			pick -= stock[key]
+			if pick<=0:
+				stock[key] -= 1
+				cargo[key] += 1
+				break
+	return cargo
 
 func unload(cargo: Dictionary) -> String:
 	var parts = []
@@ -464,17 +541,19 @@ func extra_finds(x: Dictionary) -> String:
 	if s.trip==1 and not s.book:
 		s.book = true
 		found += ", bir kitap"
-	if randf()<0.25:
+	if randf()<scouting.TUNING.jewel:
 		s.jewel += 1
 		found += ", 1 mücevher"
-	if x.what!="ilac" and randf()<0.1:
-		var kind = ["sargi","agri"].pick_random()
-		s.med[kind] += 1
-		found += ", 1 "+MED_NAMES[kind]
+	var gun = s.places.get(x.what,{}).get("gun","")
 	if s.trip==2:
 		s.broken += 1
 		found += ", bozuk bir tabanca (ateş başında onarılır)"
-	elif randf()<0.2:
+	elif gun!="" and not x.part:
+		var weapon = found_weapon(x,gun)
+		if weapon!="":
+			s.places[x.what].gun = ""
+			found += weapon
+	elif randf()<danger(x.what).weapon:
 		found += find_weapon(x)
 	return found
 
@@ -732,6 +811,9 @@ func give_weapon(a: String, b: String) -> bool:
 func find_weapon(x: Dictionary) -> String:
 	var pool = ["balta","balta","tabanca"] if s.no<2 else ["balta","tabanca","tabanca","tufek"]
 	var a = pool.pick_random()
+	return found_weapon(x,a)
+
+func found_weapon(x: Dictionary, a: String) -> String:
 	var receiver = give_to_unarmed(x,a)
 	if receiver.is_empty():
 		return ""
@@ -866,21 +948,24 @@ func update_person(x: Dictionary, dt: float) -> void:
 				notify("%s dışarıda, karanlıkta yaralandı" % c.n,true)
 		if x.tm<=0 and x.hp>0:
 			var result=unload(haul(x))
-			if x.what=="part":
+			if x.part:
 				result=next_part()+", "+result
 				s.repair.found+=1
+			var risk=danger(x.what)
+			var injury=injury_chance(x,x.what)
 			s.trip+=1
 			x.en=maxf(0,x.en-TRIP_FATIGUE)
-			if randf()<(0.1 if k=="zeynep" else 0.22):
-				hurt(x,randi_range(10,22),"dışarısı")
+			if randf()<injury:
+				hurt(x,randi_range(int(risk.hurt[0]),int(risk.hurt[1])),"dışarısı")
 			x.st=""
 			x.job=x.back
 			x.x=20.0 if x.side=="L" else 380.0
 			x.y=288.0
 			if x.hp>0:
-				notify("%s döndü: %s%s" % [c.n,result,extra_finds(x)],false,12.0)
+				notify("%s döndü (%s): %s%s" % [c.n,place(x.what).n,result,extra_finds(x)],false,12.0)
 			else:
 				extra_finds(x)
+			x.part=false
 		return
 	if update_helpless(x,dt):
 		return
@@ -1673,6 +1758,12 @@ func load_game() -> bool:
 		s.book=s.book or int(s.trip)>0
 		for x in s.team:
 			x.merge(PERSON_DEFAULTS)
+			if x.what=="part":
+				x.part=true
+		if not s.has("places"):
+			stock_places()
+			for x in s.team:
+				x.what=part_place() if x.part and garage_active() else "sweep"
 	if s.p=="oyun":
 		quiet_routine_speech()
 	speed=0.0 if s.p=="oyun" else 1.0

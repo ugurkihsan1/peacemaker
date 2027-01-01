@@ -18,7 +18,7 @@ Hedef Godot 4.3+; bu aktarım Godot 4.8 ile headless test edildi. Windows/macOS 
 - 12 oda alanı, yapım, yemek/su/malzeme, otomatik ihtiyaçlar ve keşif.
 - İlk durak yalnızca ateş başı ve garajla başlar; kiler, telsiz, yatak yeri ve mutfak boş odalara kurulur. Sekiz parça ve dört onarımla kamyonet hazırlanınca yola çıkılır.
 - Gece nöbetçileri yerinden ayrılmaz; enerjisi biten uyuyakalır (dokunup uyandırılır), dövüşürken biten bitkin düşer.
-- Karışık keşif: erzak, malzeme ya da ilaç önceliği; mücevher, silah ve ilaç da çıkabilir.
+- Keşifte gidilecek yer seçilir. Yerlerin eşyası, tehlikesi ve yolu farklıdır; eşya biter. Sayılar `data/scouting.json` içinde.
 - Sargı, ağrı kesici, bozuk tabanca onarımı, ortak kitap, anma duvarı ve mücevherle haraç.
 - Orijinal 62 saniye gündüz / 42 saniye gece, hava olayları, çitler ve düşmanlar.
 - Kapıya gelen yabancıları sorgula, içeri al veya reddet; gizli özellikler ve çete haracı.

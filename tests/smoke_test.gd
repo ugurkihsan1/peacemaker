@@ -35,6 +35,8 @@ func check_garage(state,crew:Array) -> void:
 			actor.tm=0.01
 			actor.hp=100
 			state.update_person(actor,0.05)
+		# Searches now bring supplies too; keep the repair cost easy to count.
+		s.m=12-3*step
 		state.assign(actor.id,state.GARAGE)
 		actor.x=state.slot(actor)
 		actor.y=state.floor_y(state.GARAGE)
@@ -134,7 +136,8 @@ func _run() -> void:
 	advance(state,10)
 	check(state.s.s>water_before,"pump produces water")
 	var mats=state.s.m
-	check(state.send_out("zeynep","m"),"scavenging starts")
+	state.s.places.orman_evi.m=40
+	check(state.send_out("zeynep","orman_evi"),"scavenging starts")
 	advance(state,25)
 	check(state.s.m>mats,"scavenger returns with materials")
 	check(state.person("zeynep").st!="out","scavenger returns to camp")

@@ -21,6 +21,7 @@ const TASK_ICONS={
 	"su":preload("res://assets/hud/water.svg"),
 	"kule":preload("res://assets/hud/tower.svg"),
 	"revir":preload("res://assets/hud/medic.svg"),
+	"compass":preload("res://assets/hud/compass.svg"),
 	"fence":preload("res://assets/hud/defense.svg"),
 	"build":preload("res://assets/hud/hammer.svg"),
 	"food":preload("res://assets/hud/food.svg"),
@@ -29,7 +30,7 @@ const TASK_ICONS={
 	"pistol":preload("res://assets/hud/pistol.svg"),
 	"memory":preload("res://assets/hud/flame.svg"),
 }
-const HELP_TEXT="• Beş kişi seçip yola çık. Birine tıkla, işini düğmelerden seç ya da karakteri odaya sürükle.\n• Hız düğmesine dokunarak 1×, 2× ve duraklatma arasında geçiş yap.\n• İş ver ve Savunma düğmeleri işleri otomatik dağıtır.\n• İlk durakta Keşif ile araç parçalarını bul. Her iki parça için garaja işçi gönder. Dört onarımdan sonra garajdan yola çık. Araç kapasitesi insan ve yük sınırını belirler.\n• Çubuklar: sağlık, tokluk, dinçlik, moral. Acıkan yer, yorulan uyur. Gece nöbetçileri yerinden ayrılmaz; enerjisi biten uyuyakalır (dokunup uyandır), dövüşürken biten bitkin düşer.\n• Dostlar birbirini korur; anlaşamayanlar kavga edebilir.\n• Zombiler çite zarar verir. Zombilerle yalnızca silahlılar savaşır. Kulede ateşli silah gerekir. Zombiye tıklayarak hedef seç.\n• Birini boş odaya da gönderebilirsin, orada bekler. Sol ve sağ çitte oda kurulmadan da nöbet tutulur; Kiler ve Telsiz onarımı iki kat hızlandırır. Onarım malzeme harcar. Silahlar keşifte bulunur; ses yeni zombi çekebilir.\n• Keşifte öncelik seçersin, başka şeyler de çıkabilir. Mücevher haraçta 3 yemek yerine geçer.\n• Bakım: sargı, ağrı kesici, bozuk tabancayı onarma ve ölenler için anma duvarı. Bulunan kitabı morali düşen boştaki kişi ateş başında kendisi okur."
+const HELP_TEXT="• Beş kişi seçip yola çık. Birine tıkla, işini düğmelerden seç ya da karakteri odaya sürükle.\n• Hız düğmesine dokunarak 1×, 2× ve duraklatma arasında geçiş yap.\n• İş ver ve Savunma düğmeleri işleri otomatik dağıtır.\n• İlk durakta Keşif ile araç parçalarını bul. Her iki parça için garaja işçi gönder. Dört onarımdan sonra garajdan yola çık. Araç kapasitesi insan ve yük sınırını belirler.\n• Çubuklar: sağlık, tokluk, dinçlik, moral. Acıkan yer, yorulan uyur. Gece nöbetçileri yerinden ayrılmaz; enerjisi biten uyuyakalır (dokunup uyandır), dövüşürken biten bitkin düşer.\n• Dostlar birbirini korur; anlaşamayanlar kavga edebilir.\n• Zombiler çite zarar verir. Zombilerle yalnızca silahlılar savaşır. Kulede ateşli silah gerekir. Zombiye tıklayarak hedef seç.\n• Birini boş odaya da gönderebilirsin, orada bekler. Sol ve sağ çitte oda kurulmadan da nöbet tutulur; Kiler ve Telsiz onarımı iki kat hızlandırır. Onarım malzeme harcar. Silahlar keşifte bulunur; ses yeni zombi çekebilir.\n• Keşifte gidilecek yeri seçersin. Yerlerdeki eşya biter ve yenilenmez. Tehlikeli yerden daha çok eşya gelir, ama yaralanma ihtimali artar. Mücevher haraçta 3 yemek yerine geçer.\n• Bakım: sargı, ağrı kesici, bozuk tabancayı onarma ve ölenler için anma duvarı. Bulunan kitabı morali düşen boştaki kişi ateş başında kendisi okur."
 var g
 var stage
 var root: VBoxContainer
@@ -911,7 +912,7 @@ func panel_key() -> String:
 func care_key(x:Dictionary) -> Array:
 	if x.is_empty():
 		return []
-	return [g.s.med,g.can_repair_pistol(),g.unmourned(),g.returns_late(x),g.returns_late(x,"part"),x.pain,x.hp<100]
+	return [g.s.med,g.can_repair_pistol(),g.unmourned(),g.scout_places().map(func(id):return [id,g.can_scout(id),g.returns_late(x,id),g.may_die(x,id)]),x.pain,x.hp<100]
 
 func build_team_panel() -> void:
 	team_panel=PanelContainer.new()
@@ -1323,20 +1324,11 @@ func render_team() -> void:
 		for index in [3,5,0,1,4,2]+range(6,s.rooms.size()):
 			add_room_task(grid,index)
 	elif task_page=="scout":
-		var late="Hava kararmadan dönemez, yaralanabilir." if g.returns_late(x) else "Parça araması geceye kalır, yaralanabilir." if g.next_part()!="" and g.returns_late(x,"part") else ""
-		if late!="":
-			label(panel_body,late,17,Color("#ea8b70")).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		var grid=action_grid()
 		if grid.columns<=3:
 			grid.columns=2
-		task_option(grid,scout_caption(x,"Erzak","y"),"food",scout.bind("y"))
-		task_option(grid,scout_caption(x,"Malzeme","m"),"materials",scout.bind("m"))
-		task_option(grid,scout_caption(x,"İlaç","ilac"),"medicine",scout.bind("ilac"))
-		if g.next_part()!="":
-			task_option(grid,scout_caption(x,"Aranıyor" if g.part_scout() else g.next_part(),"part"),"garaj",scout.bind("part"))
-			grid.get_child(-1).disabled=g.part_scout()
-		grid.columns=mini(grid.columns,grid.get_child_count())
-		label(panel_body,"Her keşifte mücevher, ilaç ya da silah da çıkabilir.",16,DIM).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		for id in g.scout_places():
+			add_place(grid,x,id)
 	elif task_page=="care":
 		render_care(x)
 
@@ -1369,17 +1361,48 @@ func stock_text() -> String:
 			parts.append("%d %s" % item)
 	return (g.garage_status() if g.garage_active() else g.pl().n)+("\n"+" · ".join(parts) if parts else "")
 
-## Priority on the first line, the usual mix on the second.
-func scout_caption(x:Dictionary,title:String,what:String) -> String:
-	var cargo=g.expected_haul(x,what)
-	var parts=["1 ilaç"] if what=="ilac" else []
-	for key in (["m","y","s"] if what=="m" else ["y","s","m"]):
-		if cargo[key]>0:
-			parts.append("%d %s" % [cargo[key],{"y":"yemek","s":"su","m":"malz."}[key]])
-	return title+"\n"+" · ".join(parts)
+## Name and part, what is left there, then the price of going.
+func add_place(grid:GridContainer,x:Dictionary,id:String) -> void:
+	var spot=g.place(id)
+	var part=g.seeks_part(id)
+	var risk=int(spot.danger)
+	var late=g.returns_late(x,id)
+	var deadly=g.may_die(x,id)
+	var price="%s · %%%d yara · %d sn%s%s" % [g.danger(id).n,roundi(g.injury_chance(x,id)*100),roundi(g.trip_time(x,id))," · geceye kalır" if late else ""," · ölebilir" if deadly else ""]
+	if g.place_busy(id):
+		price="Biri orada"
+	task_option(grid,"%s%s\n%s\n%s" % [spot.n," · "+g.next_part() if part else "",place_contents(id),price],"garaj" if part else ["food","compass","fence"][risk] if id!="sweep" else "compass",scout.bind(id))
+	var b=grid.get_child(-1)
+	b.add_theme_font_size_override("font_size",16)
+	b.custom_minimum_size.y=82
+	b.disabled=not g.can_scout(id)
+	if late or deadly or risk==2:
+		b.add_theme_color_override("font_color",Color("#ea8b70"))
 
-func scout(resource:String) -> void:
-	g.send_out(selected_id,resource)
+func place_contents(id:String) -> String:
+	if id=="sweep":
+		return "%d yemek · %d su · %d malzeme" % [g.scouting.SWEEP.y,g.scouting.SWEEP.s,g.scouting.SWEEP.m]
+	var stock=g.s.places[id]
+	var tuning=g.scouting.TUNING
+	var parts=[]
+	for item in [["y","yemek"],["s","su"],["m","malzeme"]]:
+		var left=stock[item[0]]
+		if left>0:
+			parts.append([-left,("bol " if left>=tuning.plenty else "" if left>=tuning.some else "az ")+item[1]])
+	parts.sort_custom(func(a,b):return a[0]<b[0])
+	parts=parts.map(func(entry):return entry[1])
+	if stock.med>0:
+		parts.push_front("bol ilaç" if stock.med>=3 else "ilaç")
+	if stock.gun!="":
+		parts.push_front("silah")
+	return " · ".join(parts) if parts else "boşaldı"
+
+## Time stands still while the player reads the list of places.
+func choosing_place() -> bool:
+	return expanded and task_page=="scout" and selected_id!="" and quick_actions.visible
+
+func scout(id:String) -> void:
+	g.send_out(selected_id,id)
 	clear_selection()
 	save_and_refresh()
 
@@ -1455,7 +1478,7 @@ func update_station() -> void:
 	for actor in s.team:
 		var person_name=g.person_name(actor.id)
 		if actor.st in ["out","git"]:
-			scouts.append(person_name+(" · %d sn" % ceili(actor.tm) if actor.st=="out" else " · çıkıyor"))
+			scouts.append(person_name+" · "+g.place(actor.what).n+(" · %d sn" % ceili(actor.tm) if actor.st=="out" else " · çıkıyor"))
 		elif actor.job==selected_room:
 			guards.append(person_name)
 	var info="Yemek %d     Su %d     Malzeme %d" % [floori(s.y),floori(s.s),floori(s.m)] if left else (", ".join(scouts) if scouts else "Keşifte kimse yok")
@@ -1668,7 +1691,7 @@ func _process(delta:float) -> void:
 	if main_menu.visible:
 		return
 	var s=g.s
-	if s.p=="oyun" and s.guest.is_empty() and s.gang.is_empty() and not help_dialog.visible and not restart_dialog.visible and s.td[0]:
+	if s.p=="oyun" and s.guest.is_empty() and s.gang.is_empty() and not help_dialog.visible and not restart_dialog.visible and not choosing_place() and s.td[0]:
 		var dt=minf(delta,0.06)*(0.75 if selected_id!="" or stage.dragging else 0.22 if selected_room>=0 else 1.0)
 		for i in range(int(g.speed)):
 			var previous=s.run

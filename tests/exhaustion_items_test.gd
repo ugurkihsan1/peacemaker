@@ -111,20 +111,58 @@ func expedition(g,id:String,what:String) -> void:
 func check_expeditions(g) -> void:
 	g.start(crew)
 	check(g.s.med.sargi==1 and not g.s.book,"journey starts with one bandage and no book")
-	expedition(g,"kemal","y")
-	check(g.s.y>=3 and g.s.s>=1 and g.s.m>=1 and g.s.y>g.s.m,"food trip brings a mix")
+	check(g.place_open("orman_evi") and not g.place_open("kereste") and not g.send_out("kemal","kereste"),"only calm places are open on the first day")
+	var before=g.s.places.orman_evi.duplicate()
+	expedition(g,"kemal","orman_evi")
+	var left=g.s.places.orman_evi
+	check(g.s.y==before.y-left.y and g.s.s==before.s-left.s and g.s.m==before.m-left.m,"load is taken out of the place")
+	check(g.s.y+g.s.s+g.s.m==7 and g.s.y>g.s.s+g.s.m,"most of the load is what the place is known for")
 	check(g.s.book and g.person("kemal").en<60,"first trip finds the book and is tiring")
 	var armed=g.s.team.filter(func(x):return x.arm!="").size()
-	expedition(g,"kemal","m")
-	check(g.s.m>g.s.y and g.s.y>=1 and g.s.broken==1 and g.s.team.filter(func(x):return x.arm!="").size()==armed,"second trip finds a broken pistol, not a weapon")
+	expedition(g,"kemal","dere")
+	check(g.s.s>g.s.y and g.s.broken==1 and g.s.team.filter(func(x):return x.arm!="").size()==armed,"second trip finds a broken pistol, not a weapon")
+	g.s.day=3
+	check(g.place_open("kereste") and g.place_open("polis"),"dangerous places open later")
 	var medicine=g.s.med.sargi+g.s.med.agri
-	expedition(g,"kemal","ilac")
-	check(g.s.med.sargi+g.s.med.agri==medicine+1,"medicine trip finds one medicine")
+	expedition(g,"kemal","saglik")
+	check(g.s.med.sargi+g.s.med.agri==medicine+1,"clinic always yields one medicine")
+	for y in g.s.team:
+		y.arm=""
+	armed=0
+	expedition(g,"kemal","polis")
+	check(g.s.team.filter(func(x):return x.arm!="").size()==armed+1 and g.s.places.polis.gun=="","police station holds one real gun")
+	var spot=g.s.places.dere
+	for key in ["y","s","m","med"]:
+		spot[key]=0
+	check(not g.can_scout("dere") and g.scout_places()[-1]=="dere" and g.can_scout("sweep"),"empty place closes, the sweep stays")
+	expedition(g,"kemal","sweep")
+	check(g.s.y==2 and g.s.s==2 and g.s.m==1,"sweep brings a little")
+	var x=g.person("kemal")
+	x.arm=""
+	check(g.injury_chance(x,"koy")>g.injury_chance(x,"kereste") and g.injury_chance(x,"kereste")>g.injury_chance(x,"orman_evi"),"danger levels differ")
+	var risk=g.injury_chance(x,"koy")
+	x.arm="balta"
+	check(g.injury_chance(x,"koy")<risk and g.injury_chance(g.person("zeynep"),"koy")==risk/2,"weapons and Zeynep lower the risk")
+	x.hp=20.0
+	check(g.may_die(x,"koy") and not g.may_die(x,"orman_evi"),"deadly trips are flagged")
+	x.hp=100.0
+	check(g.capacity(x)>0 and g.send_out("kemal","koy") and not g.send_out("defne","koy"),"one person per place")
 	g.s.night=false
 	g.s.t=0.0
-	check(not g.returns_late(g.person("kemal")),"morning trip is safe")
+	check(not g.returns_late(g.person("ferit")),"morning trip is safe")
 	g.s.t=g.DAY-20
-	check(g.returns_late(g.person("kemal")),"late trip is flagged")
+	check(g.returns_late(g.person("ferit")),"late trip is flagged")
+	for where in ["okul","benzin","kopru","kasaba"]:
+		g.s.pl=where
+		g.stock_places()
+		check(g.s.places.size()>=3,"places to scout at "+where)
+	var parts=[]
+	for id in g.scouting.PLACES:
+		parts.append_array(g.scouting.PLACES[id].get("parts",[]))
+	parts.sort()
+	var needed=g.PARTS.duplicate()
+	needed.sort()
+	check(parts==needed,"every truck part is somewhere")
 
 func check_items(g) -> void:
 	g.start(crew)
@@ -182,15 +220,14 @@ func check_items(g) -> void:
 func check_garage(g) -> void:
 	g.start(crew)
 	var x=g.person("zeynep")
-	var food=g.s.y
-	g.s.t=20.0
-	check(not g.returns_late(g.person("kemal")) and g.returns_late(g.person("nilgun"),"part") and g.trip_time(x,"part")>g.trip_time(x),"part search takes longer")
+	var total=g.s.y+g.s.s+g.s.m
+	check(g.part_place()=="kamp" and g.trip_time(x,"kamp")>g.trip_time(x,"dere"),"part search takes longer")
 	check(g.send_out("zeynep","part") and not g.send_out("kemal","part"),"one part search at a time")
 	x.hp=100.0
 	x.en=90.0
 	while x.st in ["git","out"]:
 		step(g,x,0.05)
-	check(g.s.repair.found==1 and g.s.y==food+1 and g.s.book and x.en<60,"part search is tiring, brings the part and the first find")
+	check(g.s.repair.found==1 and g.s.y+g.s.s+g.s.m==total+3-g.s.med.sargi-g.s.med.agri+1 and g.s.book and x.en<60,"part search is tiring, brings the part and the first find")
 	g.s.night=true
 	x=g.person("kemal")
 	x.en=0.0
@@ -244,6 +281,8 @@ func check_empty_rooms(g) -> void:
 func check_old_save(g) -> void:
 	g.start(crew)
 	g.s.trip=3
+	g.s.erase("places")
+	g.s.team[0].merge({"what":"m"},true)
 	for key in g.ITEM_DEFAULTS:
 		g.s.erase(key)
 	for x in g.s.team:
@@ -251,7 +290,7 @@ func check_old_save(g) -> void:
 			x.erase(key)
 	g.save_path="user://old_save_%d.save" % OS.get_process_id()
 	g.save_game()
-	check(g.load_game() and g.s.med.sargi==1 and g.s.book and g.s.team[0].has("fell"),"older save gains the new fields")
+	check(g.load_game() and g.s.med.sargi==1 and g.s.book and g.s.places.size()==8 and g.s.team[0].what=="sweep" and g.s.team[0].has("fell"),"older save gains the new fields")
 	g.tick(0.05)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
 

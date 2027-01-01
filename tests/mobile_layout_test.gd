@@ -198,8 +198,8 @@ func _run() -> void:
 		check(b.size.y>=66,"touch target: "+b.text.replace("\n"," "))
 	game.scouting.pressed.emit()
 	await settle()
-	check(game.task_page=="scout" and game.panel_body.get_child(-2).get_child_count()==4,"shared scouting menu")
-	for option in game.panel_body.get_child(-2).get_children():
+	check(game.task_page=="scout" and game.panel_body.get_child(-1).get_child_count()==g.scout_places().size(),"shared scouting menu")
+	for option in game.panel_body.get_child(-1).get_children():
 		check(option.icon!=null,"scout icon: "+option.text)
 	check(game.panel.vertical_scroll_mode==ScrollContainer.SCROLL_MODE_DISABLED,"fixed task panel")
 	game.scouting.pressed.emit()
@@ -287,7 +287,7 @@ func _run() -> void:
 		g.update_person(actor,0.1)
 		check(g.s.door[side]>before and g.s.m<materials,title+" repairs adjacent fence")
 		game.team_arrow.pressed.emit()
-	g.send_out("kemal","m")
+	g.send_out("kemal","kamp")
 	game.select_room(5)
 	await settle()
 	check(game.detail.text.contains("Kemal"),"radio shows departing scout")
