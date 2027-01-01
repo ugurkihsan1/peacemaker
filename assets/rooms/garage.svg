@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="468" viewBox="0 0 140 78">
+ <defs>
+  <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#18262a"/><stop offset="1" stop-color="#4a5048"/></linearGradient>
+  <linearGradient id="rust" x2="0" y2="1"><stop stop-color="#be7742"/><stop offset="1" stop-color="#733f2e"/></linearGradient>
+  <g id="wheel"><circle r="11" fill="#10181c"/><circle r="6.5" fill="#555750"/><circle r="4" fill="#303739"/><circle r="2" fill="#a3997c"/></g>
+ </defs>
+ <path fill="url(#wall)" d="M0 0h140v78H0z"/>
+ <path stroke="#162428" stroke-width="2" d="M0 11h140M0 25h140M0 39h140M0 53h140M0 67h140M0 75h140"/>
+ <path fill="#151e21" d="M0 0h5v78H0zM108 0h32v78h-32zM10 13h33v22H10z"/>
+ <path stroke="#8e8a73" stroke-width="2" d="M15 18v11m6-8v10m6-13v10m9-10v13m-4-11h8"/>
+ <path fill="#c4894f" d="M13 15h5v5h-5zM25 24h4v8h-4zM34 23h4v8h-4z"/>
+ <path fill="#75827b" d="M111 1h29v27h-29z"/><path stroke="#343f41" d="M111 7h29M111 13h29M111 19h29M111 25h29"/>
+ <path stroke="#e0a454" stroke-width="3" d="M110 32l6-5m-6 16 6-5m-6 16 6-5m-6 16 6-5"/>
+ <path fill="#ead599" d="M47 6h44v3H47z"/><path fill="#e3af65" opacity=".12" d="M47 9h44l25 61H16z"/>
+ <ellipse cx="67" cy="72" rx="58" ry="4" fill="#10191b"/>
+ <path fill="#192528" d="M14 40h31V24q0-4 5-4h29l15 19 21 4 5 18H12z"/>
+ <path fill="url(#rust)" d="M13 42h34V23h31l14 18 22 3 4 17H13z"/>
+ <path fill="#17282c" d="M51 26h11v14H51zM65 26h11l11 14H65z"/>
+ <path fill="#668080" d="M66 27h9l-9 11zM52 27h8l-8 9z"/>
+ <path stroke="#522f25" fill="none" d="M47 41v18h40V41M63 42v17M15 54h29"/>
+ <path stroke="#e4b277" stroke-width="2" d="M13 43h33M49 44h34M92 44h19M67 48h5"/>
+ <path fill="#2a3633" d="M11 59h109v5H11zM105 48h14v9h-14z"/>
+ <path fill="#ccad76" d="M111 47h7v5h-7zM110 59h12v4h-12z"/><path fill="#dd6543" d="M12 46h4v7h-4z"/>
+ <g xmlns:xlink="http://www.w3.org/1999/xlink"><use xlink:href="#wheel" x="33" y="62"/><use xlink:href="#wheel" x="96" y="62"/></g>
+
+ <path fill="#e49855" d="M123 40h7v-4l8 7-8 7v-5h-7z"/>
+</svg>

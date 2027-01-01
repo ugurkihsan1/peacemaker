@@ -20,6 +20,8 @@ func step(g,x:Dictionary,seconds:float) -> void:
 ## One guard already standing at the left fence after dark.
 func post(g,id:String="defne") -> Dictionary:
 	g.start(crew)
+	g.s.rooms[3].t="kapiL"
+	g.s.rooms[5].t="kapiR"
 	g.s.night=true
 	g.s.t=5.0
 	var x=g.person(id)
@@ -142,7 +144,7 @@ func check_items(g) -> void:
 	check(not x.pain and x.hp>0 and x.hp<=5,"painkiller costs health in the morning without killing")
 	check(not g.repair_pistol("kemal"),"nothing to repair yet")
 	g.s.broken=1
-	g.s.m=5.0
+	g.s.m=float(g.PISTOL_COST)
 	check(g.repair_pistol("kemal"),"pistol repair starts")
 	x.tok=90.0
 	x.en=90.0
@@ -165,7 +167,9 @@ func check_items(g) -> void:
 	friend.mor=50.0
 	other.mor=50.0
 	check(g.carve_name("kemal"),"carving starts")
-	step(g,x,30)
+	for i in range(600):
+		if x.st=="anma":
+			step(g,x,0.05)
 	check(friend.mor==60 and other.mor==54 and g.unmourned().is_empty(),"memorial comforts everyone, friends most")
 	g.s.gang={"y":6,"n":2,"side":"L","old":""}
 	g.s.y=3.0
@@ -173,6 +177,32 @@ func check_items(g) -> void:
 	check(g.gang_decision("mucevher") and g.s.jewel==0 and g.s.y==0,"one jewel replaces three food in tribute")
 	g.s.gang={"y":6,"n":2,"side":"L","old":""}
 	check(not g.gang_decision("mucevher"),"no jewels, no jewel tribute")
+
+## Rules from the garage stop and the exhaustion package working together.
+func check_garage(g) -> void:
+	g.start(crew)
+	var x=g.person("zeynep")
+	var food=g.s.y
+	g.s.t=20.0
+	check(not g.returns_late(g.person("kemal")) and g.returns_late(g.person("nilgun"),"part") and g.trip_time(x,"part")>g.trip_time(x),"part search takes longer")
+	check(g.send_out("zeynep","part") and not g.send_out("kemal","part"),"one part search at a time")
+	x.hp=100.0
+	x.en=90.0
+	while x.st in ["git","out"]:
+		step(g,x,0.05)
+	check(g.s.repair.found==1 and g.s.y==food and g.s.book and x.en<60,"part search is tiring, brings the part and the first find")
+	g.s.night=true
+	x=g.person("kemal")
+	x.en=0.0
+	step(g,x,0.1)
+	check(x.st=="uyku","without a fence post people rest by the fire instead of dozing on guard")
+	g.s.night=false
+	x.st=""
+	x.en=90.0
+	x.tok=90.0
+	x.mor=40.0
+	step(g,x,3)
+	check(x.st=="oku" and x.y==g.floor_y(g.room_index("ates")) and x.act=="otur","book is read at the forest campfire")
 
 func check_old_save(g) -> void:
 	g.start(crew)
@@ -195,6 +225,7 @@ func _run() -> void:
 	check_collapse(g)
 	check_expeditions(g)
 	check_items(g)
+	check_garage(g)
 	check_old_save(g)
 	g.free()
 	print("Completed exhaustion and item tests. Failures: ",failures)

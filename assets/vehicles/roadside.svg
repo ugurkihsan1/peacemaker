@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="480" viewBox="0 0 600 240">
+ <defs>
+  <g id="wheel"><circle r="23" fill="#131b1b"/><circle r="16" fill="#384340"/><circle r="13" fill="#202826"/><circle r="8" fill="#947755"/><circle r="5" fill="#2c3330"/><path d="M-19 2A19 19 0 0 1 17-8" stroke="#b07a50" fill="none" stroke-width="2"/></g>
+  <g id="pole"><path fill="#152020" d="M-3 0h7l-1-170h-5zM-25-146h48v4h-48zm5-13h40v4h-40z"/><path d="M-19-150v6m12-6v6m14-6v6m12-6v6m-34-20v6m30-6v6" stroke="#152020" stroke-width="4"/></g>
+ </defs>
+ <path fill="#152020" d="M0 240l56-25 46-6 80-13 79-8 66-5 76-6 71-7 54-2 72-3v75z"/>
+ <g xmlns:xlink="http://www.w3.org/1999/xlink">
+ <use xlink:href="#pole" transform="translate(138 200) rotate(-7) scale(.54)"/>
+ <use xlink:href="#pole" transform="translate(523 180) rotate(5) scale(.96)"/>
+ <path d="M12 135Q82 158 116 116Q300 208 549 28Q570 44 600 45M21 142Q67 176 136 122Q363 233 518 38Q560 67 600 50" fill="none" stroke="#192321" stroke-width="1.6"/>
+ <path d="M547 42q12 49 37 65" fill="none" stroke="#17201d" stroke-width="1.5"/>
+ <g transform="translate(179 188) rotate(-4)">
+ <path fill="#161e1d" d="M-5-7l5-65h105l10-39 64-1 36 44 59 12 8 40-6 11H0z"/>
+ <path fill="#31403b" d="M2-69h94v39H2zM108-69l10-37h58l33 41 61 12 4 30H109z"/>
+ <path fill="#ad4a2f" d="M1-68h92v24H1zM109-64h98l64 13 1 18-41-2-15 12H109z"/>
+ <path fill="#131c1b" d="M124-101h48l27 34h-81zM101-91h5v82h-5zM4-55h91v3H4zM8-64h6v27H8zm74 0h6v27h-6zM210-57h4v33h-4z"/>
+ <path fill="#edb166" d="M151-99h21l21 29h-10l-13-9-10 2zM123-102h17l-8 3h-7l-6 25z"/>
+ <path d="M1-69h91m17 6h94l66 13m-152-57h63l31 39" fill="none" stroke="#f4b969" stroke-width="2"/>
+ <path d="M131-59h13M7-45h16" stroke="#e2a979" stroke-width="3"/>
+ <path fill="#19211f" d="M-4-70l9-19 11-3 8-10 21 1 9 8 22-2 15 24zM116-110v-8h6v5h44v-5h6v8zM129-116l1-9h25l6 9zM100-113h6v44h-6z"/>
+ <path stroke="#282f2a" stroke-width="2" d="M183-111l-9-48M35-105l11 34m10-24 4 24"/>
+ <path stroke="#dca164" stroke-width="1.6" fill="none" d="M17-18q4-21 33-21t32 21M203-18q8-21 32-21t32 21"/>
+ <path fill="#ffd587" d="M261-47h12l3 10h-13zM-2-48h6v9h-6zM257-24h26v5h-26z"/>
+ <path fill="#ffc46c" opacity=".25" d="M273-47l136-16v63L274-37z"/>
+ <use xlink:href="#wheel" x="50" y="-15"/><use xlink:href="#wheel" x="235" y="-15"/>
+ </g>
+ </g>
+ <path stroke="#5c5942" stroke-width="2" d="M89 222l98-15m36-3 69-8m62-1 120-13m-306 40 63-8m190-12 67-6"/>
+</svg>

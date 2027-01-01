@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="320" height="3200" viewBox="0 0 80 800">
+<defs>
+ <g id="crate">
+  <path fill="#432f28" d="M0 0h30v18H0z"/><path fill="#9f6744" d="M2 2h26v14H2z"/>
+  <path stroke="#654333" d="M2 7h26M2 12h26"/><path stroke="#d59c63" stroke-width="2" d="M2 2h26M3 15L27 3"/>
+ </g>
+ <g id="rack">
+  <path fill="#3a302a" d="M0 0h32v5H0z"/><path fill="#bc8656" d="M0 0h32v2H0z"/>
+ </g>
+ <g id="cabinet">
+  <path fill="#292f2e" d="M0 0h29v58H0z"/><path fill="#52645b" d="M2 2h25v53H2z"/>
+  <path stroke="#9da287" d="M2 2h25M6 6h16M6 9h16M6 12h16"/>
+  <path fill="#303d38" d="M4 24h5v9H4z"/><path fill="#daba7d" d="M5 24h2v7H5z"/>
+  <path fill="#d4bc91" d="M13 18h10v7H13z"/><path stroke="#aa7950" d="M15 21h6"/>
+ </g>
+ <g id="plant">
+  <path fill="#699050" d="M15 17Q-2 14 1 5q12 0 14 12M15 17Q18 0 30 3q0 12-15 14"/>
+  <path fill="#aac36b" d="M15 16Q5 1 15-3q7 5 0 19"/><path fill="#ac6948" d="M5 15h20l-3 13H8z"/><path fill="#de9b64" d="M4 15h22v4H4z"/>
+ </g>
+ <g id="jar"><rect width="8" height="13" rx="2" fill="#77957b"/><path fill="#e8c998" d="M0 0h8v2H0zM1 6h6v4H1z"/></g>
+ <g id="gauge"><circle r="7" fill="#273633"/><circle r="5" fill="#ddcda5"/><path stroke="#a95640" stroke-width="1.5" d="M0 1l3-4"/></g>
+ <g id="books"><path fill="#bd784e" d="M0 3h5v15H0z"/><path fill="#83a59b" d="M6 0h5v18H6z"/><path fill="#e1bc85" d="M12 4l5-1 3 14-5 1z"/><path stroke="#ead7ad" d="M1 7h9"/></g>
+</defs>
+<!-- Bedroom: steel locker, folded quilts and a travel bag -->
+<g>
+ <use xlink:href="#cabinet" x="6" y="18"/>
+ <path fill="#a78155" d="M9 9h21v9H9z"/><path fill="#544533" d="M12 12h15v2H12z"/>
+ <use xlink:href="#rack" x="44" y="31"/>
+ <rect x="47" y="24" width="26" height="7" rx="3" fill="#bb835d"/><rect x="48" y="17" width="24" height="7" rx="3" fill="#cdb79c"/><rect x="48" y="10" width="22" height="7" rx="3" fill="#789890"/>
+ <path stroke="#c8a374" stroke-width="3" fill="none" d="M53 58v-6q7-6 14 0v6"/>
+ <rect x="45" y="56" width="30" height="19" rx="4" fill="#916448"/><path stroke="#503a31" stroke-width="3" d="M52 56v19m15-19v19"/>
+</g>
+<!-- Hearth: stacked firewood, long-handled tools and a chair -->
+<g transform="translate(0 80)">
+ <path stroke="#312927" stroke-width="3" d="M6 73V44m27 29V44M6 73h27M14 41V11m10 30V8"/>
+ <path fill="#929183" d="M9 41l1-10h8l1 10zM22 8h5l6 9-11-2z"/>
+ <path stroke="#69412b" stroke-width="2" fill="#bd8851" d="M7 61h24v9H7zM7 50h24v9H7zM12 40h15v9H12z"/>
+ <path stroke="#e7b571" d="M8 53h18M12 64h18M14 43h9"/>
+ <use xlink:href="#books" x="50" y="9"/><use xlink:href="#rack" x="44" y="27"/>
+ <path stroke="#4b3025" stroke-width="4" d="M50 74V55m21 19V39M50 56h21"/>
+ <path fill="#a45c42" d="M46 52h22v7H46zM66 38h8v18h-8z"/><path stroke="#dea070" d="M47 53h19M68 39v11"/>
+</g>
+<!-- Lookout: binoculars, supply box and signal pennant -->
+<g transform="translate(0 160)">
+ <use xlink:href="#crate" x="5" y="57"/>
+ <use xlink:href="#rack" x="5" y="30"/>
+ <path fill="#252f31" d="M11 15h7l2 14H8zM23 15h7l3 14H21zM13 18h14v5H13z"/><path stroke="#b99566" stroke-width="2" d="M8 27h12m1 0h12"/>
+ <path stroke="#c09463" stroke-width="3" d="M52 74V6"/><path fill="#b85a40" d="M54 9l22 4-8 6 6 7-20-3z"/><path fill="#e0bb78" d="M55 13l9 4-9 2z"/>
+ <path fill="#403630" d="M45 70h27v5H45z"/>
+</g>
+<!-- Pantry: hanging produce, grain sacks and preserves -->
+<g transform="translate(0 240)">
+ <path stroke="#d5ab72" d="M13 0v23M25 0v15"/>
+ <path stroke="#ad5335" stroke-width="5" stroke-linecap="round" d="M11 14l-3 5m7 0 3 5m-6 0-1 6m13-22-2 5m5 1 2 5"/>
+ <path fill="#bc9464" d="M10 38h20l-4 7q10 8 9 28H4Q2 55 14 45z"/><path stroke="#795138" stroke-width="3" d="M12 45h15M5 60h29M5 65h29"/>
+ <use xlink:href="#crate" x="45" y="56"/><use xlink:href="#crate" x="46" y="38"/>
+ <use xlink:href="#rack" x="44" y="20"/><use xlink:href="#jar" x="46" y="7"/><use xlink:href="#jar" x="56" y="7"/><use xlink:href="#jar" x="66" y="7"/>
+</g>
+<!-- Kitchen: hanging utensils, cooker and china -->
+<g transform="translate(0 320)">
+ <g transform="translate(0 -7)"><path stroke="#372e29" stroke-width="3" d="M3 10h34M13 10v14m13-14v20"/>
+ <circle cx="13" cy="28" r="8" fill="#292e2e"/><circle cx="13" cy="28" r="5" fill="#485152"/><circle cx="26" cy="30" r="4" fill="#b6936a"/></g>
+ <path fill="#64665b" d="M5 50h30v25H5z"/><path fill="#242d2d" d="M3 49h34v4H3zM9 60h22v12H9z"/><path stroke="#ddad77" stroke-width="2" d="M9 56h4m3 0h4m3 0h4"/>
+ <path fill="#b46c48" d="M9 40h21l-3 9H12z"/>
+ <use xlink:href="#rack" x="44" y="22"/><use xlink:href="#rack" x="44" y="45"/>
+ <path fill="#b9c4a4" d="M47 15h25l-5 7H52zM48 37h11v8H48zM62 37h10v8H62z"/><path stroke="#e0cfa6" stroke-width="2" d="M46 15h27M48 11h23"/>
+ <use xlink:href="#crate" x="45" y="57"/>
+</g>
+<!-- Radio: file drawers, cable and signal receiver -->
+<g transform="translate(0 400)">
+ <use xlink:href="#books" x="10" y="4"/>
+ <use xlink:href="#rack" x="4" y="22"/>
+ <path fill="#253638" d="M5 32h30v43H5z"/><path fill="#536968" d="M7 34h26v11H7zM7 47h26v11H7zM7 60h26v11H7z"/><path stroke="#c4b084" stroke-width="2" d="M16 39h8m-8 13h8m-8 13h8"/>
+ <path fill="none" stroke="#1c282a" stroke-width="2" d="M43 0q4 33 22 12v20M54 0q-3 25 18 7v36"/>
+ <path fill="#192529" d="M44 31h31v43H44z"/><path fill="#576665" d="M46 34h27v13H46zM46 49h27v22H46z"/>
+ <path stroke="#9bc6a0" stroke-width="2" d="M48 38h14m-14 4h10"/><circle cx="68" cy="40" r="3" fill="#e09761"/>
+ <circle cx="59" cy="60" r="9" fill="#1d2a2c"/><circle cx="59" cy="60" r="4" fill="#364242"/>
+</g>
+<!-- Infirmary: medicine cupboard and IV stand -->
+<g transform="translate(0 480)">
+ <path fill="#98aa9e" d="M5 9h29v21H5z"/><path fill="#1e3131" d="M7 11h24v15H7z"/>
+ <path stroke="#99d3a0" stroke-width="1.5" fill="none" d="M8 19h6l2-3 3 7 3-10 2 6h6"/>
+ <path fill="none" stroke="#344543" stroke-width="1.5" d="M10 30v6q0 9 8 8t7-14"/>
+ <use xlink:href="#rack" x="4" y="62"/><use xlink:href="#jar" x="7" y="49"/><use xlink:href="#jar" x="17" y="49"/>
+ <path stroke="#a6b9b0" stroke-width="2" d="M62 74V9M50 10h20M50 73h23"/>
+ <rect x="48" y="12" width="10" height="17" rx="3" fill="#c3d6c7"/><path fill="#7eabae" d="M49 19h8v8h-8z"/>
+ <path stroke="#afc4b6" fill="none" d="M53 29v20q-1 7-10 6"/>
+</g>
+<!-- Pump: incoming pipe, pressure dial and reserve tank -->
+<g transform="translate(0 560)">
+ <path fill="none" stroke="#658589" stroke-width="7" d="M12 76V18h24M25 77V48h11"/>
+ <use xlink:href="#gauge" x="12" y="31"/>
+ <path stroke="#bf7853" stroke-width="3" d="M6 51h12M6 58h12M22 12v12"/>
+ <rect x="46" y="25" width="28" height="49" rx="7" fill="#396776"/><path fill="#81a4a7" d="M45 31h30v4H45zM45 63h30v4H45zM57 14h6v12h-6z"/>
+ <path stroke="#b1d7cc" stroke-width="3" d="M53 39v18M52 14h16"/>
+</g>
+<!-- Garden: climbing vines, seedlings and watering can -->
+<g transform="translate(0 640)">
+ <path fill="none" stroke="#997348" stroke-width="2" d="M9 66V9m20 57V9M5 18h28M5 32h28M5 46h28"/>
+ <path fill="none" stroke="#82a05d" stroke-width="3" d="M15 60Q5 43 20 37T17 12"/>
+ <path fill="#a1b86c" d="M14 46Q3 45 4 36q9-1 10 10M23 30q2-12 12-9-2 9-12 9M19 17Q6 18 8 6q9 0 11 11"/>
+ <use xlink:href="#plant" x="5" y="47"/><use xlink:href="#plant" x="46" y="7"/><use xlink:href="#rack" x="44" y="35"/>
+ <circle cx="68" cy="63" r="8" fill="none" stroke="#89a39b" stroke-width="3"/><path fill="#648981" d="M51 57h17v17H51v-6L41 54h4l6 6z"/>
+</g>
+<!-- Workshop: spare wheels, parts and stacked lumber -->
+<g transform="translate(0 720)">
+ <circle cx="19" cy="23" r="14" fill="#282d2d"/><circle cx="19" cy="23" r="8" fill="#797969"/><circle cx="19" cy="23" r="4" fill="#393b37"/>
+ <use xlink:href="#crate" x="5" y="56"/><path fill="#a1563c" d="M8 44h24v12H8z"/><path stroke="#c3976a" stroke-width="2" d="M8 49h24"/>
+ <path stroke="#ab744b" stroke-width="7" d="M59 73L48 17M69 73l-3-64"/><path stroke="#d7a36b" stroke-width="3" d="M50 74l7-46M64 74l9-39"/>
+</g>
+</svg>

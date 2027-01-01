@@ -24,7 +24,7 @@ func check_layout(game, caption:String) -> void:
 	check(game.root.size.x<=w+1 and game.root.size.y<=h+1,caption+" — root fits")
 	if game.g.s.p=="sec":
 		check(stage_rect.size.y>=108 and stage_rect.end.y<=panel_rect.position.y+1,caption+" — intro visible")
-		check(game.cards.size()==10 and game.roster.columns==2,caption+" — two columns of five")
+		check(game.cards.size()==10 and game.roster.columns==(5 if w>=1100 else 2),caption+" — roster fits screen orientation")
 		check(panel_rect.encloses(game.panel_body.get_child(-1).get_global_rect()),caption+" — departure button visible")
 	else:
 		check(stage_rect.end.x<=w+1 and stage_rect.end.y<=h+1 and stage_rect.size.y>=320,caption+" — camp visible")
@@ -90,9 +90,8 @@ func _run() -> void:
 	var game=load("res://scenes/game/game.tscn").instantiate()
 	root.add_child(game)
 	await settle()
-	g.new_selection()
-	game.refresh_panel()
-	game.update_hud()
+	check(game.main_menu.visible and game.get_global_rect().encloses(game.menu_list.get_global_rect()),"main menu fits portrait")
+	game.start_button.pressed.emit()
 	await settle()
 	check_layout(game,"540x960 selection")
 	for id in ["defne","kemal","zeynep","ferit","nilgun"]:
@@ -100,7 +99,7 @@ func _run() -> void:
 	game.refresh_panel()
 	await settle()
 	check_layout(game,"540x960 full selection")
-	for resolution in [Vector2i(540,1200),Vector2i(768,1024),Vector2i(540,960)]:
+	for resolution in [Vector2i(540,1200),Vector2i(768,1024),Vector2i(1280,720),Vector2i(1560,720),Vector2i(540,960)]:
 		root.size=resolution
 		await settle()
 		check_layout(game,str(resolution)+" selection")
@@ -110,6 +109,35 @@ func _run() -> void:
 	game.update_hud()
 	await settle()
 	check_layout(game,"540x960 camp")
+	for resolution in [Vector2i(1280,720),Vector2i(1560,720)]:
+		root.size=resolution
+		await settle()
+		game.stage.view_transform()
+		check_layout(game,str(resolution)+" landscape")
+		check(game.head_bg.size.y<=60,"landscape toolbar uses one row")
+		check(game.stage.scale_factor.x>1.9*game.stage.scale_factor.y,"landscape widens rooms")
+		var room_width=(g.CW-2)*game.stage.scale_factor.x
+		var margin=(room_width-92*game.stage.interior_scale_x())/game.stage.scale_factor.y/2
+		check(margin>=22.9 and margin<=40,"landscape side furnishings fit both walls")
+		for i in range(12):
+			var center=Vector2(g.room_x(i),g.floor_y(i)-45)
+			var local=game.stage.origin+center*game.stage.scale_factor
+			check(Rect2(Vector2.ZERO,game.stage.size).has_point(local) and game.stage.room_at(game.stage.world_point(local))==i,"landscape room %d" % i)
+	root.size=Vector2i(540,960)
+	await settle()
+	var zombie={"x":150.0,"y":288.0,"v":20.0,"k":0,"dir":1}
+	for target in [110.0,190.0]:
+		var start_x=zombie.x
+		g.pursue(zombie,{"x":target,"y":288.0},0.1)
+		check(game.stage.zombie_facing(zombie)==signf(zombie.x-start_x),"zombie profile follows horizontal travel")
+	zombie.x=g.LAD
+	for floor_y in [188.0,288.0]:
+		g.pursue(zombie,{"x":100.0,"y":floor_y},0.1)
+		check(game.stage.zombie_facing(zombie)==0,"zombie shows back between floors")
+		g.pursue(zombie,{"x":100.0,"y":floor_y},5.0)
+		check(game.stage.zombie_facing(zombie)!=0,"zombie resumes profile on landing")
+	var decor=game.stage.texture_for("res://assets/rooms/side_furnishings.svg")
+	check(decor!=null and decor.get_height()==decor.get_width()*game.stage.SIDE_ROOMS.size(),"landscape furnishings cover every room row")
 	for room in ["mutfak","kule","bahce","atolye","su","pantry","radio"]:
 		var texture=game.stage.texture_for("res://assets/rooms/%s.svg" % room)
 		check(texture!=null and texture.get_width()>=540,room+" has high-resolution art")
@@ -132,7 +160,7 @@ func _run() -> void:
 	for slot in range(2):
 		var bed=game.stage.bed_rect(0,slot,2)
 		check(game.stage.room_at(bed.get_center())==0,"bunk stays inside bedroom")
-	for i in range(9):
+	for i in range(12):
 		var center=Vector2(g.room_x(i),g.floor_y(i)-45)
 		var point=game.stage.origin+center*game.stage.scale_factor
 		check(Rect2(Vector2.ZERO,game.stage.size).has_point(point) and game.stage.room_at(game.stage.world_point(point))==i,"overview room %d" % i)
@@ -143,7 +171,7 @@ func _run() -> void:
 	check(game.molotov_button.visible and game.command_button.visible,"night actions available")
 	check(game.head_bg.size.y<=96 and game.head_bg.size.x<=540,"night toolbar fits compact height and width")
 	check(game.command_button.icon==game.DEFENSE_ICON and game.phase_icon.texture==game.NIGHT_ICON,"night and defense icons")
-	game.select_room(1)
+	game.select_room(4)
 	await settle()
 	check_layout(game,"occupied room")
 	game.select_room(-1)
@@ -170,7 +198,7 @@ func _run() -> void:
 		check(b.size.y>=66,"touch target: "+b.text.replace("\n"," "))
 	game.scouting.pressed.emit()
 	await settle()
-	check(game.task_page=="scout" and game.panel_body.get_child(-1).get_child_count()==3,"shared scouting menu")
+	check(game.task_page=="scout" and game.panel_body.get_child(-1).get_child_count()==4,"shared scouting menu")
 	for option in game.panel_body.get_child(-1).get_children():
 		check(option.icon!=null,"scout icon: "+option.text)
 	check(game.panel.vertical_scroll_mode==ScrollContainer.SCROLL_MODE_DISABLED,"fixed task panel")
@@ -210,7 +238,7 @@ func _run() -> void:
 	game.info_button.pressed.emit()
 	check(not game.info_panel.visible and not game.team_panel.visible,"close inspector")
 	game.clear_selection()
-	game.select_room(2)
+	game.select_room(11)
 	await settle()
 	check_layout(game,"540x960 construction")
 	check(game.stage.get_global_rect()==stage_before and game.expanded,"construction keeps shelter fixed")
@@ -236,6 +264,8 @@ func _run() -> void:
 	g.s.team.resize(5)
 	game.clear_selection()
 	game.refresh_panel()
+	g.s.rooms[3].t="kapiL"
+	g.s.rooms[5].t="kapiR"
 	for index in [3,5]:
 		var side="L" if index==3 else "R"
 		var title="Kiler" if index==3 else "Telsiz"
@@ -284,6 +314,7 @@ func _run() -> void:
 	g.s.y=30.0
 	g.s.s=30.0
 	g.s.m=40.0
+	g.s.repair.step=4
 	g.arrive()
 	game.refresh_panel()
 	game.update_hud()
@@ -295,8 +326,9 @@ func _run() -> void:
 	root.size=Vector2i(768,1024)
 	await settle()
 	check_layout(game,"768x1024 tablet")
+	game.get_node("Music").stop()
 	game.queue_free()
-	await settle()
+	await create_timer(0.35).timeout
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path))
 	print("Mobile layout checks: ",failures," failures")
 	quit(1 if failures else 0)

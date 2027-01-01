@@ -8,14 +8,15 @@ Peacemaker'ın temel oynanışı, ekip tarafından sağlanan **Kapıdakiler sür
 2. İstediğin dalı klonla veya ZIP dosyasını çıkar. Godot Project Manager üzerinden `project.godot` dosyasını içe aktar.
 3. F5 ile çalıştır. 10 başlangıç karakterinden 5 kişi seç, oda inşa et, görev ata, geceyi atlat ve yeni durağa göç et.
 
-**Mobil düzen:** Oyun 540×960 mantıksal portre ekranında açılır; uzun telefonlar ve tabletlerde ölçeklenir. Dokunarak karakter/oda seçimi, büyük butonlar ve dikey görev/olay paneli vardır. Başlangıçtaki on karakter iki sütunda görünür. Kampta ve göçte beş kişiden büyük ekipler iki sıraya yayılır. Desktop Godot penceresi telefon oranında açılır. Android/iOS dışa aktarma ve gerçek cihaz dokunmatik testi henüz yapılmadı.
+**Mobil düzen:** Oyun 1280×720 mantıksal yatay ekranda açılır; dikey telefonlara ve tabletlere de uyum sağlar. Dokunarak karakter/oda seçimi, büyük butonlar ve dikey görev/olay paneli vardır. Başlangıçtaki on karakter yatayda beş, dar ekranda iki sütunda görünür. Kampta ve göçte beş kişiden büyük ekipler iki sıraya yayılır. Android/iOS dışa aktarma ve gerçek cihaz dokunmatik testi henüz yapılmadı.
 
 Hedef Godot 4.3+; bu aktarım Godot 4.8 ile headless test edildi. Windows/macOS görsel ve dokunmatik test ayrıca yapılmalı. İhracat (export) ayarlarında `data/*.json` dosyalarını non-resource export filter üzerinden dahil et; hazır export paketi henüz yok.
 
 ## Oynanış
 
 - 10 başlangıç karakteri, özellikler, ilişki ve arkadaşlık/kavga.
-- 9 oda alanı, yapım, yemek/su/malzeme, otomatik ihtiyaçlar ve keşif.
+- 12 oda alanı, yapım, yemek/su/malzeme, otomatik ihtiyaçlar ve keşif.
+- İlk durak yalnızca ateş başı ve garajla başlar; kiler, telsiz, yatak yeri ve mutfak boş odalara kurulur. Sekiz parça ve dört onarımla kamyonet hazırlanınca yola çıkılır.
 - Gece nöbetçileri yerinden ayrılmaz; enerjisi biten uyuyakalır (dokunup uyandırılır), dövüşürken biten bitkin düşer.
 - Karışık keşif: erzak, malzeme ya da ilaç önceliği; mücevher, silah ve ilaç da çıkabilir.
 - Sargı, ağrı kesici, bozuk tabanca onarımı, ortak kitap, anma duvarı ve mücevherle haraç.

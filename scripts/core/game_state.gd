@@ -7,7 +7,10 @@ const NIGHT = 42.0
 const XL = 60.0
 const XR = 340.0
 const LAD = 200.0
-const CW = (XR - XL) / 3.0
+# Keep the nine original room IDs stable for saved jobs, construction and guards.
+const ROOM_ORDER = [0,1,9,2, 3,4,10,5, 6,7,11,8]
+const COLUMNS = 4
+const CW = (XR - XL) / COLUMNS
 const FY = [188.0, 288.0, 388.0]
 const SAVE_PATH = "user://kapidakiler_v6.save"
 # Exhaustion, shared items and expedition tuning.
@@ -18,9 +21,11 @@ const DOWN_TIME = 10.0
 const RESCUE_TIME = 3.0
 const TIRED = 40.0
 const PAIN_HP = 80.0
-const PISTOL_COST = 5
+# Kept low because the garage stop already spends materials on rooms and the truck.
+const PISTOL_COST = 2
 const JEWEL_VALUE = 3
-const EXPEDITIONS = ["y","m","ilac"]
+const EXPEDITIONS = ["y","m","ilac","part"]
+const PART_EXTRA_TIME = 19.0
 const HELPLESS = ["doze","down"]
 const MED_NAMES = {"sargi":"sargı","agri":"ağrı kesici"}
 # Also merged into older saves, which do not have these keys.
@@ -104,13 +109,13 @@ func room_index(kind: String) -> int:
 	return -1
 
 func room_x(i: int) -> float:
-	return XL + CW * (i % 3 + 0.5)
+	return XL + CW * (ROOM_ORDER.find(i) % COLUMNS + 0.5)
 
 func floor_y(i: int) -> float:
-	return FY[clampi(int(i / 3.0), 0, 2)]
+	return FY[clampi(floori(ROOM_ORDER.find(i) / float(COLUMNS)), 0, 2)]
 
 func empty_rooms() -> Array:
-	return ["yatak","ates","","kapiL","mutfak","kapiR","","",""].map(func(t): return {"t": t, "p": 0.0, "b": ""})
+	return ["yatak","ates","","kapiL","mutfak","kapiR","","","","","",""].map(func(t): return {"t": t, "p": 0.0, "b": ""})
 
 func new_selection() -> void:
 	s = {"v": 6, "p": "sec", "sel": [], "look": "", "team": [], "z": [], "fx": [], "ex": {}, "r": {},
@@ -163,6 +168,59 @@ func start(ids: Array) -> bool:
 	changed.emit()
 	return true
 
+const GARAGE=8
+const PARTS=["Akü","Kablo","Kayış","Radyatör","Lastik","Jant","Yakıt pompası","Benzin"]
+const REPAIR_COST=3
+const SYSTEMS=["Elektrik","Motor","Tekerlek","Yakıt"]
+
+func garage_active() -> bool:
+	return s.p=="oyun" and s.no==1 and s.has("repair")
+
+func road_ready() -> bool:
+	return garage_active() and s.repair.step>=PARTS.size()/2
+
+func next_part() -> String:
+	if not garage_active() or road_ready() or s.repair.found>=2:
+		return ""
+	return PARTS[s.repair.step*2+s.repair.found]
+
+func part_scout() -> bool:
+	return s.team.any(func(x): return x.st in ["git","out"] and x.what=="part")
+
+func garage_status() -> String:
+	if road_ready():
+		return "Kamyonet hazır"
+	var info=SYSTEMS[s.repair.step]
+	if next_part()!="":
+		return info+"   ·   "+next_part()+(" aranıyor" if part_scout() else " eksik")
+	if s.repair.progress==0 and s.m<REPAIR_COST:
+		return info+"   ·   3 malzeme gerekli"
+	if not busy(GARAGE):
+		return info+"   ·   Tamirci bekleniyor"
+	return info+"   ·   Onarım %%%d" % floori(s.repair.progress*100)
+
+func build_options(i:int) -> Array:
+	if not garage_active():
+		return data.BUILD
+	if i in [3,5]:
+		return ["kapiL" if i==3 else "kapiR"]
+	return ["yatak","mutfak"]+data.BUILD
+
+func work_on_truck(x:Dictionary,dt:float) -> void:
+	if road_ready() or s.repair.found<2:
+		return
+	if s.repair.progress==0:
+		if s.m<REPAIR_COST:
+			return
+		s.m-=REPAIR_COST
+	x.act="cal"
+	s.repair.progress+=dt*power(x)/24.0
+	if s.repair.progress>=1:
+		s.repair.step+=1
+		s.repair.progress=0.0
+		s.repair.found=0
+		notify(garage_status())
+
 func settle() -> void:
 	var weather = data.EVT.keys().filter(func(k): return k != "sakin")
 	weather.shuffle()
@@ -170,6 +228,15 @@ func settle() -> void:
 	s.merge({"day": 1, "night": false, "t": 0.0, "z": [], "q": [], "fx": [], "rooms": empty_rooms(),
 		"door": {"L": 70.0, "R": 70.0}, "guest": {}, "gang": {}, "raid": {}, "mn": 0, "brk": {},
 		"focus": 0, "gd": 0, "msg": {}, "evs": weather}, true)
+	if s.no==1:
+		for room in s.rooms:
+			room.t=""
+		s.rooms[4].t="ates"
+		s.rooms[GARAGE].t="garaj"
+		s.repair={"step":0,"found":0,"progress":0.0}
+		s.car=0
+	else:
+		s.erase("repair")
 	var p = pl()
 	if p.has("pre"):
 		s.rooms[8].t = p.pre
@@ -191,7 +258,7 @@ func settle() -> void:
 	meta.far = maxi(int(meta.far), int(s.no))
 
 func forecast() -> void:
-	var n = roundi((5.0+(s.day-1)*2.4+(s.no-1)*3.5)*pl().get("more",1.0)*minf(1.0,0.4+s.team.size()*0.15))
+	var n = roundi((5.0+(minf(s.day-1,5)*1.15 if garage_active() else (s.day-1)*2.4)+(s.no-1)*3.5)*pl().get("more",1.0)*minf(1.0,0.4+s.team.size()*0.15))
 	var l = roundi(n * randf_range(0.25,0.75))
 	if pl().get("one",0) or ev() == "suru":
 		l = n if randf() < 0.5 else 0
@@ -218,7 +285,7 @@ func move_speed(x: Dictionary) -> float:
 
 func assign(id: String, i: int, automatic: bool = false) -> bool:
 	var x = person(id)
-	if s.p != "oyun" or not free_person(x) or i < 0 or i >= 9:
+	if s.p != "oyun" or not free_person(x) or i < 0 or i >= s.rooms.size():
 		return false
 	var r = s.rooms[i]
 	if (r.t == "" and r.b == "") or r.t == "atolye":
@@ -260,7 +327,7 @@ func busy(i: int) -> bool:
 
 func auto_day() -> void:
 	var jobs = []
-	for i in range(9):
+	for i in range(s.rooms.size()):
 		if s.rooms[i].b != "" and not busy(i):
 			jobs.append(i)
 			break
@@ -268,18 +335,24 @@ func auto_day() -> void:
 		var i = room_index(t)
 		if i>=0 and not busy(i):
 			jobs.append(i)
-	if s.team.any(func(x): return x.mor<40) and not busy(1):
-		jobs.append(1)
+	var fire=room_index("ates")
+	if s.team.any(func(x): return x.mor<40) and not busy(fire):
+		jobs.append(fire)
+	if garage_active() and s.repair.found==2 and not busy(GARAGE):
+		jobs.append(GARAGE)
 	var doors = [3,5] if s.door.L<s.door.R else [5,3]
+	doors=doors.filter(func(i):return s.rooms[i].t!="")
 	for i in doors:
 		if not busy(i):
 			jobs.append(i)
 	jobs.append_array(doors+doors)
 	for x in idle():
 		if x.hp<45:
-			assign(x.id, maxi(0, room_index("revir")))
+			var infirmary=room_index("revir")
+			var bed=room_index("yatak")
+			assign(x.id,infirmary if infirmary>=0 else bed if bed>=0 else fire)
 		else:
-			assign(x.id, jobs.pop_front() if jobs.size()>0 else doors[0])
+			assign(x.id, jobs.pop_front() if jobs.size()>0 else doors[0] if doors else fire)
 	s.td[0] = 1
 
 func side_count(side: String) -> int:
@@ -312,6 +385,9 @@ func auto_defense() -> void:
 		else:
 			b+=defense_score(x)
 		var j = 3 if left else 5
+		var other=5 if left else 3
+		if s.rooms[j].t=="" and s.rooms[j].b=="":
+			j=other if s.rooms[other].t!="" else room_index("ates")
 		if x.job!=j or x.st!="":
 			assign(x.id,j,true)
 	s.td[0]=1
@@ -321,6 +397,8 @@ func auto_defense() -> void:
 
 func send_out(id: String, what: String) -> bool:
 	var x = person(id)
+	if what=="part" and (next_part()=="" or part_scout()):
+		return false
 	if not free_person(x) or what not in EXPEDITIONS:
 		return false
 	x.back=x.job
@@ -330,16 +408,16 @@ func send_out(id: String, what: String) -> bool:
 	s.td[2]=1
 	return true
 
-func trip_time(x: Dictionary) -> float:
-	return (30-character(x.id).h*2.4)/(2 if archetype(x.id)=="zeynep" else 1)+4
+func trip_time(x: Dictionary, what: String = "y") -> float:
+	return (30-character(x.id).h*2.4)/(2 if archetype(x.id)=="zeynep" else 1)+4+(PART_EXTRA_TIME if what=="part" else 0.0)
 
 ## True if the trip would end after dark, so the interface can warn first.
-func returns_late(x: Dictionary) -> bool:
+func returns_late(x: Dictionary, what: String = "y") -> bool:
 	var left = s.door.L<=0 or (pl().get("one",0) and s.fc.R>0) or x.x<LAD
 	var walk = absf(x.x-(0.0 if left else 400.0))
 	if absf(x.y-288)>=1:
 		walk = absf(x.x-LAD)+absf(x.y-288)+LAD
-	return s.night or s.t+walk/move_speed(x)+trip_time(x)>DAY
+	return s.night or s.t+walk/move_speed(x)+trip_time(x,what)>DAY
 
 func haul(x: Dictionary) -> Dictionary:
 	var q = 3+roundi(character(x.id).h*0.6)+randi_range(0,2)+(3 if archetype(x.id)=="riza" else 0)+(3 if ev()=="pazar" else 0)+int(pl().get("loot",0))
@@ -488,8 +566,9 @@ func call_rescuer(x: Dictionary) -> void:
 		return
 	var best = {}
 	for y in home():
-		if y.id!=x.id and y.st=="" and y.cd<=0 and y.en>0 and y.crisis<=0 and s.run-y.hit>=2:
-			if best.is_empty() or distance(y,x)<distance(best,x):
+		if y.id!=x.id and y.st=="" and y.cd<=0 and y.en>0 and y.crisis<=0 and s.run-y.hit>=2 and threat(y,y).is_empty():
+			# Armed people keep fighting while someone unarmed can carry.
+			if best.is_empty() or [y.arm!="",distance(y,x)]<[best.arm!="",distance(best,x)]:
 				best = y
 	if not best.is_empty():
 		best.st = "tasi"
@@ -556,8 +635,9 @@ func finish_carving() -> void:
 func update_fireside(x: Dictionary, dt: float) -> bool:
 	if x.st not in ["oku","tamir","anma"]:
 		return false
-	var spot = room_x(1)+(-24 if x.st=="oku" else 6 if x.st=="tamir" else 30)
-	if not go_to(x,spot,floor_y(1),move_speed(x),dt):
+	var fire = room_index("ates")
+	var spot = room_x(fire)+(-20 if x.st=="oku" else 6 if x.st=="tamir" else 26)
+	if not go_to(x,spot,floor_y(fire),move_speed(x),dt):
 		return true
 	x.tm -= dt
 	if x.st=="oku":
@@ -577,7 +657,7 @@ func update_fireside(x: Dictionary, dt: float) -> bool:
 	return true
 
 func can_build(i: int, kind: String) -> bool:
-	if i<0 or i>=9 or kind not in data.BUILD:
+	if i<0 or i>=s.rooms.size() or kind not in build_options(i):
 		return false
 	var r = s.rooms[i]
 	return r.t=="" and r.b=="" and s.m>=data.ROOM[kind].c and not s.rooms.any(func(q): return q.t==kind or q.b==kind)
@@ -667,9 +747,9 @@ func slot(x: Dictionary) -> float:
 	var i=same.find(x)%5
 	var r=s.rooms[x.job].t
 	if r=="kapiL":
-		return XL+19+i*13
+		return XL+15+i*11
 	if r=="kapiR":
-		return XR-19-i*13
+		return XR-15-i*11
 	return room_x(x.job)-24+(i%4)*17
 
 func quiet_routine_speech() -> void:
@@ -745,7 +825,8 @@ func update_person(x: Dictionary, dt: float) -> void:
 	if x.st not in HELPLESS and (x.st!="uyku" or not x.arr):
 		var fighting=x.act=="vur" and x.st!="kavga"
 		x.en=clampf(x.en-(FIGHT_DRAIN if fighting else 0.62)*dt,0,100)
-	var freezing=ev()=="soguk" and not s.team.any(func(y): return (y.job==1 or y.st=="oku") and y.act=="otur")
+	var fire=room_index("ates")
+	var freezing=ev()=="soguk" and not s.team.any(func(y): return (y.job==fire or y.st=="oku") and y.act=="otur")
 	x.mor=clampf(x.mor-0.09*dt*(5 if freezing else 1),0,100)
 	if x.tok<=0 and not on_guard(x):
 		hurt(x,1.1*dt,"açlık")
@@ -760,7 +841,12 @@ func update_person(x: Dictionary, dt: float) -> void:
 			if x.hp>0:
 				notify("%s dışarıda, karanlıkta yaralandı" % c.n,true)
 		if x.tm<=0 and x.hp>0:
-			var result=unload(haul(x))
+			var result=""
+			if x.what=="part":
+				result=next_part()
+				s.repair.found+=1
+			else:
+				result=unload(haul(x))
 			s.trip+=1
 			x.en=maxf(0,x.en-TRIP_FATIGUE)
 			if randf()<(0.1 if k=="zeynep" else 0.22):
@@ -811,6 +897,10 @@ func update_person(x: Dictionary, dt: float) -> void:
 		foe.hp-=(1.6+c.g*1.25+arm.get("p",0))*power(x)*(2 if x.boost>0 else 1)*(1.35 if foe.id==s.focus else 1)*dt
 		foe.by=x.id
 		x.hit=s.run
+		if x.st=="tasi":
+			# Fighting comes first, so let someone else carry.
+			x.st=""
+			x.cd=6.0
 		x.act="vur"
 		x.aim=[foe.x,foe.y-30]
 		x.shot=bool(arm.get("gun",0))
@@ -873,7 +963,7 @@ func update_person(x: Dictionary, dt: float) -> void:
 		if go_to(x,0.0 if x.side=="L" else 400.0,288.0,move_speed(x),dt):
 			x.st="out"
 			x.going=false
-			x.tm=trip_time(x)
+			x.tm=trip_time(x,x.what)
 		return
 	if x.crisis<=0 and x.mor<9 and x.st!="kriz":
 		x.crisis=16.0
@@ -883,7 +973,7 @@ func update_person(x: Dictionary, dt: float) -> void:
 		note("%s krize girdi" % c.n,true)
 	if x.st=="kriz":
 		x.crisis-=dt
-		if go_to(x,room_x(1)+10,FY[0],move_speed(x),dt):
+		if go_to(x,room_x(fire)+10,floor_y(fire),move_speed(x),dt):
 			x.mor=minf(100,x.mor+2.8*dt)
 		if x.crisis<=0:
 			x.crisis=0.0
@@ -913,7 +1003,10 @@ func update_person(x: Dictionary, dt: float) -> void:
 			talk(x,"Biraz okuyayım")
 	x.warn-=dt
 	if x.st=="ye":
-		if go_to(x,room_x(4)+(s.team.find(x)%4)*11-16,288.0,move_speed(x),dt):
+		var kitchen=room_index("mutfak")
+		if kitchen<0:
+			kitchen=fire
+		if go_to(x,room_x(kitchen)+(s.team.find(x)%4)*11-16,floor_y(kitchen),move_speed(x),dt):
 			x.tm-=dt
 			x.act="ye"
 			if x.tm<=0:
@@ -925,11 +1018,14 @@ func update_person(x: Dictionary, dt: float) -> void:
 				x.st=""
 		return
 	if x.st=="uyku":
-		x.arr=go_to(x,room_x(0)-24+(s.team.find(x)%5)*13,FY[0],move_speed(x),dt)
+		var bed=room_index("yatak")
+		var rest=bed if bed>=0 else fire
+		x.arr=go_to(x,room_x(rest)-24+(s.team.find(x)%5)*13,floor_y(rest),move_speed(x),dt)
 		if x.arr:
-			x.en=minf(100,x.en+4.6*dt)
-			x.hp=minf(100,x.hp+0.5*dt)
-			x.act="uyu"
+			x.en=minf(100,x.en+(4.6 if bed>=0 else 2.4)*dt)
+			if bed>=0:
+				x.hp=minf(100,x.hp+0.5*dt)
+			x.act="uyu" if bed>=0 else "otur"
 			if x.en>=88:
 				x.st=""
 				x.arr=false
@@ -988,6 +1084,8 @@ func update_person(x: Dictionary, dt: float) -> void:
 			s.door[side]=minf(door_max(),s.door[side]+q)
 			s.m=maxf(0,s.m-q/16.0)
 			x.act="cal"
+	elif r.t=="garaj":
+		work_on_truck(x,dt)
 	elif r.t=="yatak":
 		x.en=minf(100,x.en+4.6*dt)
 		x.hp=minf(100,x.hp+0.6*dt)
@@ -1048,7 +1146,7 @@ func update_person(x: Dictionary, dt: float) -> void:
 
 ## The book stays by the fire. Whoever feels low and has no work reads it once a day.
 func wants_book(x: Dictionary) -> bool:
-	return s.book and x.mor<50 and x.read!=s.tot and (x.job==1 or x.job==4 and not x.hold) and not s.team.any(func(y):return y.st=="oku")
+	return s.book and x.mor<50 and x.read!=s.tot and (x.job==room_index("ates") or x.job==4 and not x.hold) and not s.team.any(func(y):return y.st=="oku")
 
 func update_zombie(z: Dictionary, dt: float) -> void:
 	if z.hp<=0:
@@ -1377,7 +1475,7 @@ func tick(dt: float) -> void:
 			if x.pain:
 				x.pain=false
 				x.hp=maxf(minf(x.hp,1),x.hp-10)
-		if s.day>=int(pl().days):
+		if not garage_active() and s.day>=int(pl().days):
 			arrive()
 			return
 		for x in s.team:
@@ -1385,6 +1483,8 @@ func tick(dt: float) -> void:
 				x.job=x.dj
 				x.hold=true
 		s.day+=1
+		if garage_active() and s.day>s.evs.size():
+			s.evs.append(data.EVT.keys().pick_random())
 		forecast()
 		var q=data.EVT[ev()]
 		notify("%d. gün · %s" % [s.day,q[0]])
@@ -1393,10 +1493,15 @@ func transportable_rooms() -> Array:
 	return s.rooms.filter(func(r):return r.t in data.BUILD).map(func(r):return r.t)
 
 func arrive() -> void:
+	if garage_active():
+		if not road_ready():
+			return
+		s.car=1
+		meta.car=maxi(meta.car,1)
 	s.z=[]
 	s.fx=[]
 	s.p="goc"
-	notify("Sabah oldu, yola çıkma vakti")
+	notify("Kamyonet çalıştı." if s.has("repair") else "Sabah oldu, yola çıkma vakti")
 	s.kept=transportable_rooms().slice(0,int(s.car))
 	s.m+=transportable_rooms().size()*2
 	for x in s.team:
@@ -1513,7 +1618,7 @@ func job_text(x: Dictionary) -> String:
 	var r=s.rooms[x.job]
 	if r.b!="":
 		return "kuruyor"
-	if r.t=="" or r.t=="mutfak" and not x.hold:
+	if r.t=="" or r.t in ["mutfak","ates"] and not x.hold:
 		return "boşta"
 	return data.ROOM[r.t].n
 
@@ -1534,6 +1639,8 @@ func load_game() -> bool:
 	if not doc is Dictionary or not doc.has("state") or not doc.state is Dictionary or doc.state.get("v")!=6:
 		return false
 	s=doc.state
+	if s.rooms.size()==9:
+		s.rooms.append_array(empty_rooms().slice(9))
 	meta=doc.get("meta",meta)
 	if s.p!="sec":
 		s.merge(ITEM_DEFAULTS.duplicate(true))
