@@ -16,11 +16,11 @@ const WEAPONS={
 	"tufek":preload("res://assets/hud/rifle.svg")
 }
 
-const TEXT = Color("#f4f2e8")
-const SECONDARY = Color("#cec7b4")
-const GOLD = Color("#ffd18c")
-const MINT = Color("#aec8a6")
-const METER_COLORS = [Color("#ef9189"), GOLD, Color("#77c7e4"), MINT]
+const TEXT = Color("#f0eadb")
+const SECONDARY = Color("#c6beae")
+const GOLD = Color("#dcb275")
+const MINT = Color("#b5bd8f")
+const METER_COLORS = [Color("#d77a60"), GOLD, Color("#91adb8"), MINT]
 
 func _ready() -> void:
 	custom_minimum_size.y = 82 if mode == "sec" else 96 if compact else 142
@@ -38,7 +38,7 @@ func _ready() -> void:
 			for state in ["normal","hover","pressed","disabled"]:
 				var box=StyleBoxFlat.new()
 				box.set_corner_radius_all(3)
-				box.bg_color=Color("#1b211e") if state in ["normal","disabled"] else Color("#515e49")
+				box.bg_color=Color("#191917") if state in ["normal","disabled"] else Color("#544439")
 				weapon_button.add_theme_stylebox_override(state,box)
 			add_child(weapon_button)
 			weapon_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -60,7 +60,14 @@ func caption(value: String, x: float, baseline: float, width: float, font_size: 
 	line.draw(get_canvas_item(),Vector2(x,baseline-line.get_line_ascent()),color)
 
 func draw_portrait(center: Vector2, radius: float) -> void:
-	draw_circle(center, radius, Color("#7b6646") if active else Color("#4a5146"),true,-1,true)
+	if mode=="sec":
+		var frame=Rect2(center-Vector2(30,33),Vector2(60,66))
+		draw_rect(frame,Color("#9a805f") if active else Color("#5b574e"))
+		for n in range(4):
+			var p=frame.position+Vector2(0,12+14*n)
+			draw_line(p,p+Vector2(60,0),Color("#19171344"),1)
+	else:
+		draw_circle(center,radius,Color("#78513f") if active else Color("#49473f"),true,-1,true)
 	if portrait:
 		var bounds = Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2)
 		# Exclude carried tools at the right edge of the full-body sprites.
@@ -73,14 +80,14 @@ func _draw() -> void:
 	var w = size.x
 	if mode == "sec":
 		draw_portrait(Vector2(43,40),33)
-		caption(cdata.n,85,37,w-122,22,TEXT,false,true)
+		caption(cdata.n,85,36,w-115,24,TEXT,false,true)
 		caption(cdata.j,85,63,w-89,17,SECONDARY)
-		var mark = Vector2(w-24,28)
+		var mark = Vector2(w-19,20)
 		if active:
-			draw_circle(mark,12,MINT,true,-1,true)
+			draw_rect(Rect2(mark-Vector2(10,10),Vector2(20,20)),Color("#dd805b"))
 			draw_polyline(PackedVector2Array([mark+Vector2(-6,0),mark+Vector2(-2,4),mark+Vector2(6,-5)]),Color("#242c23"),3,true)
 		else:
-			draw_circle(mark,10,Color("#868675"),false,2,true)
+			draw_rect(Rect2(mark-Vector2(7,7),Vector2(14,14)),Color("#858073"),false,1)
 		return
 	var task = model.job_text(record) if mode == "oyun" else "Geliyor" if active else "Kalıyor"
 	var values = [record.hp,record.tok,record.en,record.mor]
@@ -105,7 +112,7 @@ func _draw() -> void:
 			bar=Rect2(9,88+i*6,w-18,4)
 		elif compact:
 			bar = Rect2(w/2+7,12+i*8,31,5)
-		draw_rect(bar,Color("#454c42"))
+		draw_rect(bar,Color("#43413c"))
 		bar.size.x *= clampf(values[i]/100,0,1)
 		draw_rect(bar,METER_COLORS[i])
 

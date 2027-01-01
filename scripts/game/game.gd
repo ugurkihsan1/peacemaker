@@ -2,14 +2,14 @@ extends Control
 ## Native game controller. Simulation lives in GameState; art lives in stage.gd.
 const Stage=preload("res://scripts/game/stage.gd")
 const CharacterCard=preload("res://scripts/game/character_card.gd")
-const INK=Color("#f6edda")
-const DIM=Color("#c9c5b2")
-const HOT=Color("#da9256")
-const SUN=Color("#da9256")
-const PANEL=Color("#1b2327")
-const BG=Color("#10171b")
-const TILE=Color("#2b383d")
-const MINT=Color("#95bcb5")
+const INK=Color("#eee8da")
+const DIM=Color("#c5bfb2")
+const HOT=Color("#ddcdaa")
+const SUN=Color("#e18a64")
+const PANEL=Color("#1d1d1b")
+const BG=Color("#131412")
+const TILE=Color("#2b2b27")
+const MINT=Color("#d7c7a5")
 const TASK_ICONS={
 	"garaj":preload("res://assets/hud/truck.svg"),
 	"kapiL":preload("res://assets/hud/pantry.svg"),
@@ -105,13 +105,13 @@ func _ready() -> void:
 func style(bg:Color,radius:int=9) -> StyleBoxFlat:
 	var s=StyleBoxFlat.new()
 	s.bg_color=bg
-	s.set_corner_radius_all(mini(radius,4))
+	s.set_corner_radius_all(mini(radius,1))
 	if radius>0 and bg.a>0.9:
 		s.border_width_top=1
-		s.border_width_bottom=2
+		s.border_width_bottom=1
 		s.border_color=bg.lightened(0.09)
 		s.shadow_color=Color(0,0,0,0.23)
-		s.shadow_size=1
+		s.shadow_size=0
 		s.shadow_offset=Vector2(0,1)
 	s.set_content_margin_all(8)
 	return s
@@ -119,19 +119,18 @@ func style(bg:Color,radius:int=9) -> StyleBoxFlat:
 func make_theme() -> Theme:
 	var t=Theme.new()
 	t.default_font_size=20
-	var bold=FontVariation.new()
-	bold.base_font=ThemeDB.fallback_font
-	bold.variation_embolden=0.65
+	t.default_font=preload("res://assets/fonts/Barlow-Medium.ttf")
+	var bold=preload("res://assets/fonts/BarlowCondensed-Bold.ttf")
 	t.set_font("font","Title",bold)
 	t.set_color("font_color","Label",INK)
 	t.set_color("font_color","Button",INK)
 	t.set_color("font_hover_color","Button",INK)
 	t.set_color("font_pressed_color","Button",INK)
 	t.set_color("font_disabled_color","Button",Color("#aeafa0"))
-	t.set_stylebox("normal","Button",style(Color("#3c473e")))
-	t.set_stylebox("hover","Button",style(Color("#525f50")))
-	t.set_stylebox("pressed","Button",style(Color("#536452")))
-	t.set_stylebox("disabled","Button",style(Color("#343733")))
+	t.set_stylebox("normal","Button",style(Color("#34332e")))
+	t.set_stylebox("hover","Button",style(Color("#48463e")))
+	t.set_stylebox("pressed","Button",style(Color("#51473a")))
+	t.set_stylebox("disabled","Button",style(Color("#242420")))
 	var focus=style(Color.TRANSPARENT,12)
 	focus.set_border_width_all(2)
 	focus.border_color=MINT
@@ -163,7 +162,7 @@ func label(parent:Node,value:String,sz:int=16,color:Color=INK) -> Label:
 	parent.add_child(l)
 	return l
 
-func button(parent:Node,value:String,callback:Callable,enabled:bool=true,color:Color=Color("#3c473e")) -> Button:
+func button(parent:Node,value:String,callback:Callable,enabled:bool=true,color:Color=Color("#34332e")) -> Button:
 	var b=Button.new()
 	b.text=value
 	b.custom_minimum_size.y=66
@@ -181,7 +180,7 @@ func button(parent:Node,value:String,callback:Callable,enabled:bool=true,color:C
 	parent.add_child(b)
 	return b
 
-func flex_button(parent:Node,value:String,callback:Callable,enabled:bool=true,color:Color=Color("#3c473e")) -> Button:
+func flex_button(parent:Node,value:String,callback:Callable,enabled:bool=true,color:Color=Color("#34332e")) -> Button:
 	var b=button(parent,value,callback,enabled,color)
 	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	return b
@@ -201,18 +200,21 @@ func bar_button(parent:Node,caption:String,width:int,callback:Callable,icon:Text
 	b.icon=icon
 	b.autowrap_mode=TextServer.AUTOWRAP_OFF
 	b.add_theme_constant_override("h_separation",6)
-	b.add_theme_font_size_override("font_size",18)
+	b.add_theme_font_size_override("font_size",21 if primary else 19)
 	if primary:
 		b.add_theme_font_override("font",theme.get_font("font","Title"))
 	for state in ["normal","hover","pressed","disabled","focus"]:
-		var fill=Color("#d9975b") if primary else Color.TRANSPARENT
+		var fill=Color("#d9ccb0") if primary else Color.TRANSPARENT
 		if state=="hover":
-			fill=Color("#ffdfa6") if primary else TILE
+			fill=Color("#f0e7d3") if primary else TILE
 		elif state=="pressed":
-			fill=Color("#d5ad70") if primary else Color("#474f42")
+			fill=Color("#c6b797") if primary else Color("#45423b")
 		elif state=="disabled":
 			fill=TILE
 		var box=style(fill,7)
+		if primary:
+			box.border_width_left=4
+			box.border_color=Color("#bb5439")
 		box.set_content_margin_all(4)
 		box.expand_margin_top=-4
 		box.expand_margin_bottom=-4
@@ -245,20 +247,20 @@ func task_button(caption:String,page:String,icon:Texture2D,primary:bool) -> Butt
 	image.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	image.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	group.add_child(image)
-	var title=label(group,caption,19,BG if primary else INK)
+	var title=label(group,caption,22,INK)
 	title.autowrap_mode=TextServer.AUTOWRAP_OFF
 	title.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font",theme.get_font("font","Title"))
 	for state in ["normal","hover","pressed","hover_pressed"]:
-		var color=Color("#d9975b") if primary else Color("#414e41")
+		var color=Color("#443a30") if state.ends_with("pressed") else Color("#292925")
 		if state=="hover":
 			color=color.lightened(0.08)
 		var box=style(color,3)
 		box.set_expand_margin_all(-4)
 		if state.ends_with("pressed"):
 			box.border_width_bottom=4
-			box.border_color=Color("#b97c36") if primary else MINT
+			box.border_color=SUN
 		b.add_theme_stylebox_override(state,box)
 	return b
 
@@ -285,10 +287,10 @@ func build_interface() -> void:
 	stats.draw.connect(func():
 		stats.draw_rect(Rect2(0,0,stats.size.x,stats.size.y),BG)
 		var bottom=stats.size.y-1
-		stats.draw_line(Vector2(0,bottom),Vector2(stats.size.x,bottom),Color("#504d40"))
+		stats.draw_line(Vector2(0,bottom),Vector2(stats.size.x,bottom),Color("#3a3933"))
 		for n in range(3,6):
 			var x=stats.get_child(n).position.x-4
-			stats.draw_line(Vector2(x,bottom/2-8),Vector2(x,bottom/2+8),Color("#555647"))
+			stats.draw_line(Vector2(x,bottom/2-8),Vector2(x,bottom/2+8),Color("#524e43"))
 	)
 	stats.resized.connect(stats.queue_redraw)
 	var inset=Control.new()
@@ -297,14 +299,14 @@ func build_interface() -> void:
 	phase_icon=TextureRect.new()
 	phase_icon.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	stats.add_child(phase_icon)
-	time_label=label(stats,"",19,INK)
+	time_label=label(stats,"",23,INK)
 	time_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	time_label.add_theme_font_override("font",theme.get_font("font","Title"))
 	time_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var names=["Yemek","Su","Malzeme"]
 	var icons=[preload("res://assets/hud/food.svg"),preload("res://assets/hud/water.svg"),preload("res://assets/hud/supplies.svg")]
 	for i in range(3):
-		var group=hbox(stats,6)
+		var group=hbox(stats,8)
 		group.custom_minimum_size.x=74
 		var icon=TextureRect.new()
 		icon.size_flags_vertical=Control.SIZE_SHRINK_CENTER
@@ -312,7 +314,8 @@ func build_interface() -> void:
 		icon.tooltip_text=names[i]
 		icon.mouse_filter=Control.MOUSE_FILTER_PASS
 		group.add_child(icon)
-		var stat=label(group,"",19)
+		var stat=label(group,"",22,INK)
+		stat.add_theme_font_override("font",theme.get_font("font","Title"))
 		stat.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		stat.autowrap_mode=TextServer.AUTOWRAP_OFF
 		stat.tooltip_text=names[i]
@@ -338,9 +341,13 @@ func build_interface() -> void:
 	header.add_child(gap)
 	clock=ProgressBar.new()
 	clock.show_percentage=false
-	clock.custom_minimum_size.y=3
+	clock.custom_minimum_size.y=4
+	clock.draw.connect(func():
+		for n in range(1,48):
+			var x=roundf(clock.size.x*n/48.0)
+			clock.draw_rect(Rect2(x,0,2 if n%6==0 else 1,4),BG))
 	for part in ["background","fill"]:
-		var track=style(SUN if part=="fill" else TILE,2)
+		var track=style(Color("#bd583c") if part=="fill" else TILE,0)
 		track.set_content_margin_all(0)
 		clock.add_theme_stylebox_override(part,track)
 	header.add_child(clock)
@@ -403,7 +410,7 @@ func build_interface() -> void:
 	var panel_bg=PanelContainer.new()
 	var panel_style=style(PANEL,0)
 	panel_style.border_width_top=1
-	panel_style.border_color=Color("#67573e")
+	panel_style.border_color=Color("#4e4a40")
 	panel_style.content_margin_left=16
 	panel_style.content_margin_right=16
 	panel_style.content_margin_bottom=8
@@ -532,7 +539,7 @@ func selection_columns() -> int:
 
 func selection_height() -> float:
 	if selection_columns()>=4:
-		return 434 if selection_columns()==5 else 520
+		return 410 if selection_columns()==5 else 520
 	return clampf(roundf(root.size.y*0.77),734,800)
 
 func show_help() -> void:
@@ -638,9 +645,10 @@ func add_card(parent:Node,id:String,mode:String,on:bool,callback:Callable) -> vo
 		b.weapon_pressed.connect(select_weapon)
 	b.tooltip_text="%s • %s" % [b.cdata.n,b.cdata.j]
 	b.compact=mode=="oyun" or (mode=="goc" and g.s.team.size()>5)
-	var tile=style(Color("#4a4935") if on else (PANEL if mode=="oyun" else TILE),4)
-	tile.set_border_width_all(2 if on else 1)
-	tile.border_color=SUN if on else Color("#464b41")
+	var tile=style(Color("#3c322a") if on else (PANEL if mode=="oyun" else TILE),4)
+	tile.set_border_width_all(1)
+	tile.border_width_left=4 if on else 1
+	tile.border_color=SUN if on else Color("#45433c")
 	b.add_theme_stylebox_override("normal",tile)
 	var hover=tile.duplicate()
 	hover.bg_color=tile.bg_color.lightened(0.07)
@@ -679,11 +687,12 @@ func action(parent:Node,value:String,cb:Callable,enabled:bool=true) -> Button:
 
 func task_option(grid:GridContainer,caption:String,kind:String,callback:Callable) -> void:
 	var b=action(grid,caption,callback)
+	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	b.icon=TASK_ICONS[kind]
-	b.add_theme_constant_override("h_separation",6)
-	b.add_theme_font_size_override("font_size",17)
+	b.add_theme_constant_override("h_separation",12)
+	b.add_theme_font_size_override("font_size",19)
 	for state in ["normal","hover","pressed"]:
-		var box=style({"normal":TILE,"hover":Color("#474f42"),"pressed":Color("#59604c")}[state],7)
+		var box=style({"normal":TILE,"hover":Color("#45423b"),"pressed":Color("#554739")}[state],7)
 		box.content_margin_left=11
 		box.content_margin_right=6
 		b.add_theme_stylebox_override(state,box)
@@ -756,7 +765,8 @@ func build_team_panel() -> void:
 		var tab=style(PANEL,4)
 		tab.set_content_margin_all(4)
 		tab.border_width_top=0
-		tab.border_color=Color("#b89b66")
+		tab.border_width_left=3
+		tab.border_color=Color("#b45c44")
 		control.add_theme_stylebox_override("normal",tab)
 		control.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 		control.offset_left=-64
@@ -863,7 +873,7 @@ func layout_panel() -> void:
 	var has_selection=camp and (selected_id!="" or selected_room>=0)
 	panel_slot.size_flags_vertical=Control.SIZE_FILL if g.s.p in ["oyun","son"] else Control.SIZE_EXPAND_FILL
 	panel_body.add_theme_constant_override("separation",6 if camp else 10)
-	stage.size_flags_stretch_ratio=0.46 if selecting else 0.75 if g.s.p=="goc" else 1.25
+	stage.size_flags_stretch_ratio=0.80 if selecting else 0.75 if g.s.p=="goc" else 1.25
 	panel.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED if camp else ScrollContainer.SCROLL_MODE_AUTO
 	team_arrow.visible=camp and not g.s.team.is_empty()
 	info_button.visible=team_arrow.visible
@@ -969,16 +979,16 @@ func refresh_panel() -> void:
 func render_selection() -> void:
 	var s=g.s
 	var heading=hbox(panel_body)
-	var title=label(heading,"Orman kampı   /   Ekibini seç",25)
+	var title=label(heading,"EKİBİNİ SEÇ",26)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var count=label(heading,"%d / 5" % s.sel.size(),23,MINT)
+	var count=label(heading,"%d / 5" % s.sel.size(),23,INK)
 	count.custom_minimum_size.x=70
 	count.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	var row=card_grid(g.data.C.size())
 	for c in g.data.C:
 		var id=c.id
 		add_card(row,id,"sec",id in s.sel,func():g.toggle_selection(id);save_and_refresh())
-	var d="Yola kimlerle çıkacaksın?"
+	var d="Garajdaki kamyonet çalışmıyor. Onu yola çıkaracak beş kişiyi seç."
 	if s.look!="":
 		var c=g.character(s.look)
 		d="%s     İkna %d    Hız %d    Güç %d\n%s" % [c.n,c.i,c.h,c.g,g.data.TRAIT[c.id]]
@@ -989,6 +999,11 @@ func render_selection() -> void:
 		if relationships.size()>0:
 			d+="\n"+", ".join(relationships)+"."
 	var info=label(panel_body,d,19,DIM)
+	var note=style(Color("#24231f"),0)
+	note.content_margin_left=16
+	note.border_width_left=3
+	note.border_color=SUN
+	info.add_theme_stylebox_override("normal",note)
 	info.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	info.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	flex_button(panel_body,"Sığınağa gir" if s.sel.size()==5 else "%d kişi daha seç" % (5-s.sel.size()),func():
@@ -1004,7 +1019,7 @@ func draw_repair_meter() -> void:
 	for i in range(4):
 		var x=8+i*(width+4)
 		var rect=Rect2(x,garage_button.size.y-6,width,3)
-		garage_button.draw_rect(rect,Color("#40515a"))
+		garage_button.draw_rect(rect,Color("#494941"))
 		rect.size.x*=clampf(g.s.repair.step+g.s.repair.progress-i,0,1)
 		garage_button.draw_rect(rect,SUN)
 
@@ -1206,7 +1221,7 @@ func render_guest() -> void:
 	label(text,"%s kapıda" % c.n,25)
 	label(text,"%s  ·  İkna %d   Hız %d   Güç %d\n%s" % [c.j,c.i,c.h,c.g,g.data.TRAIT[g.archetype(c.id)]],16,DIM)
 	if guest.hurt:
-		label(text,"Ağır yaralı ve aç.",16,Color("#ff958c"))
+		label(text,"Ağır yaralı ve aç.",16,Color("#ea8b70"))
 	var ties=[]
 	var history=[]
 	for x in s.team:
@@ -1223,8 +1238,8 @@ func render_guest() -> void:
 	var buttons=hbox(panel_body)
 	if guest.ask==0:
 		flex_button(buttons,"Sorgula",func():g.ask_guest();save_and_refresh())
-	flex_button(buttons,"İçeri al",func():g.answer_guest(true);save_and_refresh(),true,Color("#2f7f63"))
-	flex_button(buttons,"Geri çevir",func():g.answer_guest(false);save_and_refresh(),true,Color("#7b3437"))
+	flex_button(buttons,"İçeri al",func():g.answer_guest(true);save_and_refresh(),true,Color("#4a5946"))
+	flex_button(buttons,"Geri çevir",func():g.answer_guest(false);save_and_refresh(),true,Color("#723e32"))
 
 func render_gang() -> void:
 	var s=g.s
@@ -1241,11 +1256,11 @@ func render_gang() -> void:
 	label(content,"Çete kapıda",25)
 	label(content,"“%d yemek istiyoruz.”" % gang.y,19)
 	if gang.old!="":
-		label(content,"%s de aralarında." % g.person_name(gang.old),16,Color("#ff958c"))
+		label(content,"%s de aralarında." % g.person_name(gang.old),16,Color("#ea8b70"))
 	var choices=hbox(panel_body,8)
 	flex_button(choices,"Öde",func():g.gang_decision("ode");save_and_refresh(),s.y>=gang.y)
 	flex_button(choices,"Pazarlık et",func():g.gang_decision("ikna");save_and_refresh())
-	flex_button(choices,"Reddet",func():g.gang_decision("red");save_and_refresh(),true,Color("#7b3437"))
+	flex_button(choices,"Reddet",func():g.gang_decision("red");save_and_refresh(),true,Color("#723e32"))
 
 func render_migration() -> void:
 	var s=g.s
@@ -1258,7 +1273,7 @@ func render_migration() -> void:
 		var id=x.id
 		add_card(row,id,"goc",id in journey.come,func():g.toggle_passenger(id);save_and_refresh())
 	if journey.warn!="":
-		label(panel_body,journey.warn,16,Color("#ff958c"))
+		label(panel_body,journey.warn,16,Color("#ea8b70"))
 	var loads=vbox(panel_body,6)
 	for item in [["y","Yemek"],["s","Su"],["m","Malzeme"]]:
 		var k=item[0]
@@ -1286,7 +1301,7 @@ func render_end() -> void:
 			label(panel_body,"%s: %s" % [item[0],", ".join(item[1].map(func(x):return g.person_name(x)))],16)
 	label(panel_body,"Verdiğin kararlar",21)
 	for h in s.hist.slice(maxi(0,s.hist.size()-30)):
-		label(panel_body,"%d. durak: %s" % [h[0],h[1]],15,Color("#ff958c") if h[2] else DIM)
+		label(panel_body,"%d. durak: %s" % [h[0],h[1]],15,Color("#ea8b70") if h[2] else DIM)
 	flex_button(panel_body,"Yeni grupla yola çık",func():g.new_selection();clear_selection();save_and_refresh(),true,HOT)
 
 func update_hud() -> void:
@@ -1329,7 +1344,7 @@ func update_hud() -> void:
 		message_timer=6.0
 	status.text=message.get("t","")
 	var notice=playing and is_instance_valid(roster) and message_timer>0 and not status.text.is_empty()
-	var color=Color("#ff958c") if message.get("bad",false) else SUN
+	var color=Color("#ea8b70") if message.get("bad",false) else SUN
 	# Reuse the camp summary so short notifications don't move rooms under the pointer.
 	var overview=playing and is_instance_valid(roster) and is_instance_valid(detail) and selected_id=="" and selected_room<0
 	var inline_notice=false

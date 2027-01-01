@@ -149,7 +149,7 @@ func _drop_data(at_position: Vector2, value: Variant) -> void:
 	character_dropped.emit(value.character,room_at(world_point(at_position)))
 
 func text_center(value: String, x: float, y: float, font_size: int=13, color: Color=INK) -> void:
-	var font=ThemeDB.fallback_font
+	var font=get_theme_font("font","Label")
 	var density=art.scale.x if canvas==art else 1.0
 	var pixels=roundi(maxi(9,roundi(font_size*minf(scale_factor.x,scale_factor.y*1.08)))*density)
 	var w=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x
@@ -239,21 +239,26 @@ func draw_intro() -> void:
 	# Anchor the ridge and lookout to the horizon on tall and wide screens.
 	var w=size.x
 	var h=size.y
-	var dusk=Color("#995d49")
+	var dusk=Color("#a5543b")
 	for i in range(80):
 		var t=i/80.0
-		var sky=Color("#132c40").lerp(Color("#537988"),minf(1,t*1.85))
+		var sky=Color("#191916").lerp(Color("#65564a"),minf(1,t*1.85))
 		sky=sky.lerp(dusk,smoothstep(0.42,0.86,t))
 		canvas.draw_rect(Rect2(0,h*t,w,h/80+1),sky)
 	var sun=Vector2(w*0.69,h*0.6)
 	var radius=minf(36,h*0.17)
 	for i in range(4,0,-1):
 		canvas.draw_circle(sun,radius*(1+i*0.36),Color(1,0.71,0.41,0.05))
-	canvas.draw_circle(sun,radius,Color("#ffdc9b"),true,-1,true)
+	canvas.draw_circle(sun,radius,Color("#e1b887"),true,-1,true)
+	for i in range(12):
+		var x=w*(0.42+0.017*i)
+		var y=h*(0.38+0.05*sin(i*1.3)+i*0.011)
+		var wing=3+2*cos(i*4.7)
+		canvas.draw_polyline(PackedVector2Array([Vector2(x-wing,y-2),Vector2(x,y),Vector2(x+wing,y-3)]),Color("#1a1916bb"),1.2,true)
 	for i in range(27):
 		canvas.draw_circle(Vector2(fmod(i*127.7,w),fmod(i*37.3,h*0.46)),0.7+i%3*0.23,Color(1,0.96,0.8,0.5))
 	for layer in range(3):
-		var tone=[Color("#485967"),Color("#263e4b"),Color("#10252d")][layer]
+		var tone=[Color("#514239"),Color("#342f28"),Color("#191a17")][layer]
 		for i in range(0,int(w)+16,8):
 			var y=h*(0.73+0.13*layer+0.05*sin(i*0.018+layer)+0.032*cos(i*0.041-layer))
 			canvas.draw_rect(Rect2(i,y,9,h-y+2),tone)
@@ -263,7 +268,7 @@ func draw_intro() -> void:
 					var width=tree_height*(0.12+level*0.047)
 					var base=y+2-tree_height*level*0.24
 					polygon([Vector2(i-width,base),Vector2(i,base-tree_height*0.55),Vector2(i+width,base)],tone)
-	var ink=Color("#10252d")
+	var ink=Color("#191a17")
 	var lookout=Vector2(w*0.8,h*0.57)
 	canvas.draw_set_transform(lookout,0,Vector2.ONE*minf(h/210,1.35))
 	for side in [-1,1]:
@@ -279,9 +284,10 @@ func draw_intro() -> void:
 	canvas.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 	canvas.draw_rect(Rect2(0,h-5,w,5),ink)
 	var font=get_theme_font("font","Title")
-	var baseline=clampf(h*0.46,71,145)
-	canvas.draw_string(font,Vector2(25,baseline-46),"P E A C E M A K E R",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#ffda9f"))
-	canvas.draw_string(font,Vector2(22,baseline),"Kapıdakiler",HORIZONTAL_ALIGNMENT_LEFT,-1,44,INK)
+	var baseline=clampf(h*0.54,86,178)
+	canvas.draw_rect(Rect2(26,baseline-72,28,3),Color("#dc704b"))
+	canvas.draw_string(font,Vector2(63,baseline-65),"P E A C E M A K E R",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("#e0d7c5"))
+	canvas.draw_string(font,Vector2(23,baseline),"KAPIDAKİLER",HORIZONTAL_ALIGNMENT_LEFT,-1,64,Color("#f0e9d8"))
 
 func _draw() -> void:
 	# Use a 2x2 sample grid on small displays. Leave the HUD, input and
@@ -395,14 +401,14 @@ func draw_roof(s: Dictionary, look: Dictionary) -> void:
 		for i in range(16):
 			var x=80+i*15
 			var edge=45+i*19.4
-			var sheet=Color("#24323b") if i%2 else Color("#2e4148")
+			var sheet=Color("#282b2a") if i%2 else Color("#353735")
 			if s.pl=="kasaba":
 				sheet=sheet.lerp(Color("#bb563b"),0.55)
 			polygon([Vector2(x,67),Vector2(x+15,67),Vector2(edge+20,88),Vector2(edge,88)],sheet)
-			canvas.draw_line(Vector2(x,67),Vector2(edge,88),Color("#243641"),1.5,true)
+			canvas.draw_line(Vector2(x,67),Vector2(edge,88),Color("#202321"),1.5,true)
 			canvas.draw_line(Vector2(x+1.4,67),Vector2(edge+1.4,87),Color("#92a7ae65"),0.85,true)
-		canvas.draw_line(Vector2(320,67),Vector2(355,88),Color("#243641"),1.5,true)
-		canvas.draw_rect(Rect2(78,65,244,4),Color("#25343d"))
+		canvas.draw_line(Vector2(320,67),Vector2(355,88),Color("#202321"),1.5,true)
+		canvas.draw_rect(Rect2(78,65,244,4),Color("#222420"))
 		canvas.draw_rect(Rect2(78,65,244,1),Color("#697f89"))
 		canvas.draw_rect(Rect2(44,86,312,7),TIMBER)
 		canvas.draw_rect(Rect2(44,86,312,2),BRASS)
@@ -433,25 +439,25 @@ func draw_roof(s: Dictionary, look: Dictionary) -> void:
 			canvas.draw_circle(Vector2(x,90),2,BRASS,true,-1,true)
 
 func draw_empty(rect: Rect2) -> void:
-	canvas.draw_rect(rect,Color("#171f22"))
+	canvas.draw_rect(rect,Color("#1c1d1b"))
 	var p=rect.position
 	for j in range(6):
-		canvas.draw_rect(Rect2(p+Vector2(1,1+j*16),Vector2(rect.size.x-2,15)),Color("#202a2e"))
+		canvas.draw_rect(Rect2(p+Vector2(1,1+j*16),Vector2(rect.size.x-2,15)),Color("#272925"))
 	for edge in [3,rect.size.x-6]:
-		canvas.draw_rect(Rect2(p+Vector2(edge,0),Vector2(3,96)),Color("#344046"))
+		canvas.draw_rect(Rect2(p+Vector2(edge,0),Vector2(3,96)),Color("#383a33"))
 	if state.garage_active():
 		for side in [0,1]:
 			var corner=p+Vector2(4 if side==0 else rect.size.x-4,4)
-			canvas.draw_line(corner+Vector2(0,22),corner+Vector2(13 if side==0 else -13,0),Color("#364044"),2,true)
-		canvas.draw_rect(Rect2(p.x,p.y+88,rect.size.x,8),Color("#131b1e"))
+			canvas.draw_line(corner+Vector2(0,22),corner+Vector2(13 if side==0 else -13,0),Color("#3a3b36"),2,true)
+		canvas.draw_rect(Rect2(p.x,p.y+88,rect.size.x,8),Color("#161714"))
 	var center=rect.get_center()
 	if absf(center.x-state.LAD)<1:
 		center.x+=24
 	canvas.draw_set_transform(origin+center*scale_factor,0,Vector2.ONE*minf(scale_factor.x,scale_factor.y))
-	canvas.draw_circle(Vector2.ZERO,12,Color("#2a302e"),true,-1,true)
-	canvas.draw_circle(Vector2.ZERO,11.5,Color("#778172"),false,1.2,true)
+	canvas.draw_circle(Vector2.ZERO,12,Color("#252621"),true,-1,true)
+	canvas.draw_circle(Vector2.ZERO,11.5,Color("#69675c"),false,1.2,true)
 	for axis in [Vector2.RIGHT,Vector2.DOWN]:
-		canvas.draw_line(-axis*6,axis*6,Color("#c7c9ad"),2,true)
+		canvas.draw_line(-axis*6,axis*6,Color("#c3bca9"),2,true)
 	canvas.draw_set_transform(origin,0,scale_factor)
 
 func draw_room_effects(kind: String, p: Vector2) -> void:
