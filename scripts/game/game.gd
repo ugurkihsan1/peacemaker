@@ -36,6 +36,8 @@ var sound_button: Button
 var fullscreen_buttons: Array[Button]=[]
 var intro_fullscreen: Button
 var fullscreen_active=false
+var fullscreen_help: AcceptDialog
+var fullscreen_attempt=0
 var intro_sound: Button
 var sound_panel: PanelContainer
 var sound_sliders={}
@@ -129,11 +131,37 @@ func add_fullscreen_button(parent:Node, inset:int=0) -> Button:
 	return item
 
 func toggle_fullscreen() -> void:
-	var mode=DisplayServer.window_get_mode()
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	fullscreen_attempt+=1
+	if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		return
+	var browser=JavaScriptBridge.get_interface("window")
+	if browser.matchMedia("(display-mode: standalone)").matches or browser.navigator.standalone or browser.matchMedia("(display-mode: fullscreen)").matches:
+		show_fullscreen_help("Oyun zaten tarayıcı sekmeleri olmadan açık.")
+		return
+	if browser.document.fullscreenEnabled:
+		var attempt=fullscreen_attempt
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		await get_tree().create_timer(1.2).timeout
+		if attempt!=fullscreen_attempt or browser.document.fullscreenElement:
+			return
+	var agent=String(browser.navigator.userAgent)
+	var apple="iPhone" in agent or "iPad" in agent or "iPod" in agent or ("Macintosh" in agent and browser.navigator.maxTouchPoints>1)
+	if apple:
+		show_fullscreen_help("Bu sekme tam ekrana geçemedi.\n\n1. Oyunu Safari’de aç.\n2. Paylaş menüsünden “Ana Ekrana Ekle”yi seç.\n3. Varsa “Web Uygulaması Olarak Aç”ı etkinleştir ve Ekle’ye dokun.\n4. Oyunu ana ekrandaki simgesinden aç.")
+	elif "Android" in agent:
+		show_fullscreen_help("Bu sekme tam ekrana geçemedi.\n\nOyunu doğrudan Chrome’da açıp tekrar dene. Sekmesiz oynamak için Chrome menüsünden “Ana ekrana ekle” veya “Uygulamayı yükle”yi seçip oyunu simgesinden aç.")
+	else:
+		show_fullscreen_help("Bu pencere tam ekrana geçemedi. Bağlantıyı doğrudan tarayıcıda açıp tekrar dene.")
+
+func show_fullscreen_help(message:String) -> void:
+	fullscreen_help.dialog_text=message
+	fullscreen_help.popup_centered_clamped(Vector2i(650,380),0.94)
 
 func sync_fullscreen() -> void:
 	fullscreen_active=DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
+	if fullscreen_active:
+		fullscreen_attempt+=1
 	for item in fullscreen_buttons:
 		item.icon=preload("res://assets/hud/windowed.svg") if fullscreen_active else preload("res://assets/hud/fullscreen.svg")
 		item.tooltip_text="Tam ekrandan çık" if fullscreen_active else "Tam ekran"
@@ -523,7 +551,7 @@ func build_interface() -> void:
 	vent.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	vent.draw.connect(draw_grille.bind(vent))
 	controls.add_child(vent)
-	if OS.has_feature("web") and JavaScriptBridge.get_interface("document").fullscreenEnabled:
+	if OS.has_feature("web"):
 		add_fullscreen_button(controls)
 	var help_btn=bar_button(controls,"",52,show_help,preload("res://assets/hud/help.svg"))
 	help_btn.tooltip_text="Nasıl oynanır?"
@@ -620,6 +648,12 @@ func build_interface() -> void:
 	panel_body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	panel_body.minimum_size_changed.connect(fit_drawer)
 	root.resized.connect(fit_drawer)
+	fullscreen_help=AcceptDialog.new()
+	fullscreen_help.title="Tam ekran"
+	fullscreen_help.dialog_autowrap=true
+	fullscreen_help.get_label().add_theme_font_size_override("font_size",22)
+	fullscreen_help.get_ok_button().text="Tamam"
+	add_child(fullscreen_help)
 	help_dialog=AcceptDialog.new()
 	help_dialog.title="Nasıl oynanır?"
 	help_dialog.dialog_autowrap=true
@@ -712,7 +746,7 @@ func _input(event: InputEvent) -> void:
 	if not is_instance_valid(sound_panel):
 		return
 	if not sound_panel.visible:
-		if not main_menu.visible and event.is_action_pressed("ui_cancel") and not help_dialog.visible and not restart_dialog.visible:
+		if not main_menu.visible and event.is_action_pressed("ui_cancel") and not fullscreen_help.visible and not help_dialog.visible and not restart_dialog.visible:
 			return_to_menu()
 			get_viewport().set_input_as_handled()
 		return
@@ -1633,7 +1667,7 @@ func _process(delta:float) -> void:
 	if main_menu.visible:
 		return
 	var s=g.s
-	if s.p=="oyun" and s.guest.is_empty() and s.gang.is_empty() and not help_dialog.visible and not restart_dialog.visible and s.td[0]:
+	if s.p=="oyun" and s.guest.is_empty() and s.gang.is_empty() and not fullscreen_help.visible and not help_dialog.visible and not restart_dialog.visible and s.td[0]:
 		var dt=minf(delta,0.06)*(0.75 if selected_id!="" or stage.dragging else 0.22 if selected_room>=0 else 1.0)
 		for i in range(int(g.speed)):
 			var previous=s.run

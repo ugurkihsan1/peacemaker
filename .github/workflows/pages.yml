@@ -35,6 +35,7 @@ jobs:
           "$RUNNER_TEMP/godot" --headless --import
           mkdir -p build
           "$RUNNER_TEMP/godot" --headless --export-release Web build/index.html
+          cp tools/game.webmanifest tools/game-icon.svg build/
           test -s build/index.pck && test -s build/index.wasm
       - uses: actions/upload-pages-artifact@v3
         with:
