@@ -7,7 +7,10 @@ const NIGHT = 42.0
 const XL = 60.0
 const XR = 340.0
 const LAD = 200.0
-const CW = (XR - XL) / 3.0
+# Keep the nine original room IDs stable for saved jobs, construction and guards.
+const ROOM_ORDER = [0,1,9,2, 3,4,10,5, 6,7,11,8]
+const COLUMNS = 4
+const CW = (XR - XL) / COLUMNS
 const FY = [188.0, 288.0, 388.0]
 const SAVE_PATH = "user://kapidakiler_v6.save"
 
@@ -88,13 +91,13 @@ func room_index(kind: String) -> int:
 	return -1
 
 func room_x(i: int) -> float:
-	return XL + CW * (i % 3 + 0.5)
+	return XL + CW * (ROOM_ORDER.find(i) % COLUMNS + 0.5)
 
 func floor_y(i: int) -> float:
-	return FY[clampi(int(i / 3.0), 0, 2)]
+	return FY[clampi(floori(ROOM_ORDER.find(i) / float(COLUMNS)), 0, 2)]
 
 func empty_rooms() -> Array:
-	return ["yatak","ates","","kapiL","mutfak","kapiR","","",""].map(func(t): return {"t": t, "p": 0.0, "b": ""})
+	return ["yatak","ates","","kapiL","mutfak","kapiR","","","","","",""].map(func(t): return {"t": t, "p": 0.0, "b": ""})
 
 func new_selection() -> void:
 	s = {"v": 6, "p": "sec", "sel": [], "look": "", "team": [], "z": [], "fx": [], "ex": {}, "r": {},
@@ -197,7 +200,7 @@ func move_speed(x: Dictionary) -> float:
 
 func assign(id: String, i: int, automatic: bool = false) -> bool:
 	var x = person(id)
-	if s.p != "oyun" or not free_person(x) or i < 0 or i >= 9:
+	if s.p != "oyun" or not free_person(x) or i < 0 or i >= s.rooms.size():
 		return false
 	var r = s.rooms[i]
 	if (r.t == "" and r.b == "") or r.t == "atolye":
@@ -221,7 +224,7 @@ func busy(i: int) -> bool:
 
 func auto_day() -> void:
 	var jobs = []
-	for i in range(9):
+	for i in range(s.rooms.size()):
 		if s.rooms[i].b != "" and not busy(i):
 			jobs.append(i)
 			break
@@ -291,7 +294,7 @@ func send_out(id: String, what: String) -> bool:
 	return true
 
 func can_build(i: int, kind: String) -> bool:
-	if i<0 or i>=9 or kind not in data.BUILD:
+	if i<0 or i>=s.rooms.size() or kind not in data.BUILD:
 		return false
 	var r = s.rooms[i]
 	return r.t=="" and r.b=="" and s.m>=data.ROOM[kind].c and not s.rooms.any(func(q): return q.t==kind or q.b==kind)
@@ -380,9 +383,9 @@ func slot(x: Dictionary) -> float:
 	var i=same.find(x)%5
 	var r=s.rooms[x.job].t
 	if r=="kapiL":
-		return XL+19+i*13
+		return XL+15+i*11
 	if r=="kapiR":
-		return XR-19-i*13
+		return XR-15-i*11
 	return room_x(x.job)-24+(i%4)*17
 
 func quiet_routine_speech() -> void:
@@ -1193,6 +1196,8 @@ func load_game() -> bool:
 	if not doc is Dictionary or not doc.has("state") or not doc.state is Dictionary or doc.state.get("v")!=6:
 		return false
 	s=doc.state
+	if s.rooms.size()==9:
+		s.rooms.append_array(empty_rooms().slice(9))
 	meta=doc.get("meta",meta)
 	if s.p=="oyun":
 		quiet_routine_speech()

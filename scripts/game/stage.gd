@@ -85,7 +85,9 @@ func world_point(p: Vector2) -> Vector2:
 func room_at(p: Vector2) -> int:
 	if p.x<=state.XL or p.x>=state.XR or p.y<=92 or p.y>=390:
 		return -1
-	return mini(2,int((p.y-90)/100.0))*3+mini(2,int((p.x-state.XL)/state.CW))
+	var row=mini(2,int((p.y-90)/100.0))
+	var column=mini(state.COLUMNS-1,int((p.x-state.XL)/state.CW))
+	return state.ROOM_ORDER[row*state.COLUMNS+column]
 
 func person_at(p: Vector2) -> String:
 	for id in bed_hits:
@@ -310,7 +312,7 @@ func draw_scene() -> void:
 			var room_center=state.room_x(i)
 			var saved_origin=origin
 			var saved_scale=scale_factor
-			scale_factor.x=minf(scale_factor.x,scale_factor.y*1.2)
+			scale_factor.x=minf(scale_factor.x*(state.CW-2)/92.0,scale_factor.y*1.12)
 			origin.x+=room_center*(saved_scale.x-scale_factor.x)
 			canvas.draw_set_transform(origin,0,scale_factor)
 			draw_beds(i,residents,scale_factor.x/saved_scale.x)
@@ -398,7 +400,7 @@ func draw_roof(s: Dictionary, look: Dictionary) -> void:
 			for x in range(24,400,32):
 				canvas.draw_line(Vector2(x,75-absf(x-200)*0.086),Vector2(x,92),frame,2)
 	if s.pl not in ["orman","kasaba"]:
-		for x in [56,150,250,344]:
+		for x in [56,130,200,270,344]:
 			canvas.draw_circle(Vector2(x,90),2,BRASS,true,-1,true)
 
 func draw_empty(rect: Rect2) -> void:
@@ -507,7 +509,7 @@ func bed_rect(index: int, slot: int, count: int) -> Rect2:
 	return Rect2(base+Vector2(slot%columns*width,-height*(1+floori(slot/float(columns)))),Vector2(width-2,height))
 
 func draw_beds(index: int, residents: Array, ratio: float) -> void:
-	var sleepers=residents.filter(func(x):return x.act=="uyu" and absf(x.y-state.floor_y(index))<2 and absf(x.x-state.room_x(index))<46)
+	var sleepers=residents.filter(func(x):return x.act=="uyu" and absf(x.y-state.floor_y(index))<2 and absf(x.x-state.room_x(index))<state.CW/2)
 	var bunk=state.s.rooms[index].t=="yatak"
 	var count=maxi(2 if bunk else 1,sleepers.size())
 	var base=Vector2(state.room_x(index)-40,state.floor_y(index))
@@ -594,40 +596,53 @@ func draw_side_furnishings(rect: Rect2, margin: float, kind: String, night: bool
 		canvas.draw_texture_rect_region(atlas,target,Rect2(Vector2(side,row)*cell,cell),tint)
 
 func draw_room(index: int, room: Dictionary, night: bool) -> void:
-	var p=Vector2(state.XL+state.CW*(index%3)+1,state.floor_y(index)-96)
+	var p=Vector2(state.room_x(index)-state.CW/2+1,state.floor_y(index)-96)
 	var rect=Rect2(p,Vector2(state.CW-2,96))
 	var kind=room.t if room.t!="" else room.b
 	if kind=="":
 		draw_empty(rect)
 	else:
 		# Extend the wall behind the furniture instead of stretching the whole illustration.
-		var furnishing_scale=Vector2(minf(scale_factor.x,scale_factor.y*1.27),scale_factor.y)
+		var art_rect=Rect2(rect.get_center().x-46,p.y,92,96)
+		var art_width=rect.size.x*scale_factor.x
+		var furnishing_scale=Vector2(minf(art_width/92.0,scale_factor.y*1.12),scale_factor.y)
+		if art_width-92*furnishing_scale.x<40*scale_factor.y:
+			furnishing_scale.x=art_width/92.0
 		var furnishing_origin=origin+Vector2(rect.get_center().x*(scale_factor.x-furnishing_scale.x),0)
-		if furnishing_scale.x<scale_factor.x:
+		if 92*furnishing_scale.x<art_width-0.01:
 			var wall=Color("#80583d") if kind=="kapiL" else Color(visuals.WALL[kind])
 			var shade=wall.darkened(0.33 if night else 0.12)
 			canvas.draw_rect(rect,shade)
 			for y in range(20,96,14):
 				canvas.draw_rect(Rect2(p+Vector2(0,y),Vector2(rect.size.x,1)),shade.darkened(0.14))
-			var margin=rect.size.x*(1-furnishing_scale.x/scale_factor.x)*0.5
+			var margin=(rect.size.x-92*furnishing_scale.x/scale_factor.x)*0.5
 			for x in [p.x+margin-1.5,rect.end.x-margin]:
 				canvas.draw_rect(Rect2(x,p.y,1.5,96),TIMBER)
 			draw_side_furnishings(rect,margin,kind,night)
 		canvas.draw_set_transform(furnishing_origin,0,furnishing_scale)
-		draw_interior(rect,kind,night)
+		draw_interior(art_rect,kind,night)
 		canvas.draw_set_transform(origin,0,scale_factor)
 		# Keep the backdrop quieter than the moving foreground.
 		canvas.draw_rect(rect,Color("#18242c51") if night else Color("#23272238"))
 		if room.b!="":
 			canvas.draw_rect(rect,Color(0.04,0.1,0.13,0.59))
 			for y in [46,80]:
-				canvas.draw_line(p+Vector2(4,y),p+Vector2(87,y-8),BRASS,4,true)
+				canvas.draw_line(p+Vector2(4,y),p+Vector2(rect.size.x-4,y-8),BRASS,4,true)
 		else:
 			canvas.draw_set_transform(furnishing_origin,0,furnishing_scale)
-			draw_room_effects(kind,p)
+			draw_room_effects(kind,art_rect.position)
 			canvas.draw_set_transform(origin,0,scale_factor)
-	# The central shaft follows the simulation's actual ladder position.
-	if index%3==1:
+	if kind!="":
+		draw_room_title(rect,room)
+	if room.p>0:
+		canvas.draw_rect(Rect2(p+Vector2(2,18),Vector2(rect.size.x-4,3)),OUTLINE)
+		canvas.draw_rect(Rect2(p+Vector2(2,18),Vector2((rect.size.x-4)*minf(1,room.p),3)),Color("#85dbbd"))
+	if selected_room==index:
+		canvas.draw_rect(rect,Color("#ffce79"),false,2.6)
+
+func draw_ladder() -> void:
+	for floor_y in state.FY:
+		var p=Vector2(state.LAD,floor_y-96)
 		var shaft=Vector2(minf(scale_factor.x,scale_factor.y),scale_factor.y)
 		canvas.draw_set_transform(origin+Vector2(state.LAD*(scale_factor.x-shaft.x),0),0,shaft)
 		for side in [-1,1]:
@@ -636,26 +651,24 @@ func draw_room(index: int, room: Dictionary, night: bool) -> void:
 			canvas.draw_rect(Rect2(state.LAD-7,p.y+y,15,2.2),Color(0.68,0.55,0.41,0.54))
 			canvas.draw_rect(Rect2(state.LAD-7,p.y+y,15,0.65),Color("#dabe8760"))
 		canvas.draw_set_transform(origin,0,scale_factor)
-	if kind!="":
-		canvas.draw_rect(Rect2(p,Vector2(rect.size.x,18)),Color("#282824"))
-		canvas.draw_rect(Rect2(p+Vector2(0,17),Vector2(rect.size.x,1)),Color("#645440"))
-		var title=state.data.ROOM[room.t].n if room.t!="" else "Kuruluyor"
-		text_center(title,rect.get_center().x,p.y+13.5,11 if title.length()>10 else 12)
-	if room.p>0:
-		canvas.draw_rect(Rect2(p+Vector2(2,18),Vector2(rect.size.x-4,3)),OUTLINE)
-		canvas.draw_rect(Rect2(p+Vector2(2,18),Vector2((rect.size.x-4)*minf(1,room.p),3)),Color("#85dbbd"))
-	if selected_room==index:
-		canvas.draw_rect(rect,Color("#ffce79"),false,2.6)
+
+func draw_room_title(rect: Rect2, room: Dictionary) -> void:
+	var p=rect.position
+	canvas.draw_rect(Rect2(p,Vector2(rect.size.x,18)),Color("#282824"))
+	canvas.draw_rect(Rect2(p+Vector2(0,17),Vector2(rect.size.x,1)),Color("#645440"))
+	var title=state.data.ROOM[room.t].n if room.t!="" else "Kuruluyor"
+	text_center(title,rect.get_center().x,p.y+13.5,11 if title.length()>10 else 12)
 
 func draw_shelter(s: Dictionary,look: Dictionary) -> void:
 	draw_roof(s,look)
-	for i in range(9):
+	for i in range(s.rooms.size()):
 		draw_room(i,s.rooms[i],s.night)
+	draw_ladder()
 	for floor_y in state.FY:
 		canvas.draw_rect(Rect2(51,floor_y,298,4),Color("#38282a"))
 		canvas.draw_rect(Rect2(51,floor_y,298,1.5),Color("#b58a61"))
 		canvas.draw_rect(Rect2(58,floor_y-3,284,3),Color("#725039"))
-		for x in [55,153,247,345]:
+		for x in [55,130,200,270,345]:
 			canvas.draw_rect(Rect2(x-3,floor_y-2,7,7),Color("#27353b"))
 			canvas.draw_circle(Vector2(x+0.5,floor_y+1.5),1.4,Color("#b5a581"))
 	for side in ["L","R"]:

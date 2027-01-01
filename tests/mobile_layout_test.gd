@@ -117,7 +117,7 @@ func _run() -> void:
 		check_layout(game,str(resolution)+" landscape")
 		check(game.head_bg.size.y<=60,"landscape toolbar uses one row")
 		check(game.stage.scale_factor.x>1.9*game.stage.scale_factor.y,"landscape widens rooms")
-		for i in range(9):
+		for i in range(12):
 			var center=Vector2(g.room_x(i),g.floor_y(i)-45)
 			var local=game.stage.origin+center*game.stage.scale_factor
 			check(Rect2(Vector2.ZERO,game.stage.size).has_point(local) and game.stage.room_at(game.stage.world_point(local))==i,"landscape room %d" % i)
@@ -158,7 +158,7 @@ func _run() -> void:
 	for slot in range(2):
 		var bed=game.stage.bed_rect(0,slot,2)
 		check(game.stage.room_at(bed.get_center())==0,"bunk stays inside bedroom")
-	for i in range(9):
+	for i in range(12):
 		var center=Vector2(g.room_x(i),g.floor_y(i)-45)
 		var point=game.stage.origin+center*game.stage.scale_factor
 		check(Rect2(Vector2.ZERO,game.stage.size).has_point(point) and game.stage.room_at(game.stage.world_point(point))==i,"overview room %d" % i)
@@ -236,7 +236,7 @@ func _run() -> void:
 	game.info_button.pressed.emit()
 	check(not game.info_panel.visible and not game.team_panel.visible,"close inspector")
 	game.clear_selection()
-	game.select_room(2)
+	game.select_room(11)
 	await settle()
 	check_layout(game,"540x960 construction")
 	check(game.stage.get_global_rect()==stage_before and game.expanded,"construction keeps shelter fixed")

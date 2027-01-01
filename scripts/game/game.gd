@@ -947,7 +947,7 @@ func render_team() -> void:
 		return
 	if task_page=="rooms":
 		var grid=action_grid()
-		for index in [3,5,0,1,4,2,6,7,8]:
+		for index in [3,5,0,1,4,2]+range(6,s.rooms.size()):
 			add_room_task(grid,index)
 	elif task_page=="scout":
 		var grid=action_grid()
@@ -963,7 +963,7 @@ func scout(resource:String) -> void:
 func add_room_task(grid:GridContainer,index:int) -> void:
 	var room=g.s.rooms[index]
 	var kind=room.t if room.t!="" else room.b
-	if kind=="" or kind=="atolye":
+	if kind=="" or room.t=="atolye":
 		return
 	var title={"yatak":"Yatak","kule":"Kule","su":"Pompa"}.get(kind,g.data.ROOM[kind].n)
 	if kind=="mutfak":

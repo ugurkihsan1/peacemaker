@@ -131,6 +131,18 @@ func _run() -> void:
 	var restored=load("res://scripts/core/game_state.gd").new()
 	restored.save_path=state.save_path
 	check(restored.load_game() and restored.s.no==state.s.no and restored.s.team.size()==state.s.team.size() and restored.speed==0,"restore game with paused simulation")
+	restored.s.rooms.resize(9)
+	restored.s.rooms[6].b="bahce"
+	restored.s.rooms[6].p=0.4
+	restored.s.team[0].job=6
+	check(restored.save_game() and restored.load_game(),"read legacy nine-room save")
+	check(restored.s.rooms.size()==12 and restored.s.rooms[6].p==0.4 and restored.s.team[0].job==6 and restored.s.rooms[8].t=="revir","expand without changing jobs or construction")
+	restored.start(crew)
+	restored.s.m=100.0
+	for i in range(3):
+		var id=9+i
+		check(restored.floor_y(id)==restored.FY[i] and restored.build(id,["su","bahce","revir"][i],crew[i]) and restored.person(crew[i]).job==id,"build and assign on expanded floor %d" % i)
+	check(restored.save_game() and restored.load_game() and restored.s.rooms.size()==12 and restored.s.rooms[11].b=="revir","save expanded shelter")
 	restored.free()
 	check_combat(state,crew)
 	check_ladder(state,crew)
