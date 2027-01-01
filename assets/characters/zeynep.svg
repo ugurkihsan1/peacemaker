@@ -1,1 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="84" height="146" viewBox="0 0 84 146"><path d="M29 104h10v36H27zM41 104h10l2 36H41z" fill="#26363c"/><path d="M24 138h15v6H22zM41 138h13l3 6H41z" fill="#141c1f"/><path d="M20 66Q22 58 40 58T60 66L66 100h-9l-4-20v28H27V80l-4 20h-9z" fill="#ffc23d"/><path d="M42 58Q60 58 60 66L66 100h-9l-4-20v28H46z" fill="#000000" fill-opacity="0.149"/><circle cx="18" cy="102" r="5" fill="#b87a55"/><circle cx="62" cy="102" r="5" fill="#b87a55"/><path d="M35 50h10v11H35z" fill="#b87a55"/><path d="M24 32Q24 18 40 18T56 32Q56 54 40 54T24 32" fill="#b87a55"/><path d="M44 18Q56 20 56 32Q56 54 42 54Q52 44 44 18" fill="#000000" fill-opacity="0.122"/><circle cx="33" cy="37" r="2.2" fill="#1c1210"/><circle cx="47" cy="37" r="2.2" fill="#1c1210"/><path d="M35 46Q40 49 45 46" stroke="#5e2a20" stroke-width="1.8" fill="none"/><path d="M55 22Q74 24 66 52Q62 40 54 34Z" fill="#1d1414"/><path d="M22 36Q20 14 40 14T58 36Q48 23 22 36" fill="#1d1414"/><path d="M22 29Q40 21 58 29V25Q40 17 22 25Z" fill="#ff5b45"/><path d="M31 72h18v14H31z" fill="#fff"/><path d="M38 75h4v8h-4z" fill="#222"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="84" height="146" viewBox="0 0 84 146">
+<path fill="#303b3c" d="M26 100h28l2 40H43l-3-28-3 28H24z"/>
+<path fill="#231f21" d="M23 135h14v10H18v-6zm20 0h14l6 4v6H43z"/>
+<path fill="#dfa143" stroke="#26282b" stroke-width="2" d="M26 107V77l-2 22H12l4-32q2-8 19-9h10q17 1 19 9l4 32H56l-2-22v30z"/>
+<path fill="#b87a55" d="M12 98h11v9H12zm45 0h11v9H57zM34 49h12v14H34z"/>
+<path fill="#3e4141" d="M27 62l10 10v31H27zm26 0L43 72v31h10z"/><path fill="#fff0c8" d="M30 76h20v13H30z"/><path fill="#353636" d="M38 78h4v9h-4z"/>
+<path fill="#171921" opacity=".19" d="M48 60l11 7 7 30H57l-4-21v31H43z"/>
+<path fill="#b87a55" stroke="#302626" stroke-width="2.3" d="M21 32Q21 14 40 14T59 32l-2 12-9 10H32l-9-10Z"/>
+<path fill="#683824" opacity=".24" d="M51 19l6 9-1 15-9 10H36l11-6 5-9z"/>
+<path d="M29 32l7-1m8 0 7 1" fill="none" stroke="#27212a" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M33 36v2m14-2v2" stroke="#261e1d" stroke-width="4" stroke-linecap="round"/>
+<path d="M36 46q5 2 9-1" fill="none" stroke="#733f34" stroke-width="2" stroke-linecap="round"/>
+<path d="M24 17Q8 12 12 47L23 34M21 36Q14 10 39 10T59 34L51 25 27 27Z" fill="#27212a"/><path fill="#c45439" d="M20 22q19-7 39-1v6q-20-4-39 1z"/>
+</svg>
