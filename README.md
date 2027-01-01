@@ -16,6 +16,9 @@ Hedef Godot 4.3+; bu aktarım Godot 4.8 ile headless test edildi. Windows/macOS 
 
 - 10 başlangıç karakteri, özellikler, ilişki ve arkadaşlık/kavga.
 - 9 oda alanı, yapım, yemek/su/malzeme, otomatik ihtiyaçlar ve keşif.
+- Gece nöbetçileri yerinden ayrılmaz; enerjisi biten uyuyakalır (dokunup uyandırılır), dövüşürken biten bitkin düşer.
+- Karışık keşif: erzak, malzeme ya da ilaç önceliği; mücevher, silah ve ilaç da çıkabilir.
+- Sargı, ağrı kesici, bozuk tabanca onarımı, ortak kitap, anma duvarı ve mücevherle haraç.
 - Orijinal 62 saniye gündüz / 42 saniye gece, hava olayları, çitler ve düşmanlar.
 - Kapıya gelen yabancıları sorgula, içeri al veya reddet; gizli özellikler ve çete haracı.
 - Yeni oyunda ilk seçtiğin karakter baltayla başlar. Sağ üstteki ekip listesinden silaha, ardından alıcıya dokun. İki kişi de silahlıysa silahlarını takas ederler.
@@ -34,6 +37,7 @@ Sığınakta çizimli oda ve orman arka planları kullanılır. Karakterlerin ad
 ```sh
 godot --headless --path . --editor --import --quit
 godot --headless --path . --script tests/smoke_test.gd
+godot --headless --path . --script tests/exhaustion_items_test.gd
 godot --headless --path . --script tests/ui_smoke_test.gd
 godot --headless --path . --script tests/mobile_layout_test.gd
 godot --headless --path . --script tests/journey_test.gd

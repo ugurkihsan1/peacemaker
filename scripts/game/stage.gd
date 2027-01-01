@@ -479,6 +479,9 @@ func draw_interior(rect: Rect2, kind: String, night: bool) -> void:
 				canvas.draw_line(p+Vector2(68,48)-axis*7,p+Vector2(68,48)+axis*7,Color("#c9594c"),4)
 		return
 	if kind=="ates":
+		# One carved line for every name on the memorial wall.
+		for i in range(mini(state.s.wall.size(),12)):
+			canvas.draw_line(p+Vector2(28+i%6*3,30+floori(i/6.0)*9),p+Vector2(28+i%6*3,36+floori(i/6.0)*9),Color("#f0d9a8"),1.2,true)
 		return
 	var tex=texture_for("res://assets/rooms/%s.svg" % kind)
 	if tex:
@@ -684,7 +687,17 @@ func draw_person(x: Dictionary) -> void:
 		facing=-1 if x.job==3 else 1
 	if facing==0:
 		facing=1
-	if on_floor:
+	# Lying on the ground or slumped against the fence.
+	var tilt=0.0
+	var base=p
+	if x.act=="yat":
+		tilt=-PI/2
+		facing=1
+		base=p+Vector2(18,-7)
+	elif x.act=="uyukla":
+		facing=-1 if x.x<200 else 1
+		tilt=0.2*facing
+	if on_floor and tilt==0:
 		canvas.draw_set_transform(origin+p*scale_factor,0,Vector2(facing,1)*actor_scale)
 		if x.id==selected_id:
 			canvas.draw_line(Vector2(-12,1.6),Vector2(12,1.6),Color("#ffd284"),2,true)
@@ -693,7 +706,7 @@ func draw_person(x: Dictionary) -> void:
 			if is_zero_approx(sole.y):
 				canvas.draw_rect(Rect2(sole+Vector2(-4,-0.5),Vector2(10,1.5)),Color(0.05,0.04,0.03,0.65))
 	if tex:
-		canvas.draw_set_transform(origin+p*scale_factor,0,Vector2(facing,1)*actor_scale)
+		canvas.draw_set_transform(origin+base*scale_factor,tilt,Vector2(facing,1)*actor_scale)
 		var repairing=x.act=="cal" and (x.job in [3,5] or state.s.rooms[x.job].b!="")
 		var target=Vector2.ZERO
 		if x.get("aim",[]).size()==2:

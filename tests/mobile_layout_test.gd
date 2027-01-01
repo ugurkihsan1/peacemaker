@@ -154,7 +154,7 @@ func _run() -> void:
 	game.select_character("defne")
 	await settle()
 	check(game.stage.get_global_rect()==stage_before and not game.expanded,"selection keeps shelter fixed")
-	check(game.quick_actions.visible and not game.drawer_button.visible,"two direct actions")
+	check(game.quick_actions.visible and not game.drawer_button.visible,"direct actions")
 	game.destinations.pressed.emit()
 	await settle()
 	check(game.stage.get_global_rect()==stage_before and game.expanded,"open tasks over fixed shelter")
@@ -170,7 +170,7 @@ func _run() -> void:
 		check(b.size.y>=66,"touch target: "+b.text.replace("\n"," "))
 	game.scouting.pressed.emit()
 	await settle()
-	check(game.task_page=="scout" and game.panel_body.get_child(-1).get_child_count()==2,"shared scouting menu")
+	check(game.task_page=="scout" and game.panel_body.get_child(-1).get_child_count()==3,"shared scouting menu")
 	for option in game.panel_body.get_child(-1).get_children():
 		check(option.icon!=null,"scout icon: "+option.text)
 	check(game.panel.vertical_scroll_mode==ScrollContainer.SCROLL_MODE_DISABLED,"fixed task panel")

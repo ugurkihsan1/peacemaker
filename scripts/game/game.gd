@@ -23,8 +23,11 @@ const TASK_ICONS={
 	"build":preload("res://assets/hud/hammer.svg"),
 	"food":preload("res://assets/hud/food.svg"),
 	"materials":preload("res://assets/hud/supplies.svg"),
+	"medicine":preload("res://assets/hud/medic.svg"),
+	"pistol":preload("res://assets/hud/pistol.svg"),
+	"memory":preload("res://assets/hud/flame.svg"),
 }
-const HELP_TEXT="• Beş kişi seçip yola çık. Birine tıkla, işini düğmelerden seç ya da karakteri odaya sürükle.\n• Hız düğmesine dokunarak 1×, 2× ve duraklatma arasında geçiş yap.\n• İş ver ve Savunma düğmeleri işleri otomatik dağıtır.\n• Her durakta birkaç gece dayan, sonra göç et. Araç kapasitesi insan ve yük sınırını belirler.\n• Çubuklar: sağlık, tokluk, dinçlik, moral. Acıkan yer, yorulan uyur.\n• Dostlar birbirini korur; anlaşamayanlar kavga edebilir.\n• Zombiler çite zarar verir. Zombilerle yalnızca silahlılar savaşır. Kulede ateşli silah gerekir. Zombiye tıklayarak hedef seç.\n• Kiler sol çiti, Telsiz sağ çiti onarır. Onarım malzeme harcar. Silahlar keşifte bulunur; ses yeni zombi çekebilir."
+const HELP_TEXT="• Beş kişi seçip yola çık. Birine tıkla, işini düğmelerden seç ya da karakteri odaya sürükle.\n• Hız düğmesine dokunarak 1×, 2× ve duraklatma arasında geçiş yap.\n• İş ver ve Savunma düğmeleri işleri otomatik dağıtır.\n• Her durakta birkaç gece dayan, sonra göç et. Araç kapasitesi insan ve yük sınırını belirler.\n• Çubuklar: sağlık, tokluk, dinçlik, moral. Acıkan yer, yorulan uyur. Gece nöbetçileri yerinden ayrılmaz; enerjisi biten uyuyakalır (dokunup uyandır), dövüşürken biten bitkin düşer.\n• Dostlar birbirini korur; anlaşamayanlar kavga edebilir.\n• Zombiler çite zarar verir. Zombilerle yalnızca silahlılar savaşır. Kulede ateşli silah gerekir. Zombiye tıklayarak hedef seç.\n• Kiler sol çiti, Telsiz sağ çiti onarır. Onarım malzeme harcar. Silahlar keşifte bulunur; ses yeni zombi çekebilir.\n• Keşifte öncelik seçersin, başka şeyler de çıkabilir. Mücevher haraçta 3 yemek yerine geçer.\n• Bakım: sargı, ağrı kesici, bozuk tabancayı onarma ve ölenler için anma duvarı. Bulunan kitabı morali düşen boştaki kişi ateş başında kendisi okur."
 var g
 var stage
 var root: VBoxContainer
@@ -52,6 +55,7 @@ var drawer_button: Button
 var quick_actions: HBoxContainer
 var destinations: Button
 var scouting: Button
+var caring: Button
 var team_panel: PanelContainer
 var team_arrow: Button
 var info_panel: PanelContainer
@@ -371,6 +375,7 @@ func build_interface() -> void:
 	quick_actions.custom_minimum_size.y=56
 	destinations=task_button("Odaya gönder","rooms",preload("res://assets/hud/room.svg"),true)
 	scouting=task_button("Keşif","scout",preload("res://assets/hud/compass.svg"),false)
+	caring=task_button("Bakım","care",preload("res://assets/hud/medic.svg"),false)
 	drawer.add_child(panel)
 	build_team_panel()
 	close_team()
@@ -442,6 +447,11 @@ func clear_selection() -> void:
 func select_character(id:String) -> void:
 	if info_panel.visible:
 		close_team()
+	if not weapon_transfer and g.person(id).get("st","")=="doze":
+		g.wake_guard(id)
+		clear_selection()
+		save_and_refresh()
+		return
 	if weapon_transfer and selected_id!="" and selected_id!=id:
 		if not g.give_weapon(selected_id,id):
 			return
@@ -597,7 +607,12 @@ func panel_key() -> String:
 	if selected_room>=0 and s.rooms[selected_room].t=="" and s.rooms[selected_room].b=="":
 		for t in g.data.BUILD:
 			affordability.append(g.can_build(selected_room,t))
-	return str([s.team.map(func(y):return [y.id,y.arm,y.st=="out"]),rooms,selected_id,selected_room,weapon_transfer,x.get("st",""),x.get("arm",""),affordability])
+	return str([s.team.map(func(y):return [y.id,y.arm,y.st=="out"]),rooms,selected_id,selected_room,weapon_transfer,x.get("st",""),x.get("arm",""),affordability,care_key(x)])
+
+func care_key(x:Dictionary) -> Array:
+	if x.is_empty():
+		return []
+	return [g.s.med,g.can_repair_pistol(),g.unmourned(),g.returns_late(x),x.pain,x.hp<100]
 
 func build_team_panel() -> void:
 	team_panel=PanelContainer.new()
@@ -764,6 +779,7 @@ func layout_panel() -> void:
 	drawer_button.visible=has_selection and not quick_actions.visible and not weapon_transfer
 	destinations.set_pressed_no_signal(expanded and task_page=="rooms")
 	scouting.set_pressed_no_signal(expanded and task_page=="scout")
+	caring.set_pressed_no_signal(expanded and task_page=="care")
 	drawer.offset_top=0
 	if g.s.p not in ["oyun","son"]:
 		panel_slot.custom_minimum_size.y=selection_height() if selecting else 280
@@ -936,10 +952,43 @@ func render_team() -> void:
 		for index in [3,5,0,1,4,2,6,7,8]:
 			add_room_task(grid,index)
 	elif task_page=="scout":
+		if g.returns_late(x):
+			label(panel_body,"Hava kararmadan dönemez, yaralanabilir.",17,Color("#ff958c")).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		var grid=action_grid()
-		grid.columns=2
 		task_option(grid,"Erzak","food",scout.bind("y"))
 		task_option(grid,"Malzeme","materials",scout.bind("m"))
+		task_option(grid,"İlaç","medicine",scout.bind("ilac"))
+	elif task_page=="care":
+		render_care(x)
+
+## Medicine and campfire work for the selected person.
+func render_care(x:Dictionary) -> void:
+	var s=g.s
+	var id=x.id
+	var grid=action_grid()
+	grid.columns=2
+	care_option(grid,"Sargı (%d)" % s.med.sargi,"medicine",g.use_medicine.bind(id,"sargi"),s.med.sargi>0 and x.hp<100 and x.st!="git")
+	care_option(grid,"Ağrı kesici (%d)" % s.med.agri,"medicine",g.use_medicine.bind(id,"agri"),s.med.agri>0 and not x.pain and x.st!="git")
+	if s.broken>0:
+		care_option(grid,"Tabanca onar · %d" % g.PISTOL_COST,"pistol",g.repair_pistol.bind(id),g.can_repair_pistol())
+	var names=g.unmourned()
+	if not names.is_empty():
+		care_option(grid,"Anma: "+g.person_name(names[0]),"memory",g.carve_name.bind(id),true)
+
+func care_option(grid:GridContainer,caption:String,kind:String,command:Callable,enabled:bool) -> void:
+	task_option(grid,caption,kind,func():
+		command.call()
+		clear_selection()
+		save_and_refresh())
+	grid.get_child(-1).disabled=not enabled
+
+func stock_text() -> String:
+	var s=g.s
+	var parts=[]
+	for item in [[s.med.sargi,"sargı"],[s.med.agri,"ağrı kesici"],[s.jewel,"mücevher"]]:
+		if item[0]>0:
+			parts.append("%d %s" % item)
+	return g.pl().n+("\n"+" · ".join(parts) if parts else "")
 
 func scout(resource:String) -> void:
 	g.send_out(selected_id,resource)
@@ -1043,7 +1092,7 @@ func update_detail() -> void:
 			return
 		detail.text=profile_text(x) if task_page=="profile" else "Sağlık %d   Tokluk %d   Enerji %d   Moral %d" % [roundi(x.hp),roundi(x.tok),roundi(x.en),roundi(x.mor)]
 	else:
-		detail.text=g.pl().n
+		detail.text=stock_text()
 		summary_people.text="%d kişi" % g.home().size()
 
 func render_guest() -> void:
@@ -1100,6 +1149,9 @@ func render_gang() -> void:
 		label(content,"%s de aralarında." % g.person_name(gang.old),16,Color("#ff958c"))
 	var choices=hbox(panel_body,8)
 	flex_button(choices,"Öde",func():g.gang_decision("ode");save_and_refresh(),s.y>=gang.y)
+	if s.jewel>0:
+		var price=g.jewel_tribute()
+		flex_button(choices,"%d mücevher" % price.jewel+(" + %d yemek" % price.y if price.y>0 else ""),func():g.gang_decision("mucevher");save_and_refresh(),s.y>=price.y)
 	flex_button(choices,"Pazarlık et",func():g.gang_decision("ikna");save_and_refresh())
 	flex_button(choices,"Reddet",func():g.gang_decision("red");save_and_refresh(),true,Color("#7b3437"))
 
@@ -1194,7 +1246,7 @@ func update_hud() -> void:
 		camp_mark.visible=not inline_notice
 		summary_people.visible=not inline_notice
 		detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if inline_notice else HORIZONTAL_ALIGNMENT_LEFT
-		detail.text=status.text if inline_notice else g.pl().n
+		detail.text=status.text if inline_notice else stock_text()
 		detail.add_theme_color_override("font_color",color if inline_notice else INK)
 	status_bg.visible=notice and not inline_notice
 	status.add_theme_color_override("font_color",color)

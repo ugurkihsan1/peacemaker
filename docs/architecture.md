@@ -31,12 +31,25 @@ Enemy pursuit uses `LAD` for every vertical step. Horizontal movement resumes on
 ## Core API
 
 Selection: `new_selection`, `toggle_selection`, `start`.
-Simulation: `tick(dt)`, `assign`, `build`, `send_out`, `auto_day`, `auto_defense`, `give_weapon`, `throw_molotov`.
+Simulation: `tick(dt)`, `assign`, `build`, `send_out`, `auto_day`, `auto_defense`, `give_weapon`, `throw_molotov`, `wake_guard`, `use_medicine(id, "sargi"|"agri")`, `repair_pistol`, `carve_name`.
+Queries for the view: `returns_late`, `can_repair_pistol`, `unmourned`, `jewel_tribute`.
 Events: `ask_guest`, `answer_guest`, `gang_decision`.
 Migration: `toggle_passenger`, `change_load`, `upgrade_car`, `migrate`.
 Persistence: `save_game`, `load_game`; Godot-local save, not compatible with browser localStorage.
 
 `s` is the simulation snapshot. Modes: `sec` (character selection), `oyun` (playing), `goc` (migration), `son` (end). The compact keys are retained for easier comparison with the canonical HTML. `data` contains immutable design definitions. The view reads these dictionaries but uses commands for mutations other than UI selection and focus. The simulation clock pauses for decisions, help and manual pause; UI selection slows time as in the original.
+
+## Exhaustion and shared items
+
+This goes beyond the v5 reference. Tuning values are constants at the top of `game_state.gd`.
+
+- **Guards:** `on_guard` covers both fences and an armed tower guard at night. They do not leave to eat or sleep, and hunger does not hurt them until morning. Fighting drains energy faster (`FIGHT_DRAIN`) and each expedition costs `TRIP_FATIGUE`.
+- **Person states:** at zero energy a guard who has not exchanged blows for two seconds enters `doze`. Anyone in a fight enters `down` at most once per `tot`. A teammate in `tasi` pulls them inside, where `safe` keeps enemies from targeting them. Until then they can be killed. Other new states are `sar` (bandaging), `oku` (reading), `tamir` (pistol repair) and `anma` (carving). `free_person` rejects `doze`, `down` and `sar`.
+- **Shared stock:** `s.med` (`sargi`, `agri`), `s.jewel`, `s.broken` (broken pistols), `s.book` and `s.wall` (carved names). They travel to the next camp without using load capacity.
+- **Expeditions:** `send_out` accepts `y`, `m` or `ilac` as a priority. `haul` returns a mix and `extra_finds` adds independent finds. The first trip finds the book and the second a broken pistol.
+- **Tribute:** `gang_decision("mucevher")` pays with jewels first, each worth `JEWEL_VALUE` food.
+- **Saves:** the version stays 6. `load_game` merges `ITEM_DEFAULTS` and `PERSON_DEFAULTS` into older saves. Add new persistent fields there.
+- **View:** the `uyukla` (slumped) and `yat` (lying) acts are drawn by tilting the existing pose. The Bakım page holds medicine and campfire commands.
 
 ## Scope and follow-up
 

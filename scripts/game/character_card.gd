@@ -97,8 +97,9 @@ func _draw() -> void:
 		base = 66
 	else:
 		draw_portrait(Vector2(w/2,32),28)
+	var in_trouble=mode=="oyun" and record.st in model.HELPLESS
 	caption(cdata.n,3,base,w-6,18,GOLD if active else TEXT,true,true)
-	caption(task,3,base+19,w-6,16,MINT if transferring and record.st!="out" else SECONDARY,true)
+	caption(task,3,base+19,w-6,16,METER_COLORS[0] if in_trouble else MINT if transferring and record.st!="out" else SECONDARY,true)
 	for i in range(values.size()):
 		var bar = Rect2(10,base+27+i*6,w-20,4)
 		if mode=="oyun":
@@ -107,7 +108,11 @@ func _draw() -> void:
 			bar = Rect2(w/2+7,12+i*8,31,5)
 		draw_rect(bar,Color("#454c42"))
 		bar.size.x *= clampf(values[i]/100,0,1)
-		draw_rect(bar,METER_COLORS[i])
+		# A nearly empty energy bar blinks: this guard is about to fall asleep.
+		var blink=i==2 and mode=="oyun" and record.st!="out" and record.en<15 and fmod(model.s.run,1.0)<0.5
+		if blink:
+			bar=Rect2(9,bar.position.y,w-18,4)
+		draw_rect(bar,METER_COLORS[0] if blink else METER_COLORS[i])
 
 func _get_drag_data(_pos: Vector2) -> Variant:
 	if transferring or OS.has_feature("mobile") or mode != "oyun" or not model.free_person(record):
