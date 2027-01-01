@@ -66,10 +66,20 @@ func check_footing() -> void:
 		supported=supported and not contacts.is_empty()
 		previous=contacts
 	check(supported and planted,"one boot stays planted without sliding during every step")
+	check(pose.travel_side==1,"profile faces right while moving right")
+	pose.update(Vector2(73,0),1.8,Vector2.ONE,true)
+	check(pose.travel_side==-1,"profile turns on direction change")
 	pose.update(Vector2(74.25,-1),2,Vector2.ONE,false)
-	check(pose.climbing,"climb leaves the floor")
+	check(pose.climbing and pose.travel_side==0,"climbing switches to back view")
+	pose.update(Vector2(74.25,-1),2.1,Vector2.ONE,false)
+	check(pose.climbing and not pose.walking,"mid-ladder stop keeps rear view")
 	pose.update(Vector2(74.25,-2),3,Vector2.ONE,true)
 	check(not pose.climbing and pose.sole_position(1,false).y==0,"landing plants both feet")
+	pose.update(Vector2(74.25,-1),4,Vector2.ONE,false)
+	check(pose.climbing and pose.travel_side==0,"descent faces the ladder")
+	pose.update(Vector2(74.25,0),5,Vector2.ONE,true)
+	pose.update(Vector2(76,0),6,Vector2.ONE,true)
+	check(not pose.just_landed and pose.travel_side==1,"exiting ladder restores walking profile")
 
 func _run() -> void:
 	check_footing()

@@ -672,7 +672,11 @@ func draw_person(x: Dictionary) -> void:
 	var on_floor=state.FY.has(p.y)
 	pose.update(p,tick,scale_factor/actor_scale,on_floor)
 	var facing=x.dir
-	if x.act=="otur":
+	if pose.climbing or pose.just_landed:
+		facing=1
+	elif pose.travel_side!=0:
+		facing=pose.travel_side
+	elif x.act=="otur":
 		facing=-1
 	elif not pose.walking and x.act=="vur" and x.get("aim",[]).size()==2:
 		facing=-1 if x.aim[0]<x.x else 1
