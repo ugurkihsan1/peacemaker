@@ -17,6 +17,11 @@ func _run() -> void:
 	var game=load("res://scenes/game/game.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
+	var music=game.get_node("Music")
+	check(music.playing and music.stream.loop,"background music autoplays and loops")
+	music.seek(music.stream.get_length()-0.12)
+	await create_timer(0.5).timeout
+	check(music.playing and music.get_playback_position()<2.0,"music continues across loop boundary")
 	var g=game.g
 	g.new_selection()
 	game.refresh_panel()
@@ -32,6 +37,7 @@ func _run() -> void:
 	game.update_hud()
 	await process_frame
 	check(game.cards.size()==5,"game shows the selected team")
+	check(music.playing and music.pitch_scale==1.0,"music continues into camp at normal speed")
 	game.select_room(2)
 	await process_frame
 	var builds=game.panel_body.get_child(-1)
@@ -79,8 +85,9 @@ func _run() -> void:
 	game.update_hud()
 	await process_frame
 	check(game.cards.is_empty(),"end screen renders")
+	music.stop()
 	game.queue_free()
-	await process_frame
+	await create_timer(0.35).timeout
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(singleton.save_path))
 	print("Completed UI smoke tests. Failures: ",failures)
 	quit(1 if failures else 0)

@@ -86,6 +86,7 @@ var last_message_id=-1
 var message_timer=0.0
 
 func _ready() -> void:
+	create_tween().tween_property($Music,"volume_db",-8.0,2.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	g=GameState
 	g.load_game()
 	build_interface()
