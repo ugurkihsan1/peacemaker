@@ -4,11 +4,11 @@ const Stage=preload("res://scripts/game/stage.gd")
 const CharacterCard=preload("res://scripts/game/character_card.gd")
 const INK=Color("#eee8da")
 const DIM=Color("#c5bfb2")
-const HOT=Color("#ddcdaa")
-const SUN=Color("#e18a64")
-const PANEL=Color("#1d1d1b")
-const BG=Color("#131412")
-const TILE=Color("#2b2b27")
+const HOT=Color("#f0bb61")
+const SUN=Color("#f49762")
+const PANEL=Color("#223532")
+const BG=Color("#101e1c")
+const TILE=Color("#2c413b")
 const MINT=Color("#d7c7a5")
 const TASK_ICONS={
 	"garaj":preload("res://assets/hud/truck.svg"),
@@ -42,6 +42,7 @@ var head_bg: PanelContainer
 var intro_help: Button
 var rendered_mode=""
 var time_label: Label
+var dial: Control
 var phase_icon: TextureRect
 const DAY_ICON=preload("res://assets/hud/day.svg")
 const NIGHT_ICON=preload("res://assets/hud/night.svg")
@@ -79,6 +80,7 @@ var station_action: Button
 var summary_people: Label
 var camp_mark: TextureRect
 var garage_button: Button
+var repair_route: Control
 var detail: Label
 var help_dialog: AcceptDialog
 var restart_dialog: ConfirmationDialog
@@ -204,7 +206,7 @@ func bar_button(parent:Node,caption:String,width:int,callback:Callable,icon:Text
 	if primary:
 		b.add_theme_font_override("font",theme.get_font("font","Title"))
 	for state in ["normal","hover","pressed","disabled","focus"]:
-		var fill=Color("#d9ccb0") if primary else Color.TRANSPARENT
+		var fill=Color("#f0bb61") if primary else Color.TRANSPARENT
 		if state=="hover":
 			fill=Color("#f0e7d3") if primary else TILE
 		elif state=="pressed":
@@ -253,7 +255,7 @@ func task_button(caption:String,page:String,icon:Texture2D,primary:bool) -> Butt
 	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font",theme.get_font("font","Title"))
 	for state in ["normal","hover","pressed","hover_pressed"]:
-		var color=Color("#443a30") if state.ends_with("pressed") else Color("#292925")
+		var color=Color("#725033") if state.ends_with("pressed") else Color("#263f39")
 		if state=="hover":
 			color=color.lightened(0.08)
 		var box=style(color,3)
@@ -264,6 +266,35 @@ func task_button(caption:String,page:String,icon:Texture2D,primary:bool) -> Butt
 		b.add_theme_stylebox_override(state,box)
 	return b
 
+func draw_dial(dial:Control) -> void:
+	var c=dial.size/2
+	var r=minf(c.x,c.y)-1
+	dial.draw_circle(c,r,Color("#8a9484"),true,-1,true)
+	dial.draw_circle(c,r-1.6,BG,true,-1,true)
+	dial.draw_arc(c,r-5,PI*0.82,PI*2.18,48,Color("#e1d4ad"),1.3,true)
+	for i in range(13):
+		var needle=Vector2.from_angle(PI*(0.82+1.36*i/12))
+		dial.draw_line(c+needle*(r-5),c+needle*(r-8 if i%3==0 else r-6),INK,1.2,true)
+	var angle=PI*(0.82+1.36*(1-clock.ratio))
+	var axis=Vector2.from_angle(angle)
+	dial.draw_line(c-axis*4,c+axis*(r-3),Color("#ff6637"),2.2,true)
+	dial.draw_circle(c,3,Color("#e1d4ad"),true,-1,true)
+
+func draw_counter(counter:Control) -> void:
+	var w=counter.size.x
+	var y=roundf(counter.size.y/2)
+	counter.draw_rect(Rect2(0,y-14,w,29),Color("#6e7566"))
+	counter.draw_rect(Rect2(1,y-14,w-2,28),Color("#0d1716"))
+	for i in range(int(w/15)):
+		counter.draw_rect(Rect2(2+i*15,y-12,14,24),Color("#26302a"))
+		counter.draw_line(Vector2(2+i*15,y),Vector2(16+i*15,y),Color("#0e1816"))
+
+func draw_grille(control:Control) -> void:
+	var y=control.size.y/2
+	for i in range(0,int(control.size.x)-6,7):
+		control.draw_line(Vector2(i+4,y-9),Vector2(i+4,y+9),Color("#65786c"),3)
+		control.draw_line(Vector2(i+3,y-10),Vector2(i+3,y+8),BG,3)
+
 func build_interface() -> void:
 	theme=make_theme()
 	var background=ColorRect.new()
@@ -273,7 +304,7 @@ func build_interface() -> void:
 	root=vbox(self,0)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	head_bg=PanelContainer.new()
-	var head_style=style(PANEL,0)
+	var head_style=style(Color("#354b44"),0)
 	head_style.set_content_margin_all(0)
 	head_bg.add_theme_stylebox_override("panel",head_style)
 	root.add_child(head_bg)
@@ -288,25 +319,32 @@ func build_interface() -> void:
 		stats.draw_rect(Rect2(0,0,stats.size.x,stats.size.y),BG)
 		var bottom=stats.size.y-1
 		stats.draw_line(Vector2(0,bottom),Vector2(stats.size.x,bottom),Color("#3a3933"))
-		for n in range(3,6):
+		for n in range(4,7):
 			var x=stats.get_child(n).position.x-4
 			stats.draw_line(Vector2(x,bottom/2-8),Vector2(x,bottom/2+8),Color("#524e43"))
 	)
 	stats.resized.connect(stats.queue_redraw)
 	var inset=Control.new()
-	inset.custom_minimum_size.x=6
+	inset.custom_minimum_size.x=4
 	stats.add_child(inset)
+	dial=Control.new()
+	dial.custom_minimum_size=Vector2(50,36)
+	dial.draw.connect(draw_dial.bind(dial))
+	stats.add_child(dial)
 	phase_icon=TextureRect.new()
 	phase_icon.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	stats.add_child(phase_icon)
 	time_label=label(stats,"",23,INK)
 	time_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	time_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+	time_label.clip_text=true
+	time_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	time_label.add_theme_font_override("font",theme.get_font("font","Title"))
 	time_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var names=["Yemek","Su","Malzeme"]
 	var icons=[preload("res://assets/hud/food.svg"),preload("res://assets/hud/water.svg"),preload("res://assets/hud/supplies.svg")]
 	for i in range(3):
-		var group=hbox(stats,8)
+		var group=hbox(stats,4)
 		group.custom_minimum_size.x=74
 		var icon=TextureRect.new()
 		icon.size_flags_vertical=Control.SIZE_SHRINK_CENTER
@@ -314,8 +352,18 @@ func build_interface() -> void:
 		icon.tooltip_text=names[i]
 		icon.mouse_filter=Control.MOUSE_FILTER_PASS
 		group.add_child(icon)
-		var stat=label(group,"",22,INK)
-		stat.add_theme_font_override("font",theme.get_font("font","Title"))
+		var counter=Control.new()
+		counter.custom_minimum_size.x=48
+		counter.draw.connect(draw_counter.bind(counter))
+		group.add_child(counter)
+		var stat=label(counter,"",21,INK)
+		stat.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		stat.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var digits=FontVariation.new()
+		digits.base_font=theme.get_font("font","Title")
+		digits.spacing_glyph=4
+		digits.opentype_features={TextServerManager.get_primary_interface().name_to_tag("tnum"):1}
+		stat.add_theme_font_override("font",digits)
 		stat.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		stat.autowrap_mode=TextServer.AUTOWRAP_OFF
 		stat.tooltip_text=names[i]
@@ -330,7 +378,10 @@ func build_interface() -> void:
 	speed_button.add_theme_font_override("font",theme.get_font("font","Title"))
 	command_button=bar_button(controls,"İş ver",144,auto_command,WORK_ICON,true)
 	molotov_button=bar_button(controls,"Molotof",134,toggle_molotov)
-	controls.add_spacer(false)
+	var vent=Control.new()
+	vent.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	vent.draw.connect(draw_grille.bind(vent))
+	controls.add_child(vent)
 	var help_btn=bar_button(controls,"",52,show_help,preload("res://assets/hud/help.svg"))
 	help_btn.tooltip_text="Nasıl oynanır?"
 	help_btn.accessibility_name=help_btn.tooltip_text
@@ -376,6 +427,10 @@ func build_interface() -> void:
 	intro_sound.offset_right=-84
 	intro_sound.offset_top=16
 	intro_sound.offset_bottom=76
+	for item in [intro_sound,intro_help]:
+		var plate=style(Color("#172823"),2)
+		plate.border_color=Color("#708479")
+		item.add_theme_stylebox_override("normal",plate)
 	status_bg=PanelContainer.new()
 	var status_style=style(PANEL,0)
 	status_style.set_content_margin_all(4)
@@ -408,7 +463,7 @@ func build_interface() -> void:
 	build_team_panel()
 	close_team()
 	var panel_bg=PanelContainer.new()
-	var panel_style=style(PANEL,0)
+	var panel_style=style(Color("#213530"),0)
 	panel_style.border_width_top=1
 	panel_style.border_color=Color("#4e4a40")
 	panel_style.content_margin_left=16
@@ -528,6 +583,9 @@ func update_safe_area() -> void:
 	root.offset_right=-padding.z
 	root.offset_bottom=-padding.w
 	toolbar.vertical=root.size.x<1100
+	time_label.add_theme_font_size_override("font_size",19 if root.size.x<620 else 23)
+	if is_instance_valid(repair_route):
+		repair_route.visible=root.size.x>=1040
 	if is_instance_valid(panel_body):
 		if g.s.p=="sec":
 			if is_instance_valid(roster):
@@ -645,10 +703,10 @@ func add_card(parent:Node,id:String,mode:String,on:bool,callback:Callable) -> vo
 		b.weapon_pressed.connect(select_weapon)
 	b.tooltip_text="%s • %s" % [b.cdata.n,b.cdata.j]
 	b.compact=mode=="oyun" or (mode=="goc" and g.s.team.size()>5)
-	var tile=style(Color("#3c322a") if on else (PANEL if mode=="oyun" else TILE),4)
+	var tile=style((Color("#efdaaa") if on else Color("#c7bfa3")) if mode=="sec" else (Color("#524633") if on else PANEL),4)
 	tile.set_border_width_all(1)
 	tile.border_width_left=4 if on else 1
-	tile.border_color=SUN if on else Color("#45433c")
+	tile.border_color=Color("#bc4527") if on else Color("#938c74") if mode=="sec" else Color("#52645b")
 	b.add_theme_stylebox_override("normal",tile)
 	var hover=tile.duplicate()
 	hover.bg_color=tile.bg_color.lightened(0.07)
@@ -935,6 +993,7 @@ func refresh_panel() -> void:
 	summary_people=null
 	camp_mark=null
 	garage_button=null
+	repair_route=null
 	var s=g.s
 	var selecting=s.p=="sec"
 	head_bg.visible=not selecting
@@ -979,9 +1038,9 @@ func refresh_panel() -> void:
 func render_selection() -> void:
 	var s=g.s
 	var heading=hbox(panel_body)
-	var title=label(heading,"EKİBİNİ SEÇ",26)
+	var title=label(heading,"YOLCU LİSTESİ",26)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var count=label(heading,"%d / 5" % s.sel.size(),23,INK)
+	var count=label(heading,"%d / 5" % s.sel.size(),23,HOT)
 	count.custom_minimum_size.x=70
 	count.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	var row=card_grid(g.data.C.size())
@@ -999,7 +1058,7 @@ func render_selection() -> void:
 		if relationships.size()>0:
 			d+="\n"+", ".join(relationships)+"."
 	var info=label(panel_body,d,19,DIM)
-	var note=style(Color("#24231f"),0)
+	var note=style(BG,0)
 	note.content_margin_left=16
 	note.border_width_left=3
 	note.border_color=SUN
@@ -1012,16 +1071,38 @@ func render_selection() -> void:
 			save_and_refresh()
 			show_help(),s.sel.size()==5,HOT)
 
+func draw_repair_route() -> void:
+	if not g.garage_active() or not is_instance_valid(repair_route):
+		return
+	var bar=repair_route
+	var step=g.s.repair.step
+	var font=theme.get_font("font","Title")
+	var unit=bar.size.x/4
+	for i in range(4):
+		var center=Vector2((i+0.5)*unit,15)
+		var color=HOT if i==step else Color("#b7cbbb") if i<step else Color("#94a59b")
+		if i<3:
+			bar.draw_line(center+Vector2(11,0),center+Vector2(unit-11,0),HOT if i<step else Color("#617368"),2)
+		bar.draw_circle(center,7,BG,true,-1,true)
+		bar.draw_circle(center,6,color,i<=step,-1.0 if i<=step else 1.5,true)
+		if i<step:
+			bar.draw_polyline(PackedVector2Array([center+Vector2(-3,0),center+Vector2(0,3),center+Vector2(4,-3)]),BG,2,true)
+		elif i==step:
+			bar.draw_arc(center,9,0,TAU,32,color,1,true)
+		bar.draw_string(font,Vector2(i*unit,45),g.SYSTEMS[i],HORIZONTAL_ALIGNMENT_CENTER,unit,18,color)
+
 func draw_repair_meter() -> void:
 	if not g.garage_active() or not is_instance_valid(garage_button):
 		return
-	var width=(garage_button.size.x-28)/4
+	var w=(garage_button.size.x-26)/4.0
 	for i in range(4):
-		var x=8+i*(width+4)
-		var rect=Rect2(x,garage_button.size.y-6,width,3)
-		garage_button.draw_rect(rect,Color("#494941"))
-		rect.size.x*=clampf(g.s.repair.step+g.s.repair.progress-i,0,1)
-		garage_button.draw_rect(rect,SUN)
+		var x=10+i*(w+2)
+		var rect=Rect2(x,garage_button.size.y-9,w,6)
+		garage_button.draw_rect(rect,BG)
+		garage_button.draw_rect(rect.grow(-1),Color("#495048"))
+		var lit=rect.grow(-1)
+		lit.size.x*=clampf(g.s.repair.step+g.s.repair.progress-i,0,1)
+		garage_button.draw_rect(lit,Color("#edb54e"))
 
 func render_team() -> void:
 	var s=g.s
@@ -1042,6 +1123,13 @@ func render_team() -> void:
 		detail=label(summary,"",19)
 		detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		detail.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		if g.garage_active():
+			repair_route=Control.new()
+			repair_route.custom_minimum_size.x=420
+			repair_route.visible=root.size.x>=1040
+			repair_route.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			repair_route.draw.connect(draw_repair_route)
+			summary.add_child(repair_route)
 		summary_people=label(summary,"",19,DIM)
 		summary_people.autowrap_mode=TextServer.AUTOWRAP_OFF
 		summary_people.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -1311,15 +1399,20 @@ func update_hud() -> void:
 	time_label.text="Göç" if s.p=="goc" else "Yolculuk bitti" if s.p=="son" else "" if s.p=="sec" else "%s %d/%d%s" % [
 		"Gece" if s.night else "Gün",s.day,g.pl().days," · "+g.data.EVT[g.ev()][0] if g.ev()!="sakin" else ""]
 	if g.garage_active():
-		time_label.text=("Gece " if s.night else "Gün ")+str(s.day)+"   ·   "+g.data.EVT[g.ev()][0]
+		time_label.text=("Gece " if s.night else "Gün ")+str(s.day)+" · "+g.data.EVT[g.ev()][0]
 	phase_icon.texture=NIGHT_ICON if playing and s.night else DAY_ICON
 	phase_icon.visible=playing
 	clock.visible=playing or s.p=="son"
 	speed_button.visible=playing
 	for i in range(3):
-		resource_labels[i].text=str(floori(s.get(["y","s","m"][i],0)))
+		var amount=floori(s.get(["y","s","m"][i],0))
+		resource_labels[i].text="%03d" % amount
+		resource_labels[i].get_parent().custom_minimum_size.x=48 if amount<1000 else 68
+		resource_labels[i].add_theme_color_override("font_color",SUN if amount<=2 else INK)
 	clock.max_value=g.NIGHT if s.night else g.DAY
 	clock.value=clock.max_value-s.get("t",0)
+	dial.visible=playing
+	dial.queue_redraw()
 	if playing:
 		speed_button.icon=null if g.speed==0 else preload("res://assets/hud/speed.svg")
 		speed_button.text="Ⅱ" if g.speed==0 else "%d×" % int(g.speed)
@@ -1359,6 +1452,8 @@ func update_hud() -> void:
 		if is_instance_valid(garage_button):
 			garage_button.text="Yola çık" if g.road_ready() else "Garaj %d/4" % s.repair.step
 			garage_button.queue_redraw()
+			repair_route.visible=root.size.x>=1040 and not inline_notice
+			repair_route.queue_redraw()
 		detail.add_theme_color_override("font_color",color if inline_notice else INK)
 	status_bg.visible=notice and not inline_notice
 	status.add_theme_color_override("font_color",color)

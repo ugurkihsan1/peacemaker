@@ -236,58 +236,45 @@ func draw_smoke(night:bool) -> void:
 			canvas.draw_line(ember,ember+Vector2(0.4,-2),Color(1,0.54,0.24,(1-t)*(0.85 if night else 0.55)),0.65,true)
 
 func draw_intro() -> void:
-	# Anchor the ridge and lookout to the horizon on tall and wide screens.
 	var w=size.x
 	var h=size.y
-	var dusk=Color("#a5543b")
-	for i in range(80):
-		var t=i/80.0
-		var sky=Color("#191916").lerp(Color("#65564a"),minf(1,t*1.85))
-		sky=sky.lerp(dusk,smoothstep(0.42,0.86,t))
-		canvas.draw_rect(Rect2(0,h*t,w,h/80+1),sky)
-	var sun=Vector2(w*0.69,h*0.6)
-	var radius=minf(36,h*0.17)
-	for i in range(4,0,-1):
-		canvas.draw_circle(sun,radius*(1+i*0.36),Color(1,0.71,0.41,0.05))
-	canvas.draw_circle(sun,radius,Color("#e1b887"),true,-1,true)
-	for i in range(12):
-		var x=w*(0.42+0.017*i)
-		var y=h*(0.38+0.05*sin(i*1.3)+i*0.011)
-		var wing=3+2*cos(i*4.7)
-		canvas.draw_polyline(PackedVector2Array([Vector2(x-wing,y-2),Vector2(x,y),Vector2(x+wing,y-3)]),Color("#1a1916bb"),1.2,true)
-	for i in range(27):
-		canvas.draw_circle(Vector2(fmod(i*127.7,w),fmod(i*37.3,h*0.46)),0.7+i%3*0.23,Color(1,0.96,0.8,0.5))
+	var sky=Color("#82a39a")
+	var shadow=Color("#152020")
+	canvas.draw_rect(Rect2(0,0,w,h),sky)
+	for i in range(32):
+		var t=i/32.0
+		canvas.draw_rect(Rect2(0,h*t,w,h/32+1),sky.lerp(Color("#e4c690"),smoothstep(0.04,0.8,t)))
+	var sun=Vector2(w*0.69,h*0.48)
+	var radius=minf(w*0.108,h*0.40)
+	canvas.draw_circle(sun,radius,Color("#cb4d2f"),true,-1,true)
+	for i in range(15):
+		var x=w*fposmod(i*0.319,1.0)
+		var y=h*(0.20+0.35*fposmod(i*0.28,1.0))
+		polygon([Vector2(x,y),Vector2(x+w*0.17,y-1),Vector2(x+w*0.07,y+1+i%3)],Color("#f5da9f5f"))
 	for layer in range(3):
-		var tone=[Color("#514239"),Color("#342f28"),Color("#191a17")][layer]
-		for i in range(0,int(w)+16,8):
-			var y=h*(0.73+0.13*layer+0.05*sin(i*0.018+layer)+0.032*cos(i*0.041-layer))
-			canvas.draw_rect(Rect2(i,y,9,h-y+2),tone)
+		var tone=[Color("#72877a"),Color("#415f57"),Color("#213534")][layer]
+		for i in range(0,int(w)+10,6):
+			var y=h*(0.70+0.12*layer+0.067*sin(i*0.012+layer)+0.027*cos(i*0.042-layer))
+			canvas.draw_rect(Rect2(i,y,7,h-y+2),tone)
 			if layer>0:
-				var tree_height=(13+(i*23+layer*11)%27)*minf(1,h/200)
-				for level in range(3):
-					var width=tree_height*(0.12+level*0.047)
-					var base=y+2-tree_height*level*0.24
-					polygon([Vector2(i-width,base),Vector2(i,base-tree_height*0.55),Vector2(i+width,base)],tone)
-	var ink=Color("#191a17")
-	var lookout=Vector2(w*0.8,h*0.57)
-	canvas.draw_set_transform(lookout,0,Vector2.ONE*minf(h/210,1.35))
-	for side in [-1,1]:
-		canvas.draw_line(Vector2(side*14,0),Vector2(side*24,98),ink,5,true)
-		canvas.draw_line(Vector2(side*14,0),Vector2(-side*19,42),ink,3,true)
-	canvas.draw_rect(Rect2(-28,-3,56,6),ink)
-	canvas.draw_rect(Rect2(-19,-25,38,24),ink)
-	polygon([Vector2(-26,-24),Vector2(0,-38),Vector2(26,-24)],ink)
-	for i in range(4):
-		canvas.draw_rect(Rect2(-15+8*i,-21,6,10),Color("#ffcc7a"))
-	canvas.draw_line(Vector2(9,-32),Vector2(9,-61),ink,2)
-	canvas.draw_circle(Vector2(9,-61),2,Color("#ff9772"))
-	canvas.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-	canvas.draw_rect(Rect2(0,h-5,w,5),ink)
+				var height=(13+(i*23+layer*11)%40)*minf(1,h/190)
+				for j in range(3):
+					var spread=height*(0.13+j*0.05)
+					var tip=y-height*(1-j*0.25)
+					polygon([Vector2(i,tip),Vector2(i-spread,tip+height*0.55),Vector2(i+spread,tip+height*0.55)],tone)
+	var width=minf(2.55*h,w*0.60)
+	canvas.draw_texture_rect(preload("res://assets/vehicles/roadside.svg"),Rect2(w-width,h-width*0.4,width,width*0.4),false)
+	canvas.draw_rect(Rect2(0,h-5,w,5),shadow)
 	var font=get_theme_font("font","Title")
-	var baseline=clampf(h*0.54,86,178)
-	canvas.draw_rect(Rect2(26,baseline-72,28,3),Color("#dc704b"))
-	canvas.draw_string(font,Vector2(63,baseline-65),"P E A C E M A K E R",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("#e0d7c5"))
-	canvas.draw_string(font,Vector2(23,baseline),"KAPIDAKİLER",HORIZONTAL_ALIGNMENT_LEFT,-1,64,Color("#f0e9d8"))
+	var point=clampi(int(minf(w*0.093,h*0.44)),43,118)
+	var pos=Vector2(w*0.033,h*0.57)
+	canvas.draw_set_transform(pos,-0.045,Vector2.ONE)
+	canvas.draw_string(font,Vector2(2,3),"KAPIDAKİLER",HORIZONTAL_ALIGNMENT_LEFT,-1,point,Color("#e6d7b3"))
+	canvas.draw_string(font,Vector2.ZERO,"KAPIDAKİLER",HORIZONTAL_ALIGNMENT_LEFT,-1,point,shadow)
+	var tag=Vector2(4,-point*0.81)
+	canvas.draw_rect(Rect2(tag-Vector2(0,16),Vector2(138,21)),shadow)
+	canvas.draw_string(font,tag+Vector2(8,0),"P E A C E M A K E R",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#efe1bc"))
+	canvas.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
 func _draw() -> void:
 	# Use a 2x2 sample grid on small displays. Leave the HUD, input and

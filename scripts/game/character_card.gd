@@ -79,15 +79,17 @@ func _draw() -> void:
 		return
 	var w = size.x
 	if mode == "sec":
-		draw_portrait(Vector2(43,40),33)
-		caption(cdata.n,85,36,w-115,24,TEXT,false,true)
-		caption(cdata.j,85,63,w-89,17,SECONDARY)
-		var mark = Vector2(w-19,20)
+		for n in range(8):
+			draw_line(Vector2(78,3+n*10),Vector2(78,8+n*10),Color("#887b5c"),1)
+		for y in [0,size.y]:
+			draw_circle(Vector2(78,y),4,Color("#213530"),true,-1,true)
+		draw_portrait(Vector2(40,41),33)
+		caption(cdata.n,89,36,w-120,25,Color("#1c2825"),false,true)
+		caption(cdata.j,89,61,w-91,17,Color("#39413a"))
 		if active:
-			draw_rect(Rect2(mark-Vector2(10,10),Vector2(20,20)),Color("#dd805b"))
-			draw_polyline(PackedVector2Array([mark+Vector2(-6,0),mark+Vector2(-2,4),mark+Vector2(6,-5)]),Color("#242c23"),3,true)
-		else:
-			draw_rect(Rect2(mark-Vector2(7,7),Vector2(14,14)),Color("#858073"),false,1)
+			var mark=Vector2(w-22,21)
+			draw_arc(mark,13,0,TAU,32,Color("#ab381b"),2,true)
+			draw_polyline(PackedVector2Array([mark+Vector2(-7,-1),mark+Vector2(-2,5),mark+Vector2(10,-10)]),Color("#ab381b"),3,true)
 		return
 	var task = model.job_text(record) if mode == "oyun" else "Geliyor" if active else "Kalıyor"
 	var values = [record.hp,record.tok,record.en,record.mor]
