@@ -17,6 +17,10 @@ var selected_room=-1
 var armed=false
 var visuals: Dictionary
 var textures: Dictionary={}
+var canvas: CanvasItem
+const SUPERSAMPLE_PIXEL_LIMIT=650000
+var buffer: SubViewport
+var art: Node2D
 var origin=Vector2.ZERO
 var scale_factor=Vector2.ONE
 const FIGURE_SCALE=0.8
@@ -33,6 +37,21 @@ func _ready() -> void:
 	custom_minimum_size.y=340
 	clip_contents=true
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	buffer=SubViewport.new()
+	buffer.disable_3d=true
+	buffer.gui_disable_input=true
+	buffer.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	add_child(buffer)
+	art=Node2D.new()
+	art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	buffer.add_child(art)
+	art.draw.connect(draw_buffer)
+	resized.connect(queue_redraw)
+	get_viewport().size_changed.connect(queue_redraw)
+
+func draw_buffer() -> void:
+	if canvas==art:
+		draw_scene()
 
 func texture_for(path: String) -> Texture2D:
 	if not textures.has(path):
@@ -126,29 +145,36 @@ func _drop_data(at_position: Vector2, value: Variant) -> void:
 
 func text_center(value: String, x: float, y: float, font_size: int=13, color: Color=INK) -> void:
 	var font=ThemeDB.fallback_font
-	var pixels=maxi(9,roundi(font_size*scale_factor.x))
+	var density=art.scale.x if canvas==art else 1.0
+	var pixels=roundi(maxi(9,roundi(font_size*scale_factor.x))*density)
 	var w=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x
-	draw_set_transform((origin+Vector2(x,y)*scale_factor).round(),0,Vector2.ONE)
+	canvas.draw_set_transform((origin+Vector2(x,y)*scale_factor).round(),0,Vector2.ONE/density)
 	var p=Vector2(roundf(-w/2),0)
-	draw_string_outline(font,p,value,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels,3,Color("#20201e"))
-	draw_string(font,p,value,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels,color)
-	draw_set_transform(origin,0,scale_factor)
+	canvas.draw_string_outline(font,p,value,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels,roundi(2*density),Color("#20201e"))
+	canvas.draw_string(font,p,value,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels,color)
+	canvas.draw_set_transform(origin,0,scale_factor)
 
 func polygon(points: Array, color: Color) -> void:
-	draw_colored_polygon(PackedVector2Array(points),color)
+	canvas.draw_colored_polygon(PackedVector2Array(points),color)
 
 func draw_landscape(left: float, top: float, width: float, look: Dictionary, night: bool) -> void:
 	var sky=Color("#102039") if night else Color("#315468")
 	var glow=Color("#344962") if night else Color("#f5ad78")
-	for i in range(70):
-		var height=(288-top)/70
-		draw_rect(Rect2(left,top+i*height,width,height+1),sky.lerp(glow,smoothstep(0,0.79,i/70.0)))
+	# Interpolate the sky across each band rather than drawing flat stripes.
+	for i in range(8):
+		var t=i/8.0
+		var y=lerpf(top,288,t)
+		var bottom=lerpf(top,288,t+0.125)
+		var a=sky.lerp(glow,smoothstep(0,0.79,t))
+		var b=sky.lerp(glow,smoothstep(0,0.79,t+0.125))
+		canvas.draw_polygon(PackedVector2Array([Vector2(left,y),Vector2(left+width,y),
+			Vector2(left+width,bottom),Vector2(left,bottom)]),PackedColorArray([a,a,b,b]))
 	var sun=Vector2(left+width*0.09,top+(288-top)*0.48)
-	draw_circle(sun,23,Color(1,0.87,0.65,0.09))
-	draw_circle(sun,13 if night else 17,INK,true,-1,true)
+	canvas.draw_circle(sun,23,Color(1,0.87,0.65,0.09))
+	canvas.draw_circle(sun,13 if night else 17,INK,true,-1,true)
 	if night:
 		for i in range(42):
-			draw_circle(Vector2(left+fmod(i*79.7,width),top+fmod(i*31.5,(288-top)*0.46)),0.8,Color("#bed5df"))
+			canvas.draw_circle(Vector2(left+fmod(i*79.7,width),top+fmod(i*31.5,(288-top)*0.46)),0.8,Color("#bed5df"))
 	var forest=state.s.pl=="orman" or state.s.p=="goc"
 	for layer in range(3):
 		var color=[Color("#70616a"),Color("#354757"),Color("#192f39")][layer]
@@ -161,17 +187,17 @@ func draw_landscape(left: float, top: float, width: float, look: Dictionary, nig
 			if layer==0:
 				polygon([Vector2(x-85,289),Vector2(x,264-h),Vector2(x+85,289)],color)
 			elif forest:
-				draw_rect(Rect2(x-2,282-h,4,h+7),color)
+				canvas.draw_rect(Rect2(x-2,282-h,4,h+7),color)
 				for level in range(3):
 					var y=286-h+level*h*0.21
 					var spread=h*(0.15+level*0.049)
 					polygon([Vector2(x,y),Vector2(x-spread,y+h*0.48),Vector2(x+spread,y+h*0.48)],color)
 			else:
-				draw_rect(Rect2(x,288-h,step+1,h+1),color)
+				canvas.draw_rect(Rect2(x,288-h,step+1,h+1),color)
 				for j in range(2):
-					draw_rect(Rect2(x+5+j*10,296-h,6,9),BRASS if night and i%3==0 else color.darkened(0.22))
-	draw_rect(Rect2(left,288,width,180),Color("#12212c") if night else Color("#26343a"))
-	draw_rect(Rect2(left,288,width,4),Color(look.g))
+					canvas.draw_rect(Rect2(x+5+j*10,296-h,6,9),BRASS if night and i%3==0 else color.darkened(0.22))
+	canvas.draw_rect(Rect2(left,288,width,180),Color("#12212c") if night else Color("#26343a"))
+	canvas.draw_rect(Rect2(left,288,width,4),Color(look.g))
 
 func draw_intro() -> void:
 	# Anchor the ridge and lookout to the horizon on tall and wide screens.
@@ -182,19 +208,19 @@ func draw_intro() -> void:
 		var t=i/80.0
 		var sky=Color("#132c40").lerp(Color("#537988"),minf(1,t*1.85))
 		sky=sky.lerp(dusk,smoothstep(0.42,0.86,t))
-		draw_rect(Rect2(0,h*t,w,h/80+1),sky)
+		canvas.draw_rect(Rect2(0,h*t,w,h/80+1),sky)
 	var sun=Vector2(w*0.69,h*0.6)
 	var radius=minf(36,h*0.17)
 	for i in range(4,0,-1):
-		draw_circle(sun,radius*(1+i*0.36),Color(1,0.71,0.41,0.05))
-	draw_circle(sun,radius,Color("#ffdc9b"),true,-1,true)
+		canvas.draw_circle(sun,radius*(1+i*0.36),Color(1,0.71,0.41,0.05))
+	canvas.draw_circle(sun,radius,Color("#ffdc9b"),true,-1,true)
 	for i in range(27):
-		draw_circle(Vector2(fmod(i*127.7,w),fmod(i*37.3,h*0.46)),0.7+i%3*0.23,Color(1,0.96,0.8,0.5))
+		canvas.draw_circle(Vector2(fmod(i*127.7,w),fmod(i*37.3,h*0.46)),0.7+i%3*0.23,Color(1,0.96,0.8,0.5))
 	for layer in range(3):
 		var tone=[Color("#485967"),Color("#263e4b"),Color("#10252d")][layer]
 		for i in range(0,int(w)+16,8):
 			var y=h*(0.73+0.13*layer+0.05*sin(i*0.018+layer)+0.032*cos(i*0.041-layer))
-			draw_rect(Rect2(i,y,9,h-y+2),tone)
+			canvas.draw_rect(Rect2(i,y,9,h-y+2),tone)
 			if layer>0:
 				var tree_height=(13+(i*23+layer*11)%27)*minf(1,h/200)
 				for level in range(3):
@@ -203,25 +229,41 @@ func draw_intro() -> void:
 					polygon([Vector2(i-width,base),Vector2(i,base-tree_height*0.55),Vector2(i+width,base)],tone)
 	var ink=Color("#10252d")
 	var lookout=Vector2(w*0.8,h*0.57)
-	draw_set_transform(lookout,0,Vector2.ONE*minf(h/210,1.35))
+	canvas.draw_set_transform(lookout,0,Vector2.ONE*minf(h/210,1.35))
 	for side in [-1,1]:
-		draw_line(Vector2(side*14,0),Vector2(side*24,98),ink,5,true)
-		draw_line(Vector2(side*14,0),Vector2(-side*19,42),ink,3,true)
-	draw_rect(Rect2(-28,-3,56,6),ink)
-	draw_rect(Rect2(-19,-25,38,24),ink)
+		canvas.draw_line(Vector2(side*14,0),Vector2(side*24,98),ink,5,true)
+		canvas.draw_line(Vector2(side*14,0),Vector2(-side*19,42),ink,3,true)
+	canvas.draw_rect(Rect2(-28,-3,56,6),ink)
+	canvas.draw_rect(Rect2(-19,-25,38,24),ink)
 	polygon([Vector2(-26,-24),Vector2(0,-38),Vector2(26,-24)],ink)
 	for i in range(4):
-		draw_rect(Rect2(-15+8*i,-21,6,10),Color("#ffcc7a"))
-	draw_line(Vector2(9,-32),Vector2(9,-61),ink,2)
-	draw_circle(Vector2(9,-61),2,Color("#ff9772"))
-	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-	draw_rect(Rect2(0,h-5,w,5),ink)
+		canvas.draw_rect(Rect2(-15+8*i,-21,6,10),Color("#ffcc7a"))
+	canvas.draw_line(Vector2(9,-32),Vector2(9,-61),ink,2)
+	canvas.draw_circle(Vector2(9,-61),2,Color("#ff9772"))
+	canvas.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+	canvas.draw_rect(Rect2(0,h-5,w,5),ink)
 	var font=get_theme_font("font","Title")
 	var baseline=clampf(h*0.46,71,145)
-	draw_string(font,Vector2(25,baseline-46),"P E A C E M A K E R",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#ffda9f"))
-	draw_string(font,Vector2(22,baseline),"Kapıdakiler",HORIZONTAL_ALIGNMENT_LEFT,-1,44,INK)
+	canvas.draw_string(font,Vector2(25,baseline-46),"P E A C E M A K E R",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#ffda9f"))
+	canvas.draw_string(font,Vector2(22,baseline),"Kapıdakiler",HORIZONTAL_ALIGNMENT_LEFT,-1,44,INK)
 
 func _draw() -> void:
+	# Use a 2x2 sample grid on small displays. Leave the HUD, input and
+	# high-density screens at native resolution.
+	var pixels=Vector2i((size*get_viewport().get_final_transform().get_scale().abs()).round())
+	if state!=null and state.s.p in ["oyun","son"] and pixels.x>0 and pixels.y>0 and pixels.x*pixels.y<=SUPERSAMPLE_PIXEL_LIMIT:
+		canvas=art
+		if buffer.size!=pixels*2:
+			buffer.size=pixels*2
+		art.scale=Vector2(buffer.size)/size
+		art.queue_redraw()
+		buffer.render_target_update_mode=SubViewport.UPDATE_ONCE
+		draw_texture_rect(buffer.get_texture(),Rect2(Vector2.ZERO,size),false)
+	else:
+		canvas=self
+		draw_scene()
+
+func draw_scene() -> void:
 	if state==null or visuals.is_empty():
 		return
 	ambient=Time.get_ticks_msec()*0.001
@@ -234,26 +276,26 @@ func _draw() -> void:
 	var left=-origin.x/scale_factor.x
 	var top=-origin.y/scale_factor.y
 	var width=size.x/scale_factor.x
-	draw_set_transform(origin,0,scale_factor)
+	canvas.draw_set_transform(origin,0,scale_factor)
 	var look=visuals.LOOK.get(s.pl,visuals.LOOK.orman)
 	var night=s.night
 	var migrating=s.p=="goc"
 	draw_landscape(left,top,width,look,night)
 	if migrating:
 		poses.clear()
-		draw_rect(Rect2(left,294,width,46),Color("#4a4542"))
+		canvas.draw_rect(Rect2(left,294,width,46),Color("#4a4542"))
 		for x in range(int(left),int(left+width),46):
-			draw_line(Vector2(x,317),Vector2(x+26,317),Color("#ffe2a6"),2)
+			canvas.draw_line(Vector2(x,317),Vector2(x+26,317),Color("#ffe2a6"),2)
 		text_center("%d. durak" % (s.no+1),200,255,22)
 		if s.car>0:
 			var vehicle=texture_for("res://assets/vehicles/%s.svg" % ("kamyonet" if s.car==1 else "minibus"))
 			if vehicle:
-				draw_texture_rect(vehicle,Rect2(235,232,115 if s.car==1 else 125,76),false)
+				canvas.draw_texture_rect(vehicle,Rect2(235,232,115 if s.car==1 else 125,76),false)
 		for i in range(s.team.size()):
 			var x=s.team[i]
 			var tex=character_texture(x.id)
 			if tex:
-				draw_texture_rect(tex,Rect2(65+i*25,250,38,67),false)
+				canvas.draw_texture_rect(tex,Rect2(65+i*25,250,38,67),false)
 		return
 	draw_shelter(s,look)
 	var residents=state.home()
@@ -272,9 +314,9 @@ func _draw() -> void:
 					var a=Vector2(x.x,x.y-70*actor_scale/scale_factor.y)
 					var b=Vector2(y.x,y.y-70*actor_scale/scale_factor.y)
 					if r<0:
-						draw_dashed_line(a,b,Color("#df9077"),1.2,4)
+						canvas.draw_dashed_line(a,b,Color("#df9077"),1.2,4)
 					else:
-						draw_line(a,b,Color("#a4c99d"),1.2,true)
+						canvas.draw_line(a,b,Color("#a4c99d"),1.2,true)
 	for z in s.z:
 		draw_zombie(z)
 	for x in residents:
@@ -284,11 +326,11 @@ func _draw() -> void:
 	for fx in s.fx:
 		if fx.k=="fire":
 			var cx=35 if fx.side=="L" else 365
-			draw_circle(Vector2(cx,273),29,Color(1,0.3,0.15,fx.t/1.1*0.6))
+			canvas.draw_circle(Vector2(cx,273),29,Color(1,0.3,0.15,fx.t/1.1*0.6))
 		elif fx.k=="num":
 			text_center(str(fx.v),fx.x,fx.y-12*(1-fx.t),12,Color("#ffc97a"))
 		elif fx.k=="die" or fx.k=="zdie":
-			draw_circle(Vector2(fx.x,fx.y-3),8,Color(0.75,0.25,0.2,fx.t/2.0))
+			canvas.draw_circle(Vector2(fx.x,fx.y-3),8,Color(0.75,0.25,0.2,fx.t/2.0))
 	if armed:
 		text_center("Molotof: sol veya sağ tarafa tıkla",200,55,15,Color("#ffc97a"))
 
@@ -297,14 +339,14 @@ const BRASS = Color("#dca05e")
 
 func draw_roof(s: Dictionary, look: Dictionary) -> void:
 	var frame = Color(look.get("frame","#6f4934"))
-	draw_rect(Rect2(52,86,296,310),TIMBER)
+	canvas.draw_rect(Rect2(52,86,296,310),TIMBER)
 	if s.pl=="orman" or s.pl=="kasaba":
 		# Overlapping metal sheets, eaves and a vent above the hearth.
-		draw_rect(Rect2(172,57,13,24),TIMBER)
-		draw_rect(Rect2(170,55,17,5),Color("#795342"))
+		canvas.draw_rect(Rect2(172,57,13,24),TIMBER)
+		canvas.draw_rect(Rect2(170,55,17,5),Color("#795342"))
 		for i in range(5):
 			var t=fmod(ambient*0.32+i*0.2,1.0)
-			draw_circle(Vector2(178+21*t,54-t*41),3+8*t,Color(0.92,0.87,0.81,0.23*(1-t)))
+			canvas.draw_circle(Vector2(178+21*t,54-t*41),3+8*t,Color(0.92,0.87,0.81,0.23*(1-t)))
 		for i in range(16):
 			var x=80+i*15
 			var edge=45+i*19.4
@@ -312,129 +354,135 @@ func draw_roof(s: Dictionary, look: Dictionary) -> void:
 			if s.pl=="kasaba":
 				sheet=sheet.lerp(Color("#bb563b"),0.55)
 			polygon([Vector2(x,67),Vector2(x+15,67),Vector2(edge+20,88),Vector2(edge,88)],sheet)
-			draw_line(Vector2(x,67),Vector2(edge,88),Color("#243641"),2,true)
-		draw_rect(Rect2(78,65,244,4),Color("#25343d"))
-		draw_rect(Rect2(44,86,312,7),TIMBER)
-		draw_rect(Rect2(44,86,312,2),BRASS)
+			canvas.draw_line(Vector2(x,67),Vector2(edge,88),Color("#243641"),1.5,true)
+			canvas.draw_line(Vector2(x+1.4,67),Vector2(edge+1.4,87),Color("#92a7ae65"),0.85,true)
+		canvas.draw_line(Vector2(320,67),Vector2(355,88),Color("#243641"),1.5,true)
+		canvas.draw_rect(Rect2(78,65,244,4),Color("#25343d"))
+		canvas.draw_rect(Rect2(78,65,244,1),Color("#697f89"))
+		canvas.draw_rect(Rect2(44,86,312,7),TIMBER)
+		canvas.draw_rect(Rect2(44,86,312,2),BRASS)
 		for i in range(11):
 			var x=51+i*30
-			draw_circle(Vector2(x,90),1.6,Color("#ffce83"))
+			canvas.draw_circle(Vector2(x,90),1.5,Color("#ffce83"),true,-1,true)
 			if s.night:
-				draw_circle(Vector2(x,90),5,Color(1,0.67,0.31,0.14))
-		draw_line(Vector2(295,68),Vector2(295,50),TIMBER,2)
-		draw_line(Vector2(282,54),Vector2(304,54),TIMBER,2)
-		draw_line(Vector2(289,59),Vector2(301,59),TIMBER,1.5)
+				canvas.draw_circle(Vector2(x,90),5,Color(1,0.67,0.31,0.14))
+		canvas.draw_line(Vector2(295,68),Vector2(295,50),TIMBER,2)
+		canvas.draw_line(Vector2(282,54),Vector2(304,54),TIMBER,2)
+		canvas.draw_line(Vector2(289,59),Vector2(301,59),TIMBER,1.5)
 	else:
-		draw_rect(Rect2(48,78,304,15),frame)
-		draw_rect(Rect2(46,76,308,4),frame.lightened(0.25))
+		canvas.draw_rect(Rect2(48,78,304,15),frame)
+		canvas.draw_rect(Rect2(46,76,308,4),frame.lightened(0.25))
 		if s.pl=="okul":
-			draw_rect(Rect2(176,52,48,30),frame)
-			draw_circle(Vector2(200,66),10,INK)
-			draw_polyline(PackedVector2Array([Vector2(200,59),Vector2(200,67),Vector2(206,67)]),OUTLINE,2)
+			canvas.draw_rect(Rect2(176,52,48,30),frame)
+			canvas.draw_circle(Vector2(200,66),10,INK)
+			canvas.draw_polyline(PackedVector2Array([Vector2(200,59),Vector2(200,67),Vector2(206,67)]),OUTLINE,2)
 		elif s.pl=="benzin":
-			draw_rect(Rect2(30,67,340,12),Color("#d9523f"))
-			draw_rect(Rect2(30,76,340,4),INK)
+			canvas.draw_rect(Rect2(30,67,340,12),Color("#d9523f"))
+			canvas.draw_rect(Rect2(30,76,340,4),INK)
 		elif s.pl=="kopru":
-			draw_polyline(PackedVector2Array([Vector2(-20,56),Vector2(200,75),Vector2(420,56)]),frame,4)
+			canvas.draw_polyline(PackedVector2Array([Vector2(-20,56),Vector2(200,75),Vector2(420,56)]),frame,4)
 			for x in range(24,400,32):
-				draw_line(Vector2(x,75-absf(x-200)*0.086),Vector2(x,92),frame,2)
-	for x in [56,150,250,344]:
-		draw_circle(Vector2(x,90),2,BRASS)
+				canvas.draw_line(Vector2(x,75-absf(x-200)*0.086),Vector2(x,92),frame,2)
+	if s.pl not in ["orman","kasaba"]:
+		for x in [56,150,250,344]:
+			canvas.draw_circle(Vector2(x,90),2,BRASS,true,-1,true)
 
 func draw_empty(rect: Rect2) -> void:
-	draw_rect(rect,Color("#2b302f"))
+	canvas.draw_rect(rect,Color("#2b302f"))
 	var p=rect.position
 	for j in range(6):
-		draw_rect(Rect2(p+Vector2(1,1+j*16),Vector2(rect.size.x-2,15)),Color("#343a38"))
+		canvas.draw_rect(Rect2(p+Vector2(1,1+j*16),Vector2(rect.size.x-2,15)),Color("#343a38"))
 	for edge in [3,rect.size.x-6]:
-		draw_rect(Rect2(p+Vector2(edge,0),Vector2(3,96)),Color("#42463e"))
+		canvas.draw_rect(Rect2(p+Vector2(edge,0),Vector2(3,96)),Color("#42463e"))
 	var center=rect.get_center()
 	if absf(center.x-state.LAD)<1:
 		center.x+=24
-	draw_set_transform(origin+center*scale_factor,0,Vector2.ONE*scale_factor.x)
-	draw_circle(Vector2.ZERO,12,Color("#2a302e"),true,-1,true)
-	draw_circle(Vector2.ZERO,11.5,Color("#778172"),false,1.2,true)
+	canvas.draw_set_transform(origin+center*scale_factor,0,Vector2.ONE*scale_factor.x)
+	canvas.draw_circle(Vector2.ZERO,12,Color("#2a302e"),true,-1,true)
+	canvas.draw_circle(Vector2.ZERO,11.5,Color("#778172"),false,1.2,true)
 	for axis in [Vector2.RIGHT,Vector2.DOWN]:
-		draw_line(-axis*6,axis*6,Color("#c7c9ad"),2,true)
-	draw_set_transform(origin,0,scale_factor)
+		canvas.draw_line(-axis*6,axis*6,Color("#c7c9ad"),2,true)
+	canvas.draw_set_transform(origin,0,scale_factor)
 
 func draw_room_effects(kind: String, p: Vector2) -> void:
 	match kind:
 		"ates":
 			var fire=p+Vector2(9,74)
 			# Keep the firebox clear of the first seat.
-			draw_rect(Rect2(p+Vector2(6,18),Vector2(5,43)),Color("#302e2b"))
-			draw_rect(Rect2(p+Vector2(1,59),Vector2(16,30)),Color("#302d29"))
-			draw_rect(Rect2(p+Vector2(0,58),Vector2(18,3)),BRASS)
-			draw_rect(Rect2(p+Vector2(3,65),Vector2(12,15)),Color("#160f0e"))
+			canvas.draw_rect(Rect2(p+Vector2(6,18),Vector2(5,43)),Color("#302e2b"))
+			canvas.draw_rect(Rect2(p+Vector2(1,59),Vector2(16,30)),Color("#302d29"))
+			canvas.draw_rect(Rect2(p+Vector2(0,58),Vector2(18,3)),BRASS)
+			canvas.draw_rect(Rect2(p+Vector2(3,65),Vector2(12,15)),Color("#160f0e"))
 			var flicker=sin(ambient*7.2)+0.5*sin(ambient*13.7)
-			draw_circle(fire,18+flicker,Color(1,0.48,0.08,0.14))
-			draw_circle(fire,9+flicker,Color(1,0.81,0.27,0.22))
+			canvas.draw_circle(fire,18+flicker,Color(1,0.48,0.08,0.14))
+			canvas.draw_circle(fire,9+flicker,Color(1,0.81,0.27,0.22))
 			for i in [-1,0,1]:
 				var base=fire+Vector2(i*3,5)
 				polygon([base+Vector2(-2,0),base+Vector2(0,-10+abs(i)*3+flicker),base+Vector2(2,0)],Color("#ffc163") if i==0 else Color("#f47938"))
 			for i in range(5):
 				var life=fmod(ambient*0.76+i*0.2,1.0)
 				var point=fire+Vector2(6*sin(i*9+life*4),3-19*life)
-				draw_circle(point,1.3-life,Color(1,0.86,0.39,1-life))
+				canvas.draw_circle(point,1.3-life,Color(1,0.86,0.39,1-life))
 		"mutfak":
 			for i in range(3):
 				var life=fmod(ambient*0.62+i/3.0,1.0)
-				draw_circle(p+Vector2(70+3*sin(life*6),52-14*life),2+life*3,Color(1,0.93,0.77,0.2*(1-life)))
+				canvas.draw_circle(p+Vector2(70+3*sin(life*6),52-14*life),2+life*3,Color(1,0.93,0.77,0.2*(1-life)))
 		"su":
 			for i in range(6):
 				var life=fmod(ambient*0.38+i/6.0,1.0)
-				draw_circle(p+Vector2(22+10*sin(i*5+life*3),68-31*life),1.1,Color(0.7,1,1,0.55))
+				canvas.draw_circle(p+Vector2(22+10*sin(i*5+life*3),68-31*life),1.1,Color(0.7,1,1,0.55))
 
 func draw_interior(rect: Rect2, kind: String, night: bool) -> void:
 	var p=rect.position
 	if kind in ["kapiL","kapiR"]:
 		var asset="pantry" if kind=="kapiL" else "radio"
 		var room=texture_for("res://assets/rooms/%s.svg" % asset)
-		draw_texture_rect(room,rect,false,Color("#c1c7d5") if night else Color.WHITE)
+		canvas.draw_texture_rect(room,rect,false,Color("#c1c7d5") if night else Color.WHITE)
 		if kind=="kapiR":
 			for i in range(6):
 				var level=1.5+sin(ambient*4+i*2.5)
-				draw_rect(Rect2(p+Vector2(15+i*2,59-level),Vector2(1.2,level)),Color("#9de6b1"))
-			draw_circle(p+Vector2(30,55),1.1,Color("#fb8b55") if fmod(ambient,1.4)<0.95 else TIMBER)
+				canvas.draw_rect(Rect2(p+Vector2(15+i*2,59-level),Vector2(1.2,level)),Color("#9de6b1"))
+			canvas.draw_circle(p+Vector2(30,55),1.1,Color("#fb8b55") if fmod(ambient,1.4)<0.95 else TIMBER)
 		return
 	var wall=Color(visuals.WALL[kind]).darkened(0.23 if night else 0.05)
-	draw_rect(rect,wall)
+	canvas.draw_rect(rect,wall)
 	for i in range(1,7):
-		draw_rect(Rect2(p+Vector2(0,i*14),Vector2(rect.size.x,1)),wall.darkened(0.08))
-	draw_rect(Rect2(p+Vector2(0,90),Vector2(rect.size.x,6)),TIMBER)
+		canvas.draw_rect(Rect2(p+Vector2(0,i*14),Vector2(rect.size.x,1)),wall.darkened(0.08))
+	canvas.draw_rect(Rect2(p+Vector2(0,90),Vector2(rect.size.x,6)),TIMBER)
 	if kind=="yatak":
 		# Recessed timber alcove with amber reading lamps.
-		draw_rect(Rect2(p+Vector2(3,19),Vector2(85,75)),Color("#192d34"))
+		canvas.draw_rect(Rect2(p+Vector2(3,19),Vector2(85,75)),Color("#192d34"))
 		for x in range(6,86,9):
-			draw_rect(Rect2(p+Vector2(x,19),Vector2(8,75)),Color("#374044"))
+			canvas.draw_rect(Rect2(p+Vector2(x,19),Vector2(8,75)),Color("#374044"))
 		for y in [25,59]:
 			var light=p+Vector2(34,y)
-			draw_circle(light,14,Color(1,0.58,0.2,0.10))
-			draw_circle(light,8,Color(1,0.65,0.2,0.21))
-			draw_rect(Rect2(light-Vector2(4,1),Vector2(8,2)),Color("#ffda8d"))
+			canvas.draw_circle(light,14,Color(1,0.58,0.2,0.10))
+			canvas.draw_circle(light,8,Color(1,0.65,0.2,0.21))
+			canvas.draw_rect(Rect2(light-Vector2(4,1),Vector2(8,2)),Color("#ffda8d"))
 		return
 	var window_x=52 if kind in ["ates","su"] else 8
 	var frame=p+Vector2(window_x,27)
-	draw_rect(Rect2(frame,Vector2(30,25)),TIMBER)
-	draw_rect(Rect2(frame+Vector2(2,2),Vector2(26,21)),Color("#334c70") if night else Color("#ba9870"))
-	draw_rect(Rect2(frame+Vector2(14,0),Vector2(2,25)),TIMBER)
-	draw_rect(Rect2(frame+Vector2(0,12),Vector2(30,2)),TIMBER)
+	canvas.draw_rect(Rect2(frame,Vector2(30,25)),TIMBER)
+	canvas.draw_rect(Rect2(frame+Vector2(2,2),Vector2(26,21)),Color("#334c70") if night else Color("#ba9870"))
+	canvas.draw_rect(Rect2(frame+Vector2(-1,25),Vector2(32,1.5)),Color("#a08260"))
+	canvas.draw_line(frame+Vector2(3,3),frame+Vector2(12,3),Color("#ffe6ad63"),1.0,true)
+	canvas.draw_rect(Rect2(frame+Vector2(14,0),Vector2(2,25)),TIMBER)
+	canvas.draw_rect(Rect2(frame+Vector2(0,12),Vector2(30,2)),TIMBER)
 	var lamp=p+Vector2(19 if window_x==52 else 72,26)
-	draw_line(lamp-Vector2(0,13),lamp,TIMBER,2)
-	draw_circle(lamp,13,Color(1,0.76,0.3,0.12))
-	draw_circle(lamp,4,Color("#ffdb91"),true,-1,true)
+	canvas.draw_line(lamp-Vector2(0,13),lamp,TIMBER,2)
+	canvas.draw_circle(lamp,13,Color(1,0.76,0.3,0.12))
+	canvas.draw_circle(lamp,4,Color("#ffdb91"),true,-1,true)
 	if kind in ["yatak","revir"]:
 		if kind=="revir":
-			draw_rect(Rect2(p+Vector2(57,38),Vector2(22,20)),INK)
+			canvas.draw_rect(Rect2(p+Vector2(57,38),Vector2(22,20)),INK)
 			for axis in [Vector2.RIGHT,Vector2.DOWN]:
-				draw_line(p+Vector2(68,48)-axis*7,p+Vector2(68,48)+axis*7,Color("#c9594c"),4)
+				canvas.draw_line(p+Vector2(68,48)-axis*7,p+Vector2(68,48)+axis*7,Color("#c9594c"),4)
 		return
 	if kind=="ates":
 		return
 	var tex=texture_for("res://assets/rooms/%s.svg" % kind)
 	if tex:
-		draw_texture_rect(tex,rect,false)
+		canvas.draw_texture_rect(tex,rect,false)
 
 func bed_rect(index: int, slot: int, count: int) -> Rect2:
 	var columns=ceili(maxi(1,count)/3.0)
@@ -457,57 +505,57 @@ func draw_beds(index: int, residents: Array) -> void:
 		var cover=Color("#81c5b5") if state.s.rooms[index].t=="revir" else Color("#5983b0")
 		if bunk:
 			cover=Color("#537875") if i%2==0 else Color("#815f4e")
-			draw_rect(Rect2(p.x,surface+3,width,5),TIMBER)
-			draw_rect(Rect2(p.x,surface+3,width,3),Color("#ad7349"))
-			draw_rect(Rect2(p.x,surface+3,width,1),Color("#ecc186"))
-		draw_rect(Rect2(p.x,surface,width,4),INK)
+			canvas.draw_rect(Rect2(p.x,surface+3,width,5),TIMBER)
+			canvas.draw_rect(Rect2(p.x,surface+3,width,3),Color("#ad7349"))
+			canvas.draw_rect(Rect2(p.x,surface+3,width,1),Color("#ecc186"))
+		canvas.draw_rect(Rect2(p.x,surface,width,4),INK)
 		for x in [p.x,p.x+width-3]:
-			draw_rect(Rect2(x,surface-3,3,11),TIMBER)
-		draw_rect(Rect2(p.x+3,surface-4,width*0.27,5),Color("#f9dfb8"))
+			canvas.draw_rect(Rect2(x,surface-3,3,11),TIMBER)
+		canvas.draw_rect(Rect2(p.x+3,surface-4,width*0.27,5),Color("#f9dfb8"))
 		if i<sleepers.size():
 			var actor=sleepers[i]
 			var length=minf(width-4,(bed.size.y-6)*2.85)*FIGURE_SCALE
 			var center=Vector2(p.x+width*0.225,surface-length*0.14*scale_factor.x/scale_factor.y)
 			bed_hits[actor.id]=bed
-			draw_set_transform(origin+center*scale_factor,-PI/2,Vector2.ONE*scale_factor.x)
+			canvas.draw_set_transform(origin+center*scale_factor,-PI/2,Vector2.ONE*scale_factor.x)
 			var unit=length/146.0
-			draw_texture_rect_region(character_texture(actor.id),Rect2(Vector2(-30,-37)*unit,Vector2(60,58)*unit),Rect2(10,0,60,58))
+			canvas.draw_texture_rect_region(character_texture(actor.id),Rect2(Vector2(-30,-37)*unit,Vector2(60,58)*unit),Rect2(10,0,60,58))
 			var skin=Color(state.character(state.archetype(actor.id)).s)
 			for eye in [-7,7]:
-				draw_circle(Vector2(eye,0)*unit,2.6*unit,skin)
-				draw_line(Vector2(eye-3,0)*unit,Vector2(eye+3,0)*unit,TIMBER,1,true)
-			draw_set_transform(origin,0,scale_factor)
+				canvas.draw_circle(Vector2(eye,0)*unit,2.6*unit,skin)
+				canvas.draw_line(Vector2(eye-3,0)*unit,Vector2(eye+3,0)*unit,TIMBER,1,true)
+			canvas.draw_set_transform(origin,0,scale_factor)
 			if actor.id==selected_id:
-				draw_rect(bed,BRASS,false,2)
+				canvas.draw_rect(bed,BRASS,false,2)
 		var occupied=i<sleepers.size()
 		var cover_height=minf(bed.size.y-9,width*0.225*FIGURE_SCALE*scale_factor.x/scale_factor.y) if occupied else minf(10,width*0.16)
 		var fold=width*0.315 if occupied else width*0.36
 		var blanket=Rect2(p.x+fold,surface-cover_height,width*0.98-fold,cover_height+4)
-		draw_rect(blanket,cover)
-		draw_rect(Rect2(blanket.position,Vector2(4,blanket.size.y)),cover.lightened(0.3))
-		draw_rect(Rect2(blanket.position,Vector2(blanket.size.x,2)),cover.lightened(0.15))
-		draw_rect(Rect2(blanket.position.x,blanket.end.y-3,blanket.size.x,3),cover.darkened(0.22))
+		canvas.draw_rect(blanket,cover)
+		canvas.draw_rect(Rect2(blanket.position,Vector2(4,blanket.size.y)),cover.lightened(0.3))
+		canvas.draw_rect(Rect2(blanket.position,Vector2(blanket.size.x,2)),cover.lightened(0.15))
+		canvas.draw_rect(Rect2(blanket.position.x,blanket.end.y-3,blanket.size.x,3),cover.darkened(0.22))
 		if bunk and width>45:
 			for seam in [15,28]:
-				draw_rect(Rect2(blanket.position+Vector2(seam,2),Vector2(1,cover_height)),cover.lightened(0.13))
+				canvas.draw_rect(Rect2(blanket.position+Vector2(seam,2),Vector2(1,cover_height)),cover.lightened(0.13))
 		if occupied and width>45:
 			text_center("z",p.x+5,surface-20+sin(ambient*2),10,INK)
 
 	if bunk:
 		var height=76 if count==3 or count>=5 else 68
 		for x in [-2,77]:
-			draw_rect(Rect2(base+Vector2(x,-height),Vector2(5,height)),TIMBER)
-			draw_rect(Rect2(base+Vector2(x+1,-height),Vector2(3,height)),Color("#ba8054"))
-			draw_rect(Rect2(base+Vector2(x,-height),Vector2(5,3)),BRASS)
+			canvas.draw_rect(Rect2(base+Vector2(x,-height),Vector2(5,height)),TIMBER)
+			canvas.draw_rect(Rect2(base+Vector2(x+1,-height),Vector2(3,height)),Color("#ba8054"))
+			canvas.draw_rect(Rect2(base+Vector2(x,-height),Vector2(5,3)),BRASS)
 		if count==2:
 			# Short guard rail and a brass-edged ladder at the foot.
-			draw_rect(Rect2(base+Vector2(34,-47),Vector2(29,3)),BRASS)
+			canvas.draw_rect(Rect2(base+Vector2(34,-47),Vector2(29,3)),BRASS)
 			for x in [34,62,74]:
 				var h=9 if x==34 else 48
-				draw_rect(Rect2(base+Vector2(x,-48),Vector2(3,h)),TIMBER)
-				draw_rect(Rect2(base+Vector2(x,-48),Vector2(1,h)),BRASS)
+				canvas.draw_rect(Rect2(base+Vector2(x,-48),Vector2(3,h)),TIMBER)
+				canvas.draw_rect(Rect2(base+Vector2(x,-48),Vector2(1,h)),BRASS)
 			for y in range(-39,0,8):
-				draw_rect(Rect2(base+Vector2(64,y),Vector2(10,2)),Color("#e9b67a"))
+				canvas.draw_rect(Rect2(base+Vector2(64,y),Vector2(10,2)),Color("#e9b67a"))
 
 func draw_room(index: int, room: Dictionary, night: bool) -> void:
 	var p=Vector2(state.XL+state.CW*(index%3)+1,state.floor_y(index)-96)
@@ -518,60 +566,61 @@ func draw_room(index: int, room: Dictionary, night: bool) -> void:
 	else:
 		draw_interior(rect,kind,night)
 		# Keep the backdrop quieter than the moving foreground.
-		draw_rect(rect,Color("#18242c51") if night else Color("#23272238"))
+		canvas.draw_rect(rect,Color("#18242c51") if night else Color("#23272238"))
 		if room.b!="":
-			draw_rect(rect,Color(0.04,0.1,0.13,0.59))
+			canvas.draw_rect(rect,Color(0.04,0.1,0.13,0.59))
 			for y in [46,80]:
-				draw_line(p+Vector2(4,y),p+Vector2(87,y-8),BRASS,4,true)
+				canvas.draw_line(p+Vector2(4,y),p+Vector2(87,y-8),BRASS,4,true)
 		else:
 			draw_room_effects(kind,p)
 	# The central shaft follows the simulation's actual ladder position.
 	if index%3==1:
 		for side in [-1,1]:
-			draw_rect(Rect2(state.LAD+side*8-1,p.y,3,96),Color(0.12,0.08,0.06,0.65))
+			canvas.draw_rect(Rect2(state.LAD+side*8-1,p.y,3,96),Color(0.12,0.08,0.06,0.65))
 		for y in range(7,96,13):
-			draw_rect(Rect2(state.LAD-7,p.y+y,15,2.2),Color(0.68,0.55,0.41,0.54))
+			canvas.draw_rect(Rect2(state.LAD-7,p.y+y,15,2.2),Color(0.68,0.55,0.41,0.54))
+			canvas.draw_rect(Rect2(state.LAD-7,p.y+y,15,0.65),Color("#dabe8760"))
 	if kind!="":
-		draw_rect(Rect2(p,Vector2(rect.size.x,18)),Color("#282824"))
-		draw_rect(Rect2(p+Vector2(0,17),Vector2(rect.size.x,1)),Color("#645440"))
+		canvas.draw_rect(Rect2(p,Vector2(rect.size.x,18)),Color("#282824"))
+		canvas.draw_rect(Rect2(p+Vector2(0,17),Vector2(rect.size.x,1)),Color("#645440"))
 		var title=state.data.ROOM[room.t].n if room.t!="" else "Kuruluyor"
 		text_center(title,rect.get_center().x,p.y+13.5,11 if title.length()>10 else 12)
 	if room.p>0:
-		draw_rect(Rect2(p+Vector2(2,18),Vector2(rect.size.x-4,3)),OUTLINE)
-		draw_rect(Rect2(p+Vector2(2,18),Vector2((rect.size.x-4)*minf(1,room.p),3)),Color("#85dbbd"))
+		canvas.draw_rect(Rect2(p+Vector2(2,18),Vector2(rect.size.x-4,3)),OUTLINE)
+		canvas.draw_rect(Rect2(p+Vector2(2,18),Vector2((rect.size.x-4)*minf(1,room.p),3)),Color("#85dbbd"))
 	if selected_room==index:
-		draw_rect(rect,Color("#ffce79"),false,2.6)
+		canvas.draw_rect(rect,Color("#ffce79"),false,2.6)
 
 func draw_shelter(s: Dictionary,look: Dictionary) -> void:
 	draw_roof(s,look)
 	for i in range(9):
 		draw_room(i,s.rooms[i],s.night)
 	for floor_y in state.FY:
-		draw_rect(Rect2(51,floor_y,298,4),Color("#38282a"))
-		draw_rect(Rect2(51,floor_y,298,1.5),Color("#b58a61"))
-		draw_rect(Rect2(58,floor_y-3,284,3),Color("#725039"))
+		canvas.draw_rect(Rect2(51,floor_y,298,4),Color("#38282a"))
+		canvas.draw_rect(Rect2(51,floor_y,298,1.5),Color("#b58a61"))
+		canvas.draw_rect(Rect2(58,floor_y-3,284,3),Color("#725039"))
 		for x in [55,153,247,345]:
-			draw_rect(Rect2(x-3,floor_y-2,7,7),Color("#27353b"))
-			draw_circle(Vector2(x+0.5,floor_y+1.5),1.4,Color("#b5a581"))
+			canvas.draw_rect(Rect2(x-3,floor_y-2,7,7),Color("#27353b"))
+			canvas.draw_circle(Vector2(x+0.5,floor_y+1.5),1.4,Color("#b5a581"))
 	for side in ["L","R"]:
 		var direction=-1 if side=="L" else 1
 		var edge=state.XL if side=="L" else state.XR
 		var strength=s.door[side]/state.door_max()
 		var wood=Color("#965736") if strength>0 else Color("#403332")
 		for offset in [6,20]:
-			draw_rect(Rect2(edge+direction*offset-2,242,5,46),wood)
+			canvas.draw_rect(Rect2(edge+direction*offset-2,242,5,46),wood)
 		for j in range(5):
 			if strength>j/5.0:
 				var x=edge+direction*13
 				var y=281-j*9
-				draw_rect(Rect2(x-12,y,24,7),TIMBER)
-				draw_rect(Rect2(x-12,y,24,5),Color("#b77b4b"))
-				draw_line(Vector2(x-12,y),Vector2(x+12,y),Color("#f1ba77"),1)
+				canvas.draw_rect(Rect2(x-12,y,24,7),TIMBER)
+				canvas.draw_rect(Rect2(x-12,y,24,5),Color("#b77b4b"))
+				canvas.draw_line(Vector2(x-12,y),Vector2(x+12,y),Color("#f1ba77"),1)
 				for nail in [-7,7]:
-					draw_circle(Vector2(x+nail,y+2.5),1,TIMBER)
+					canvas.draw_circle(Vector2(x+nail,y+2.5),1,TIMBER,true,-1,true)
 		var label_x=edge+direction*21
-		draw_rect(Rect2(label_x-17,215,34,3),Color("#302822"))
-		draw_rect(Rect2(label_x-17,215,34*strength,3),Color("#e5b96d") if strength>0.3 else Color("#e57a59"))
+		canvas.draw_rect(Rect2(label_x-17,215,34,3),Color("#302822"))
+		canvas.draw_rect(Rect2(label_x-17,215,34*strength,3),Color("#e5b96d") if strength>0.3 else Color("#e57a59"))
 		text_center("%%%d" % roundi(strength*100),label_x,211,10,Color("#ff958c") if strength<0.3 else INK)
 		if s.p=="oyun":
 			var count=state.side_count(side)
@@ -603,14 +652,14 @@ func draw_speech(residents: Array) -> void:
 		var y=rect.end.y if rect.end.y<anchor.y else rect.position.y
 		var tip=Vector2(tip_x,y+5 if y<anchor.y else y-5)
 		polygon([Vector2(tip_x-4,y),Vector2(tip_x+4,y),tip],Color.WHITE)
-		draw_rect(rect.grow_individual(-6,0,-6,0),Color.WHITE)
-		draw_rect(rect.grow_individual(0,-6,0,-6),Color.WHITE)
+		canvas.draw_rect(rect.grow_individual(-6,0,-6,0),Color.WHITE)
+		canvas.draw_rect(rect.grow_individual(0,-6,0,-6),Color.WHITE)
 		for x in [rect.position.x+6,rect.end.x-6]:
 			for cy in [rect.position.y+6,rect.end.y-6]:
-				draw_circle(Vector2(x,cy),6,Color.WHITE,true,-1,true)
-		draw_set_transform(origin+rect.position*scale_factor,0,Vector2.ONE*scale_factor.x)
-		draw_string(font,Vector2(5,9.5*scale_factor.y/scale_factor.x+4.5),actor.say,HORIZONTAL_ALIGNMENT_LEFT,-1,12,OUTLINE)
-		draw_set_transform(origin,0,scale_factor)
+				canvas.draw_circle(Vector2(x,cy),6,Color.WHITE,true,-1,true)
+		canvas.draw_set_transform(origin+rect.position*scale_factor,0,Vector2.ONE*scale_factor.x)
+		canvas.draw_string(font,Vector2(5,9.5*scale_factor.y/scale_factor.x+4.5),actor.say,HORIZONTAL_ALIGNMENT_LEFT,-1,12,OUTLINE)
+		canvas.draw_set_transform(origin,0,scale_factor)
 
 func draw_person(x: Dictionary) -> void:
 	var tex=character_texture(x.id)
@@ -632,25 +681,25 @@ func draw_person(x: Dictionary) -> void:
 	if facing==0:
 		facing=1
 	if on_floor:
-		draw_set_transform(origin+p*scale_factor,0,Vector2(facing,1)*actor_scale)
+		canvas.draw_set_transform(origin+p*scale_factor,0,Vector2(facing,1)*actor_scale)
 		if x.id==selected_id:
-			draw_line(Vector2(-12,1.6),Vector2(12,1.6),Color("#ffd284"),2,true)
+			canvas.draw_line(Vector2(-12,1.6),Vector2(12,1.6),Color("#ffd284"),2,true)
 		for side in [-1,1]:
 			var sole=pose.sole_position(side,x.act=="otur")
 			if is_zero_approx(sole.y):
-				draw_rect(Rect2(sole+Vector2(-4,-0.5),Vector2(10,1.5)),Color(0.05,0.04,0.03,0.65))
+				canvas.draw_rect(Rect2(sole+Vector2(-4,-0.5),Vector2(10,1.5)),Color(0.05,0.04,0.03,0.65))
 	if tex:
-		draw_set_transform(origin+p*scale_factor,0,Vector2(facing,1)*actor_scale)
+		canvas.draw_set_transform(origin+p*scale_factor,0,Vector2(facing,1)*actor_scale)
 		var repairing=x.act=="cal" and (x.job in [3,5] or state.s.rooms[x.job].b!="")
 		var target=Vector2.ZERO
 		if x.get("aim",[]).size()==2:
 			target=(Vector2(x.aim[0],x.aim[1]+30-32*actor_scale/scale_factor.y)-p)*scale_factor*Vector2(facing,1)/actor_scale
-		pose.draw(self,tex,x,tick,ambient,repairing,target)
-	draw_set_transform(origin,0,scale_factor)
+		pose.draw(canvas,tex,x,tick,ambient,repairing,target)
+	canvas.draw_set_transform(origin,0,scale_factor)
 	var head=p-Vector2(0,72*actor_scale/scale_factor.y)
 	if x.hp<98:
-		draw_rect(Rect2(head+Vector2(-11,-2),Vector2(22,3)),OUTLINE)
-		draw_rect(Rect2(head+Vector2(-10,-1),Vector2(20*clampf(x.hp/100,0,1),1.5)),Color("#ff7450"))
+		canvas.draw_rect(Rect2(head+Vector2(-11,-2),Vector2(22,3)),OUTLINE)
+		canvas.draw_rect(Rect2(head+Vector2(-10,-1),Vector2(20*clampf(x.hp/100,0,1),1.5)),Color("#ff7450"))
 
 func draw_zombie(z: Dictionary) -> void:
 	var tex=texture_for("res://assets/characters/%s.svg" % ("raider" if z.k else "zombie"))
@@ -658,15 +707,15 @@ func draw_zombie(z: Dictionary) -> void:
 	if tex and z.x==state.LAD and z.y not in state.FY and not z.k:
 		# Anchor alternating hands and feet to the rung spacing.
 		var grip=sin((z.y-state.FY[0])*PI/13)
-		draw_set_transform(origin+p*scale_factor,0,Vector2.ONE*actor_scale)
+		canvas.draw_set_transform(origin+p*scale_factor,0,Vector2.ONE*actor_scale)
 		for side in [-1,1]:
 			var hand=Vector2(side*8,-45+side*grip*9)
 			var foot=Vector2(side*7,-7-side*grip*6)
-			draw_line(Vector2(side*5,-32),hand,Color("#9db694"),4,true)
-			draw_circle(hand,2.7,Color("#afc59f"),true,-1,true)
-			draw_line(Vector2(side*4,-21),foot,Color("#293b40"),6,true)
-		draw_texture_rect_region(tex,Rect2(-10+grip,-59,21,42),Rect2(19,14,42,91))
-		draw_set_transform(origin,0,scale_factor)
+			canvas.draw_line(Vector2(side*5,-32),hand,Color("#9db694"),4,true)
+			canvas.draw_circle(hand,2.7,Color("#afc59f"),true,-1,true)
+			canvas.draw_line(Vector2(side*4,-21),foot,Color("#293b40"),6,true)
+		canvas.draw_texture_rect_region(tex,Rect2(-10+grip,-59,21,42),Rect2(19,14,42,91))
+		canvas.draw_set_transform(origin,0,scale_factor)
 	elif tex:
 		var phase=state.s.run*(6.3 if z.act else 3.8)+z.id*2.7
 		var impact=0.0
@@ -683,12 +732,12 @@ func draw_zombie(z: Dictionary) -> void:
 		var lean=0.04+0.19*lunge-0.17*impact
 		var sway=lean+sin(phase)*0.075
 		var bounce=absf(cos(phase))*1.8 if not z.lurk else 0.0
-		draw_set_transform(origin+(p+Vector2(z.dir*(3*lunge-3*impact),0))*scale_factor,sway*z.dir,Vector2(z.dir,1)*actor_scale)
-		draw_texture_rect(tex,Rect2(-18,-67-bounce,39,67),false,Color(1,1-0.31*impact,1-0.42*impact,0.7 if z.lurk else 1.0))
-		draw_set_transform(origin,0,scale_factor)
+		canvas.draw_set_transform(origin+(p+Vector2(z.dir*(3*lunge-3*impact),0))*scale_factor,sway*z.dir,Vector2(z.dir,1)*actor_scale)
+		canvas.draw_texture_rect(tex,Rect2(-18,-67-bounce,39,67),false,Color(1,1-0.31*impact,1-0.42*impact,0.7 if z.lurk else 1.0))
+		canvas.draw_set_transform(origin,0,scale_factor)
 	if z.hp<z.max or z.id==state.s.get("focus",0):
 		var head=p-Vector2(0,69*actor_scale/scale_factor.y)
-		draw_rect(Rect2(head-Vector2(11,2),Vector2(22,4)),OUTLINE)
-		draw_rect(Rect2(head-Vector2(10,1),Vector2(20*clampf(z.hp/z.max,0,1),2)),Color("#ff7450"))
+		canvas.draw_rect(Rect2(head-Vector2(11,2),Vector2(22,4)),OUTLINE)
+		canvas.draw_rect(Rect2(head-Vector2(10,1),Vector2(20*clampf(z.hp/z.max,0,1),2)),Color("#ff7450"))
 	if z.id==state.s.get("focus",0):
-		draw_circle(p+Vector2(0,-2),12,Color("#ffc97a"),false,2)
+		canvas.draw_circle(p+Vector2(0,-2),12,Color("#ffc97a"),false,2)

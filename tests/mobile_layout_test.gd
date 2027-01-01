@@ -100,6 +100,9 @@ func _run() -> void:
 	game.update_hud()
 	await settle()
 	check_layout(game,"540x960 camp")
+	for room in ["mutfak","kule","bahce","atolye","su","pantry","radio"]:
+		var texture=game.stage.texture_for("res://assets/rooms/%s.svg" % room)
+		check(texture!=null and texture.get_width()>=540,room+" has high-resolution art")
 	check(game.stage.size.y>=680 and game.head_bg.size.y<=115,"compact five-person camp")
 	check(game.speed_button.size.y>=54,"speed remains touch-sized")
 	var stage_before=game.stage.get_global_rect()
