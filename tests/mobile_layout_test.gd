@@ -37,6 +37,11 @@ func check_layout(game, caption:String) -> void:
 	if game.g.s.p=="oyun" and not game.cards.is_empty() and game.selected_id=="" and game.selected_room<0:
 		check(stage_rect.size.y>=h*0.60,caption+" — shelter gets most of the screen")
 		check(game.panel_body.size.y<=panel_rect.size.y,caption+" — overview fits without scrolling")
+	elif game.room_picker.visible:
+		var sheet=game.room_picker
+		check(game.get_global_rect().encloses(sheet.plate.get_global_rect()),caption+" — centered room fits")
+		for tile in sheet.options.get_children():
+			check(sheet.plate.get_global_rect().encloses(tile.get_global_rect()) and tile.size.y>=110,caption+" — touch tile fits")
 	elif game.g.s.p=="oyun":
 		check(panel_rect.encloses(game.panel_body.get_child(-1).get_global_rect()),caption+" — event options visible")
 	elif game.cards.is_empty() or game.g.s.p!="oyun":
@@ -241,7 +246,7 @@ func _run() -> void:
 	game.select_room(11)
 	await settle()
 	check_layout(game,"540x960 construction")
-	check(game.stage.get_global_rect()==stage_before and game.expanded,"construction keeps shelter fixed")
+	check(game.stage.get_global_rect()==stage_before and game.room_picker.visible and not game.drawer.visible,"construction keeps shelter fixed")
 	game.clear_selection()
 	for id in ["can","yusuf","elif","riza"]:
 		g.s.team.append(g.make_person(id,200,4))
@@ -271,7 +276,7 @@ func _run() -> void:
 		var title="Kiler" if index==3 else "Telsiz"
 		game.select_room(index)
 		await settle()
-		check(game.drawer_button.text.begins_with(title) and game.station_action.visible,title+" exposes fence controls")
+		check(game.room_picker.heading.text==title and game.station_action.is_visible_in_tree(),title+" exposes fence controls")
 		check(game.stage.get_global_rect()==stage_before,title+" preserves camera")
 		game.station_action.pressed.emit()
 		await settle()

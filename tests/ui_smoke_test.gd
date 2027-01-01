@@ -37,7 +37,10 @@ func _run() -> void:
 	check(g.s.sel==["defne","kemal","zeynep","ferit","nilgun"],"character selection button callbacks")
 	game.panel_body.get_child(-1).pressed.emit()
 	check(g.s.p=="oyun","start button begins run")
-	game.help_dialog.hide()
+	check(game.help_dialog.visible and not game.help_dialog.detail.text.is_empty(),"guide opens with camp objective")
+	for page in range(game.GUIDE.size()):
+		game.help_dialog.action.pressed.emit()
+	check(not game.help_dialog.visible,"finish touch guide")
 	g.s.day=2
 	g.s.td[0]=1
 	game.return_to_menu()
@@ -87,9 +90,10 @@ func _run() -> void:
 	check(music.playing and music.pitch_scale==1.0,"music continues into camp at normal speed")
 	game.select_room(2)
 	await process_frame
-	var builds=game.panel_body.get_child(-1)
-	check(game.selected_room==2 and game.expanded and builds is GridContainer and builds.visible and builds.get_child_count()==g.build_options(2).size(),"empty slot build menu")
-	check(g.build(2,"su","ferit"),"start construction")
+	var builds=game.room_picker.options
+	check(game.selected_room==2 and not game.drawer.visible and builds.is_visible_in_tree() and builds.get_child_count()==g.build_options(2).size(),"empty slot build menu")
+	builds.get_child(g.build_options(2).find("su")).pressed.emit()
+	check(g.s.rooms[2].b=="su" and not game.room_picker.visible,"start construction through a tile")
 	game.clear_selection()
 	game.refresh_panel()
 	game.select_character("defne")
@@ -119,7 +123,7 @@ func _run() -> void:
 	game.clear_selection()
 	g.s.repair.step=4
 	game.select_room(g.GARAGE)
-	game.panel_body.get_child(-1).pressed.emit()
+	game.room_picker.action.pressed.emit()
 	check(g.s.p=="goc" and g.s.car==1,"garage departure unlocks truck")
 	game.refresh_panel()
 	game.update_hud()

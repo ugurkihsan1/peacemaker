@@ -25,7 +25,13 @@ const TASK_ICONS={
 	"food":preload("res://assets/hud/food.svg"),
 	"materials":preload("res://assets/hud/supplies.svg"),
 }
-const HELP_TEXT="• Beş kişi seçip yola çık. Birine tıkla, işini düğmelerden seç ya da karakteri odaya sürükle.\n• Hız düğmesine dokunarak 1×, 2× ve duraklatma arasında geçiş yap.\n• İş ver ve Savunma düğmeleri işleri otomatik dağıtır.\n• İlk durakta Keşif ile araç parçalarını bul. Her iki parça için garaja işçi gönder. Dört onarımdan sonra garajdan yola çık. Araç kapasitesi insan ve yük sınırını belirler.\n• Çubuklar: sağlık, tokluk, dinçlik, moral. Acıkan yer, yorulan uyur.\n• Dostlar birbirini korur; anlaşamayanlar kavga edebilir.\n• Zombiler çite zarar verir. Zombilerle yalnızca silahlılar savaşır. Kulede ateşli silah gerekir. Zombiye tıklayarak hedef seç.\n• Kiler sol çiti, Telsiz sağ çiti onarır. Onarım malzeme harcar. Silahlar keşifte bulunur; ses yeni zombi çekebilir."
+const GUIDE=[
+	["Ekibini seç","ates","Beş kişilik bir ekip kur. Birine dokunup görev seç veya onu odasına sürükle."],
+	["Sığınağı kur","yatak","Boş odaya dokunup bir yapı seç. Sağlık, tokluk, enerji ve morali ekip listesinden izle."],
+	["Yola hazırlan","garage","Keşifle iki parça bul. Garaja bir tamirci gönder. Dört onarım tamamlanınca yola çıkabilirsin."],
+	["Gece nöbeti","kule","Kiler sol çiti, telsiz sağ çiti onarır. Yalnız silahlı kişiler savaşır. Hedef seçmek için zombiye dokun."],
+	["İş bölümü","atolye","İş ver ve Savunma görevleri dağıtır. Hız düğmesiyle zamanı hızlandırabilir veya durdurabilirsin."]
+]
 var g
 var stage
 var root: VBoxContainer
@@ -88,7 +94,7 @@ var camp_mark: TextureRect
 var garage_button: Button
 var repair_route: Control
 var detail: Label
-var help_dialog: AcceptDialog
+var help_dialog=preload("res://scripts/game/room_picker.gd").new()
 var restart_dialog: ConfirmationDialog
 var main_menu: Control
 var menu_list: VBoxContainer
@@ -99,6 +105,8 @@ var save_caption: Label
 var keep_previous=false
 var selected_id=""
 var selected_room=-1
+var room_picker=preload("res://scripts/game/room_picker.gd").new()
+var choosing_worker=false
 var weapon_transfer=false
 var molotov_mode=false
 var last_key=""
@@ -174,7 +182,7 @@ func build_main_menu() -> void:
 	add_child(main_menu)
 	main_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	main_menu.draw.connect(func(): Stage.draw_poster(main_menu,true))
-	menu_list=vbox(main_menu,7)
+	menu_list=vbox(main_menu,11)
 	continue_button=menu_action("Devam Et",enter_game)
 	start_button=menu_action("Yeni Oyun",request_new_game)
 	settings_button=menu_action("Ayarlar",toggle_sound)
@@ -195,30 +203,31 @@ func menu_action(caption:String,callback:Callable) -> Button:
 	var item=button(menu_list,caption,callback)
 	item.autowrap_mode=TextServer.AUTOWRAP_OFF
 	item.add_theme_font_override("font",theme.get_font("font","Title"))
-	item.add_theme_font_size_override("font_size",29)
-	item.alignment=HORIZONTAL_ALIGNMENT_LEFT
-	item.mouse_entered.connect(func():
-		if not item.disabled:
-			item.grab_focus())
-	for state in ["normal","hover","pressed","disabled","focus"]:
-		var active=state in ["hover","focus","pressed"]
-		var box=style(HOT if active else Color("#152521f9"),0)
-		box.content_margin_left=30
-		box.border_width_left=6
-		box.border_color=Color("#b54125") if active else Color("#657869")
+	item.add_theme_font_size_override("font_size",31)
+	item.alignment=HORIZONTAL_ALIGNMENT_CENTER
+	for state in ["normal","hover","pressed","disabled"]:
+		var fill=Color("#213732") if state!="disabled" else Color("#26322fae")
+		var box=style(fill.lightened(0.08) if state=="hover" else fill,16)
+		box.border_width_bottom=1 if state=="pressed" else 5
+		box.border_color=Color("#101f1c")
 		item.add_theme_stylebox_override(state,box)
-		var key="font_color" if state=="normal" else "font_"+state+"_color"
-		item.add_theme_color_override(key,BG if active else Color("#86948b") if state=="disabled" else INK)
+	var focus=style(HOT,16)
+	focus.border_width_bottom=5
+	focus.border_color=Color("#a45532")
+	item.add_theme_stylebox_override("focus",focus)
+	for key in ["font_focus_color","font_hover_pressed_color","font_pressed_color"]:
+		item.add_theme_color_override(key,BG)
+	item.add_theme_color_override("font_disabled_color",Color("#9ba59b"))
 	return item
 
 func layout_menu() -> void:
 	main_menu.queue_redraw()
 	var bounds=root.get_global_rect()
 	var portrait=size.y>size.x
-	var width=clampf(size.x*0.27,284,400)
+	var width=clampf(size.x*0.29,318,430)
 	for item in menu_list.get_children():
 		if item is Button:
-			item.custom_minimum_size.y=clampf(size.y*0.085,50,72)
+			item.custom_minimum_size.y=clampf(size.y*0.112,64,86)
 	menu_list.size=Vector2(width,0)
 	var x=(size.x-width)/2 if portrait else size.x*0.068
 	var y=size.y*(0.235 if portrait else 0.39)
@@ -227,6 +236,7 @@ func layout_menu() -> void:
 func show_main_menu(loaded:bool) -> void:
 	sound_panel.hide()
 	root.hide()
+	room_picker.hide()
 	main_menu.show()
 	var available=loaded and (g.s.p in ["oyun","goc"] or (g.s.p=="sec" and not g.s.sel.is_empty()))
 	continue_button.disabled=not available
@@ -276,7 +286,7 @@ func save_progress() -> void:
 func style(bg:Color,radius:int=9) -> StyleBoxFlat:
 	var s=StyleBoxFlat.new()
 	s.bg_color=bg
-	s.set_corner_radius_all(mini(radius,1))
+	s.set_corner_radius_all(radius)
 	if radius>0 and bg.a>0.9:
 		s.border_width_top=1
 		s.border_width_bottom=1
@@ -333,6 +343,19 @@ func label(parent:Node,value:String,sz:int=16,color:Color=INK) -> Label:
 	parent.add_child(l)
 	return l
 
+func touch_feedback(item:Button) -> void:
+	item.button_down.connect(animate_touch.bind(item,true))
+	item.button_up.connect(animate_touch.bind(item,false))
+
+func animate_touch(item:Button,down:bool) -> void:
+	var previous=item.get_meta("press_tween") if item.has_meta("press_tween") else null
+	if previous:
+		previous.kill()
+	item.pivot_offset=item.size/2
+	var motion=item.create_tween()
+	item.set_meta("press_tween",motion)
+	motion.tween_property(item,"scale",Vector2.ONE*(0.94 if down else 1.0),0.065 if down else 0.16).set_trans(Tween.TRANS_QUAD if down else Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
 func button(parent:Node,value:String,callback:Callable,enabled:bool=true,color:Color=Color("#34332e")) -> Button:
 	var b=Button.new()
 	b.text=value
@@ -340,13 +363,17 @@ func button(parent:Node,value:String,callback:Callable,enabled:bool=true,color:C
 	if "autowrap_mode" in b:
 		b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	b.disabled=not enabled
-	b.add_theme_stylebox_override("normal",style(color,12))
+	var normal=style(color,14)
+	normal.border_width_bottom=5
+	normal.border_color=color.darkened(0.36)
+	b.add_theme_stylebox_override("normal",normal)
 	if color==HOT:
 		b.add_theme_stylebox_override("hover",style(HOT.lightened(0.12),12))
 		b.add_theme_stylebox_override("pressed",style(HOT.darkened(0.1),12))
 		for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
 			b.add_theme_color_override(state,BG)
 		b.add_theme_font_override("font",theme.get_font("font","Title"))
+	touch_feedback(b)
 	b.pressed.connect(callback)
 	parent.add_child(b)
 	return b
@@ -654,11 +681,6 @@ func build_interface() -> void:
 	fullscreen_help.get_label().add_theme_font_size_override("font_size",22)
 	fullscreen_help.get_ok_button().text="Tamam"
 	add_child(fullscreen_help)
-	help_dialog=AcceptDialog.new()
-	help_dialog.title="Nasıl oynanır?"
-	help_dialog.dialog_autowrap=true
-	help_dialog.get_ok_button().text="Anladım"
-	add_child(help_dialog)
 	restart_dialog=ConfirmationDialog.new()
 	restart_dialog.title="Yeni oyun"
 	restart_dialog.dialog_autowrap=true
@@ -667,7 +689,13 @@ func build_interface() -> void:
 	restart_dialog.get_ok_button().text="Yeni oyun"
 	restart_dialog.confirmed.connect(start_new_game)
 	add_child(restart_dialog)
+	add_child(room_picker)
+	room_picker.dismissed.connect(dismiss_room)
+	touch_feedback(room_picker.close)
 	build_main_menu()
+	add_child(help_dialog)
+	help_dialog.dismissed.connect(help_dialog.hide)
+	touch_feedback(help_dialog.close)
 	build_sound_panel()
 	resized.connect(update_safe_area)
 	update_safe_area()
@@ -675,13 +703,16 @@ func build_interface() -> void:
 func build_sound_panel() -> void:
 	sound_panel=PanelContainer.new()
 	add_child(sound_panel)
-	sound_panel.add_theme_stylebox_override("panel",style(PANEL,10))
+	var skin=style(PANEL,22)
+	skin.set_content_margin_all(16)
+	skin.shadow_size=18
+	sound_panel.add_theme_stylebox_override("panel",skin)
 	var body=vbox(sound_panel,6)
 	var heading=hbox(body)
-	var title=label(heading,"Ses ayarları",21,SUN)
+	var title=label(heading,"Ses ayarları",28,HOT)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	hud_button(heading,"×",52,toggle_sound)
+	hud_button(heading,"×",60,toggle_sound).add_theme_font_size_override("font_size",32)
 	var captions={"master":"Genel","music":"Müzik","effects":"Efektler"}
 	for key in captions:
 		var row=hbox(body)
@@ -689,7 +720,8 @@ func build_sound_panel() -> void:
 		caption.custom_minimum_size.x=84
 		caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		var slider=HSlider.new()
-		slider.custom_minimum_size=Vector2(194,50)
+		slider.custom_minimum_size=Vector2(260,58)
+		slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		slider.value=mixer.levels[key]
 		slider.accessibility_name=captions[key]
 		slider.add_theme_stylebox_override("slider",style(BG,5))
@@ -735,6 +767,8 @@ func toggle_sound() -> void:
 			return
 		sound_panel.reset_size()
 		sound_panel.modulate.a=1.0
+		sound_panel.pivot_offset=sound_panel.size/2
+		sound_panel.create_tween().tween_property(sound_panel,"scale",Vector2.ONE,0.18).from(Vector2.ONE*0.92).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		if main_menu.visible:
 			sound_panel.position=(size-sound_panel.size)/2
 			return
@@ -744,6 +778,14 @@ func toggle_sound() -> void:
 
 func _input(event: InputEvent) -> void:
 	if not is_instance_valid(sound_panel):
+		return
+	if help_dialog.visible and event.is_action_pressed("ui_cancel"):
+		help_dialog.hide()
+		get_viewport().set_input_as_handled()
+		return
+	if room_picker.visible and event.is_action_pressed("ui_cancel"):
+		dismiss_room()
+		get_viewport().set_input_as_handled()
 		return
 	if not sound_panel.visible:
 		if not main_menu.visible and event.is_action_pressed("ui_cancel") and not fullscreen_help.visible and not help_dialog.visible and not restart_dialog.visible:
@@ -789,15 +831,23 @@ func selection_columns() -> int:
 
 func selection_height() -> float:
 	if selection_columns()>=4:
-		return 410 if selection_columns()==5 else 520
-	return clampf(roundf(root.size.y*0.77),734,800)
+		return 426 if selection_columns()==5 else 536
+	return clampf(roundf(root.size.y*0.79),750,812)
 
-func show_help() -> void:
-	var location=g.pl().n+"\n"+g.pl().r+"\n\n" if g.s.p=="oyun" else ""
-	help_dialog.dialog_text=location+HELP_TEXT
-	help_dialog.popup_centered_clamped(Vector2i(880,600) if size.x>size.y else Vector2i(490,730),0.95)
+func show_help(page:int=0) -> void:
+	help_dialog.reset()
+	var entry=GUIDE[page]
+	var last=page==GUIDE.size()-1
+	var advance=help_dialog.hide if last else show_help.bind(page+1)
+	help_dialog.action=button(help_dialog.plate,"Anladım" if last else "Devam",advance,true,HOT)
+	help_dialog.action.add_theme_font_size_override("font_size",26)
+	var in_camp=page==0 and g.s.p=="oyun"
+	var heading=g.pl().n if in_camp else entry[0]
+	help_dialog.present("%d / %d    %s" % [page+1,GUIDE.size(),heading],room_art(entry[1]),true)
+	help_dialog.detail.text=g.pl().r if in_camp else entry[2]
 
 func clear_selection() -> void:
+	choosing_worker=false
 	selected_id=""
 	selected_room=-1
 	weapon_transfer=false
@@ -895,7 +945,7 @@ func add_card(parent:Node,id:String,mode:String,on:bool,callback:Callable) -> vo
 		b.weapon_pressed.connect(select_weapon)
 	b.tooltip_text="%s • %s" % [b.cdata.n,b.cdata.j]
 	b.compact=mode=="oyun" or (mode=="goc" and g.s.team.size()>5)
-	var tile=style((Color("#efdaaa") if on else Color("#c7bfa3")) if mode=="sec" else (Color("#524633") if on else PANEL),4)
+	var tile=style((Color("#f6d28e") if on else Color("#d8ceb2")) if mode=="sec" else (Color("#524633") if on else PANEL),13)
 	tile.set_border_width_all(1)
 	tile.border_width_left=4 if on else 1
 	tile.border_color=Color("#bc4527") if on else Color("#938c74") if mode=="sec" else Color("#52645b")
@@ -904,6 +954,7 @@ func add_card(parent:Node,id:String,mode:String,on:bool,callback:Callable) -> vo
 	hover.bg_color=tile.bg_color.lightened(0.07)
 	b.add_theme_stylebox_override("hover",hover)
 	b.add_theme_stylebox_override("pressed",hover)
+	touch_feedback(b)
 	b.pressed.connect(callback)
 	parent.add_child(b)
 	cards.append(b)
@@ -1033,6 +1084,9 @@ func build_team_panel() -> void:
 func toggle_team() -> void:
 	if team_panel.visible:
 		close_team()
+		if choosing_worker:
+			dismiss_room()
+			return
 		if weapon_transfer:
 			clear_selection()
 			refresh_panel()
@@ -1137,7 +1191,8 @@ func layout_panel() -> void:
 	if not team_arrow.visible:
 		close_team()
 	quick_actions.visible=has_selection and selected_room<0 and g.free_person(g.person(selected_id)) and not weapon_transfer
-	drawer_button.visible=has_selection and not quick_actions.visible and not weapon_transfer
+	drawer_button.visible=has_selection and selected_room<0 and not quick_actions.visible and not weapon_transfer
+	drawer.visible=not camp or selected_room<0
 	destinations.set_pressed_no_signal(expanded and task_page=="rooms")
 	scouting.set_pressed_no_signal(expanded and task_page=="scout")
 	drawer.offset_top=0
@@ -1151,13 +1206,7 @@ func layout_panel() -> void:
 		fit_drawer()
 		return
 	if drawer_button.visible:
-		var title="Oda bilgisi"
-		if selected_room>=0:
-			var kind=g.s.rooms[selected_room].t
-			title=g.data.ROOM[kind].n if kind!="" else "İnşaat"
-		else:
-			title="Silahı kime verelim?" if weapon_transfer else g.person_name(selected_id)+" · Bilgi"
-		drawer_button.text=title+("   ▾" if expanded else "   ▴")
+		drawer_button.text=g.person_name(selected_id)+" · Bilgi"+("   ▾" if expanded else "   ▴")
 	for child in panel_body.get_children():
 		if child!=roster:
 			child.visible=not has_selection or expanded or weapon_transfer
@@ -1174,6 +1223,9 @@ func fit_drawer() -> void:
 	drawer.offset_top=-maxf(0,content+16+(quick_actions.custom_minimum_size.y if quick_actions.visible else drawer_button.custom_minimum_size.y)-72)
 
 func refresh_panel() -> void:
+	room_picker.reset()
+	if selected_room<0 or selected_room!=stage.selected_room:
+		choosing_worker=false
 	var old_mode=rendered_mode
 	var previous_selection=[stage.selected_id,stage.selected_room]
 	if [selected_id,selected_room]!=previous_selection:
@@ -1222,7 +1274,7 @@ func refresh_panel() -> void:
 			clear_selection()
 		render_team()
 	if [selected_id,selected_room]!=previous_selection:
-		expanded=selected_room>=0
+		expanded=false
 	layout_panel()
 	rendered_mode=s.p
 	if old_mode==rendered_mode and rendered_mode=="goc":
@@ -1240,8 +1292,8 @@ func render_selection() -> void:
 	var s=g.s
 	var heading=hbox(panel_body)
 	var back=bar_button(heading,"‹  Menü",88,return_to_menu)
-	back.custom_minimum_size.y=32
-	var title=label(heading,"YOLCU LİSTESİ",26)
+	back.custom_minimum_size.y=46
+	var title=label(heading,"Ekibini seç",28)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var count=label(heading,"%d / 5" % s.sel.size(),23,HOT)
 	count.custom_minimum_size.x=70
@@ -1261,7 +1313,7 @@ func render_selection() -> void:
 		if relationships.size()>0:
 			d+="\n"+", ".join(relationships)+"."
 	var info=label(panel_body,d,19,DIM)
-	var note=style(BG,0)
+	var note=style(BG,13)
 	note.content_margin_left=16
 	note.border_width_left=3
 	note.border_color=SUN
@@ -1336,37 +1388,11 @@ func render_team() -> void:
 		summary_people=label(summary,"",19,DIM)
 		summary_people.autowrap_mode=TextServer.AUTOWRAP_OFF
 		summary_people.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	elif selected_room>=0:
+		render_room()
+		return
 	else:
 		make_detail()
-	if selected_room>=0 and (selected_id=="" or (s.rooms[selected_room].t=="" and s.rooms[selected_room].b=="")):
-		var r=s.rooms[selected_room]
-		if r.t in ["kapiL","kapiR"]:
-			station_action=button(panel_body,"",choose_guard,true,HOT)
-			station_action.custom_minimum_size.y=54
-		elif r.t=="garaj":
-			if g.road_ready():
-				button(panel_body,"Yola çık",func():
-					g.arrive()
-					clear_selection()
-					save_and_refresh(),true,HOT)
-			else:
-				button(panel_body,"Tamirci seç",choose_guard,true,HOT)
-		elif r.t=="" and r.b=="":
-			var i=selected_room
-			var grid=action_grid()
-			grid.columns=mini(grid.columns,g.build_options(i).size())
-			for kind in g.build_options(i):
-				var t=kind
-				var spec=g.data.ROOM[t]
-				var exists=s.rooms.any(func(q):return q.t==t or q.b==t)
-				var info="Kurulu" if exists else "%d malz." % spec.c
-				if t in ["kapiL","kapiR"]:
-					info+="  ·  Çit onarımı"
-				action(grid,"%s\n%s" % [spec.n,info],func():
-					g.build(i,t,selected_id)
-					clear_selection()
-					save_and_refresh(),g.can_build(i,t))
-		return
 	if selected_id=="":
 		return
 	var x=g.person(selected_id)
@@ -1437,7 +1463,69 @@ func profile_text(x:Dictionary,include_stats:bool=true) -> String:
 		info+="\nÜzgün: "+x.why
 	return info.strip_edges()
 
+func dismiss_room() -> void:
+	selected_room=-1
+	choosing_worker=false
+	refresh_panel()
+
+func room_art(kind:String) -> Texture2D:
+	var asset={"kapiL":"pantry","kapiR":"radio","garaj":"garage"}.get(kind,kind)
+	return stage.texture_for("res://assets/rooms/%s.svg" % asset)
+
+func start_build(index:int,kind:String) -> void:
+	if index==selected_room and g.build(index,kind,selected_id):
+		clear_selection()
+		save_and_refresh()
+	else:
+		refresh_panel()
+
+func render_room() -> void:
+	var i=selected_room
+	var room=g.s.rooms[i]
+	var kind=room.t if room.t!="" else room.b
+	var animate=i!=stage.selected_room
+	if choosing_worker and team_panel.visible and kind!="" and room.t!="atolye":
+		return
+	choosing_worker=false
+	detail=room_picker.detail
+	if kind=="":
+		var colors={"yatak":"#e4bd8d","mutfak":"#eea06f","su":"#93c6cd","bahce":"#abc589","revir":"#e7cbb3","kule":"#c6bd9b","atolye":"#e2b360"}
+		for t in g.build_options(i):
+			var spec=g.data.ROOM[t]
+			var exists=g.s.rooms.any(func(q):return q.t==t or q.b==t)
+			var cost="Kurulu" if exists else "%d malzeme" % spec.c
+			if not exists and not g.can_build(i,t):
+				cost="%d malzeme eksik" % ceili(spec.c-g.s.m)
+			var item=Button.new()
+			item.disabled=not g.can_build(i,t)
+			room_picker.add_choice(item,room_art(t),spec.n,cost,Color(colors.get(t,"#e9b46b")))
+			touch_feedback(item)
+			item.pressed.connect(start_build.bind(i,t))
+		room_picker.present("Oda kur",null,animate)
+		return
+	var title=g.data.ROOM[kind].n
+	var caption="Görevli seç" if room.b=="" else "İnşaatçı seç"
+	var command:Callable=choose_guard
+	if room.t=="garaj":
+		caption="Tamirci seç"
+		if g.road_ready():
+			caption="Yola çık"
+			command=func():
+				g.arrive()
+				clear_selection()
+				save_and_refresh()
+	elif room.t=="atolye":
+		caption="Tamam"
+		command=dismiss_room
+	room_picker.action=button(room_picker.plate,caption,command,true,HOT)
+	room_picker.action.add_theme_font_size_override("font_size",26)
+	if room.t in ["kapiL","kapiR"]:
+		station_action=room_picker.action
+	room_picker.present(title,room_art(kind),animate)
+
 func choose_guard() -> void:
+	choosing_worker=true
+	room_picker.hide()
 	if not team_panel.visible:
 		toggle_team()
 
@@ -1480,10 +1568,14 @@ func update_detail() -> void:
 		elif r.b!="":
 			detail.text="%s · %%%d" % [g.data.ROOM[r.b].n,roundi(r.p*100)]
 		elif r.t=="":
-			detail.text="Boş oda  ·  %d malzeme" % floori(s.m)
+			detail.text="%d malzeme" % floori(s.m)
+			if selected_room in [3,5] and g.garage_active():
+				detail.text+="   ·   "+("Sol" if selected_room==3 else "Sağ")+" çit onarımı"
 		else:
 			var here=s.team.filter(func(x):return x.job==selected_room and (x.hold or r.t!="mutfak")).map(func(x):return g.person_name(x.id))
-			detail.text=", ".join(here) if here.size()>0 else "Boş"
+			detail.text=g.data.ROOM[r.t].d
+			if here.size()>0:
+				detail.text+="\n"+", ".join(here)
 		return
 	var x=g.person(selected_id)
 	if not x.is_empty():
