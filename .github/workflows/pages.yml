@@ -1,0 +1,51 @@
+name: Publish Peacemaker web build
+on:
+  push:
+    branches: [ugur-web-pages]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Godot 4.8 and single-thread web template
+        working-directory: ${{ runner.temp }}
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable
+          curl -fsSL --retry 3 "${base}_linux.x86_64.zip" -o editor.zip
+          curl -fsSL --retry 3 "${base}_export_templates.tpz" -o templates.zip
+          echo "df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  editor.zip" | sha256sum -c -
+          echo "b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78  templates.zip" | sha256sum -c -
+          unzip -q editor.zip
+          install -m755 Godot_v4.8-stable_linux.x86_64 "$RUNNER_TEMP/godot"
+          unzip -jo templates.zip 'templates/web_nothreads_release.zip' -d "$HOME/.local/share/godot/export_templates/4.8.stable"
+      - name: Export game
+        run: |
+          "$RUNNER_TEMP/godot" --headless --import
+          mkdir -p build
+          "$RUNNER_TEMP/godot" --headless --export-release Web build/index.html
+          test -s build/index.pck && test -s build/index.wasm
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
