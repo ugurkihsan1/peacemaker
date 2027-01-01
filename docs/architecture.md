@@ -39,14 +39,18 @@ Persistence: `save_game`, `load_game`; Godot-local save, not compatible with bro
 
 `s` is the simulation snapshot. Modes: `sec` (character selection), `oyun` (playing), `goc` (migration), `son` (end). The compact keys are retained for easier comparison with the canonical HTML. `data` contains immutable design definitions. The view reads these dictionaries but uses commands for mutations other than UI selection and focus. The simulation clock pauses for decisions, help and manual pause; UI selection slows time as in the original.
 
+## Empty rooms
+
+`assign` accepts any room except the workshop. People in an empty room wait there, keep their normal needs and count as idle (`waiting`), so automatic work can pick them up. `build` prefers whoever already stands in the room. In the view, a selected person plus an empty room means "go"; by day the build menu then opens for that room.
+
 ## Exhaustion and shared items
 
 This goes beyond the v5 reference. Tuning values are constants at the top of `game_state.gd`.
 
-- **Guards:** `on_guard` covers both built fence stations and an armed tower guard at night. They do not leave to eat or sleep, and hunger does not hurt them until morning. Fighting drains energy faster (`FIGHT_DRAIN`) and each expedition costs `TRIP_FATIGUE`.
+- **Guards:** `on_guard` covers both fence rooms, built or not, and an armed tower guard at night. They do not leave to eat or sleep, and hunger does not hurt them until morning. Fighting drains energy faster (`FIGHT_DRAIN`) and each expedition costs `TRIP_FATIGUE`.
 - **Person states:** at zero energy a guard who has not exchanged blows for two seconds enters `doze`. Anyone in a fight enters `down` at most once per `tot`. A teammate in `tasi` pulls them inside, where `safe` keeps enemies from targeting them. Until then they can be killed. Other new states are `sar` (bandaging), `oku` (reading), `tamir` (pistol repair) and `anma` (carving). `free_person` rejects `doze`, `down` and `sar`.
 - **Shared stock:** `s.med` (`sargi`, `agri`), `s.jewel`, `s.broken` (broken pistols), `s.book` and `s.wall` (carved names). They travel to the next camp without using load capacity.
-- **Expeditions:** `send_out` accepts `y`, `m` or `ilac` as a priority, plus `part` at the garage stop. A part search brings no supplies but still tires the scout and can turn up extra finds. `returns_late` and `trip_time` take the same key. `haul` returns a mix and `extra_finds` adds independent finds. The first trip finds the book and the second a broken pistol.
+- **Expeditions:** `send_out` accepts `y`, `m` or `ilac` as a priority, plus `part` at the garage stop. A part search adds only one food and one water, and still tires the scout and can turn up extra finds. `returns_late` and `trip_time` take the same key. `haul` returns a mix and `extra_finds` adds independent finds. The first trip finds the book and the second a broken pistol.
 - **Tribute:** `gang_decision("mucevher")` pays with jewels first, each worth `JEWEL_VALUE` food.
 - **Saves:** the version stays 6. `load_game` merges `ITEM_DEFAULTS` and `PERSON_DEFAULTS` into older saves. Add new persistent fields there.
 - **View:** the `uyukla` (slumped) and `yat` (lying) acts are drawn by tilting the existing pose. The Bakım page holds medicine and campfire commands.
@@ -69,6 +73,6 @@ Loading a version 6 save with nine rooms appends three empty slots in memory. Ex
 
 ## First stop and the garage
 
-New first-stop games use a repair dictionary in GameState. Existing saves without it retain their previous campaign rules. Room 4 contains the fire and room 8 contains the truck. Stations 3 and 5 are build sites for the left pantry and right radio. Other sites share the general build list, including the bedroom and kitchen. Eating and resting fall back to the fire until those rooms exist. Later stops keep their previous defaults.
+New first-stop games use a repair dictionary in GameState. Existing saves without it retain their previous campaign rules. Room 4 contains the fire and room 8 contains the truck. Stations 3 and 5 are build sites for the left pantry and right radio. Both are guard posts from the start because `fence_side` uses the room ID; building them raises repair from `BARE_REPAIR` to full speed. Other sites share the general build list, including the bedroom and kitchen. Eating and resting fall back to the fire until those rooms exist. Later stops keep their previous defaults.
 
 The part expedition uses send_out with the part key. Only one part can be in transit. Two returns unlock one repair stage. A survivor working in the garage consumes three materials once per stage and advances the saved progress. The first stop continues beyond its third dawn with capped enemy growth. After four stages the garage action calls arrive to unlock the pickup and the existing migration flow. The HUD reads the objective from GameState. Smoke, vehicle art and the ramp are presentation only.

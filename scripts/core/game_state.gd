@@ -26,6 +26,8 @@ const PISTOL_COST = 2
 const JEWEL_VALUE = 3
 const EXPEDITIONS = ["y","m","ilac","part"]
 const PART_EXTRA_TIME = 19.0
+# Repair speed at a fence whose Kiler or Telsiz is not built yet.
+const BARE_REPAIR = 0.5
 const HELPLESS = ["doze","down"]
 const MED_NAMES = {"sargi":"sargı","agri":"ağrı kesici"}
 # Also merged into older saves, which do not have these keys.
@@ -42,8 +44,8 @@ func _init() -> void:
 	data = JSON.parse_string(FileAccess.get_file_as_string("res://data/kapidakiler.json"))
 	new_selection()
 
-func notify(message: String, important: bool = false) -> void:
-	s.msg = {"t": message, "bad": important, "n": int(s.get("msg", {}).get("n", 0)) + 1}
+func notify(message: String, important: bool = false, seconds: float = 6.0) -> void:
+	s.msg = {"t": message, "bad": important, "d": seconds, "n": int(s.get("msg", {}).get("n", 0)) + 1}
 
 func note(message: String, bad: bool = false) -> void:
 	s.hist.append([s.no, message, bad])
@@ -288,7 +290,7 @@ func assign(id: String, i: int, automatic: bool = false) -> bool:
 	if s.p != "oyun" or not free_person(x) or i < 0 or i >= s.rooms.size():
 		return false
 	var r = s.rooms[i]
-	if (r.t == "" and r.b == "") or r.t == "atolye":
+	if r.t == "atolye":
 		return false
 	if not automatic and not s.night and s.t < DAY-16:
 		x.dj = i
@@ -305,9 +307,20 @@ func assign(id: String, i: int, automatic: bool = false) -> bool:
 		notify(tired_message([x]),true)
 	return true
 
+## The fence belongs to the place: these rooms are guard posts even before they are built.
+func fence_side(i: int) -> String:
+	return "L" if i==3 else "R" if i==5 else ""
+
+func empty_room(i: int) -> bool:
+	return s.rooms[i].t=="" and s.rooms[i].b==""
+
+## Nobody works in an empty room, so people there are free for other jobs.
+func waiting(x: Dictionary) -> bool:
+	return x.job==4 and not x.hold or empty_room(x.job) and fence_side(x.job)==""
+
 func is_post(x: Dictionary) -> bool:
 	var kind=s.rooms[x.job].t
-	return kind in ["kapiL","kapiR"] or kind=="kule" and bool(data.ARM.get(x.arm,{}).get("gun",0))
+	return fence_side(x.job)!="" or kind=="kule" and bool(data.ARM.get(x.arm,{}).get("gun",0))
 
 ## Guards stay at their post all night. Only the player moves them.
 func on_guard(x: Dictionary) -> bool:
@@ -320,7 +333,7 @@ func tired_message(people: Array) -> String:
 	return "%s yorgun, bu gece dayanamayabilir" % ", ".join(people.map(func(x):return person_name(x.id)))
 
 func idle() -> Array:
-	return home().filter(func(x): return free_person(x) and x.st=="" and x.job==4 and not x.hold)
+	return home().filter(func(x): return free_person(x) and x.st=="" and waiting(x))
 
 func busy(i: int) -> bool:
 	return s.team.any(func(x): return x.job==i and (x.hold or i!=4))
@@ -385,9 +398,6 @@ func auto_defense() -> void:
 		else:
 			b+=defense_score(x)
 		var j = 3 if left else 5
-		var other=5 if left else 3
-		if s.rooms[j].t=="" and s.rooms[j].b=="":
-			j=other if s.rooms[other].t!="" else room_index("ates")
 		if x.job!=j or x.st!="":
 			assign(x.id,j,true)
 	s.td[0]=1
@@ -420,12 +430,21 @@ func returns_late(x: Dictionary, what: String = "y") -> bool:
 	return s.night or s.t+walk/move_speed(x)+trip_time(x,what)>DAY
 
 func haul(x: Dictionary) -> Dictionary:
-	var q = 3+roundi(character(x.id).h*0.6)+randi_range(0,2)+(3 if archetype(x.id)=="riza" else 0)+(3 if ev()=="pazar" else 0)+int(pl().get("loot",0))
-	var extra = maxi(1,floori(q/6.0))
-	if x.what=="m":
-		return {"y":extra,"s":extra,"m":roundi(q*0.66)}
+	var cargo = expected_haul(x,x.what,randi_range(0,2))
 	if x.what=="ilac":
-		return {"y":roundi(q*0.33),"s":extra,"m":0,"med":["sargi","sargi","agri"].pick_random()}
+		cargo["med"] = ["sargi","sargi","agri"].pick_random()
+	return cargo
+
+## What a trip brings at average luck, before extra finds. Shown before sending.
+func expected_haul(x: Dictionary, what: String, luck: int = 1) -> Dictionary:
+	var q = 3+roundi(character(x.id).h*0.6)+luck+(3 if archetype(x.id)=="riza" else 0)+(3 if ev()=="pazar" else 0)+int(pl().get("loot",0))
+	var extra = maxi(1,floori(q/6.0))
+	if what=="part":
+		return {"y":1,"s":1,"m":0}
+	if what=="m":
+		return {"y":extra,"s":extra,"m":roundi(q*0.66)}
+	if what=="ilac":
+		return {"y":roundi(q*0.33),"s":extra,"m":0}
 	return {"y":ceili(q*0.6),"s":ceili(q*0.3),"m":extra}
 
 func unload(cargo: Dictionary) -> String:
@@ -520,7 +539,7 @@ func wake_guard(id: String) -> bool:
 
 func wake_side(side: String) -> void:
 	for x in s.team:
-		if x.st=="doze" and s.rooms[x.job].t=="kapi"+side:
+		if x.st=="doze" and fence_side(x.job)==side:
 			wake_up(x)
 			talk(x,"Girdiler!")
 
@@ -671,6 +690,11 @@ func build(i: int, kind: String, worker: String = "") -> bool:
 	s.td[0]=1
 	s.td[1]=1
 	if worker.is_empty():
+		for x in home():
+			if x.job==i and free_person(x) and x.st=="":
+				worker=x.id
+				break
+	if worker.is_empty():
 		var candidates = home().filter(func(x): return free_person(x) and x.st=="" and x.job not in [3,5])
 		candidates.sort_custom(func(a,b): return character(a.id).g>character(b.id).g)
 		if candidates.size()>0:
@@ -745,10 +769,10 @@ func go_to(e: Dictionary, tx: float, ty: float, v: float, dt: float) -> bool:
 func slot(x: Dictionary) -> float:
 	var same=s.team.filter(func(y): return y.job==x.job and y.st!="out")
 	var i=same.find(x)%5
-	var r=s.rooms[x.job].t
-	if r=="kapiL":
+	var side=fence_side(x.job)
+	if side=="L":
 		return XL+15+i*11
-	if r=="kapiR":
+	if side=="R":
 		return XR-15-i*11
 	return room_x(x.job)-24+(i%4)*17
 
@@ -841,12 +865,10 @@ func update_person(x: Dictionary, dt: float) -> void:
 			if x.hp>0:
 				notify("%s dışarıda, karanlıkta yaralandı" % c.n,true)
 		if x.tm<=0 and x.hp>0:
-			var result=""
+			var result=unload(haul(x))
 			if x.what=="part":
-				result=next_part()
+				result=next_part()+", "+result
 				s.repair.found+=1
-			else:
-				result=unload(haul(x))
 			s.trip+=1
 			x.en=maxf(0,x.en-TRIP_FATIGUE)
 			if randf()<(0.1 if k=="zeynep" else 0.22):
@@ -856,7 +878,7 @@ func update_person(x: Dictionary, dt: float) -> void:
 			x.x=20.0 if x.side=="L" else 380.0
 			x.y=288.0
 			if x.hp>0:
-				notify("%s döndü: %s%s" % [c.n,result,extra_finds(x)])
+				notify("%s döndü: %s%s" % [c.n,result,extra_finds(x)],false,12.0)
 			else:
 				extra_finds(x)
 		return
@@ -871,7 +893,7 @@ func update_person(x: Dictionary, dt: float) -> void:
 			near=candidate
 			break
 	var r=s.rooms[x.job]
-	var side="L" if r.t=="kapiL" else "R" if r.t=="kapiR" else ""
+	var side=fence_side(x.job)
 	var at_door=side!="" and absf(x.y-288)<2 and absf(x.x-(XL if side=="L" else XR))<92
 	if at_door and x.fresh:
 		x.fresh=false
@@ -1080,7 +1102,7 @@ func update_person(x: Dictionary, dt: float) -> void:
 		return
 	if side!="":
 		if s.door[side]<door_max() and s.m>0:
-			var q=minf(w*(2.2+c.g*0.7)*yu*(2 if room_index("atolye")>=0 else 1),s.m*16)
+			var q=minf(w*(2.2+c.g*0.7)*yu*(2 if room_index("atolye")>=0 else 1)*(BARE_REPAIR if r.t=="" else 1.0),s.m*16)
 			s.door[side]=minf(door_max(),s.door[side]+q)
 			s.m=maxf(0,s.m-q/16.0)
 			x.act="cal"
@@ -1146,7 +1168,7 @@ func update_person(x: Dictionary, dt: float) -> void:
 
 ## The book stays by the fire. Whoever feels low and has no work reads it once a day.
 func wants_book(x: Dictionary) -> bool:
-	return s.book and x.mor<50 and x.read!=s.tot and (x.job==room_index("ates") or x.job==4 and not x.hold) and not s.team.any(func(y):return y.st=="oku")
+	return s.book and x.mor<50 and x.read!=s.tot and (x.job==room_index("ates") or waiting(x)) and not s.team.any(func(y):return y.st=="oku")
 
 func update_zombie(z: Dictionary, dt: float) -> void:
 	if z.hp<=0:
@@ -1618,6 +1640,10 @@ func job_text(x: Dictionary) -> String:
 	var r=s.rooms[x.job]
 	if r.b!="":
 		return "kuruyor"
+	if r.t=="" and fence_side(x.job)!="":
+		return "Sol çit" if x.job==3 else "Sağ çit"
+	if r.t=="" and x.job!=4:
+		return "bekliyor"
 	if r.t=="" or r.t in ["mutfak","ates"] and not x.hold:
 		return "boşta"
 	return data.ROOM[r.t].n

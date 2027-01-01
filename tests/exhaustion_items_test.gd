@@ -190,12 +190,12 @@ func check_garage(g) -> void:
 	x.en=90.0
 	while x.st in ["git","out"]:
 		step(g,x,0.05)
-	check(g.s.repair.found==1 and g.s.y==food and g.s.book and x.en<60,"part search is tiring, brings the part and the first find")
+	check(g.s.repair.found==1 and g.s.y==food+1 and g.s.book and x.en<60,"part search is tiring, brings the part and the first find")
 	g.s.night=true
 	x=g.person("kemal")
 	x.en=0.0
 	step(g,x,0.1)
-	check(x.st=="uyku","without a fence post people rest by the fire instead of dozing on guard")
+	check(x.st=="uyku","people who are not on guard rest by the fire")
 	g.s.night=false
 	x.st=""
 	x.en=90.0
@@ -203,6 +203,43 @@ func check_garage(g) -> void:
 	x.mor=40.0
 	step(g,x,3)
 	check(x.st=="oku" and x.y==g.floor_y(g.room_index("ates")) and x.act=="otur","book is read at the forest campfire")
+
+func check_empty_rooms(g) -> void:
+	g.start(crew)
+	var x=g.person("defne")
+	check(g.assign("defne",7) and x.job==7,"people can go to an empty room")
+	step(g,x,10)
+	check(x.y==g.floor_y(7) and absf(x.x-g.room_x(7))<30 and x in g.idle(),"they wait there and stay available for work")
+	check(g.build(7,"su") and x.job==7 and not x in g.idle(),"whoever waits in the room builds it")
+	x=g.person("kemal")
+	check(g.assign("kemal",3) and g.is_post(x) and not x in g.idle(),"unbuilt fence is a guard post")
+	x.x=g.slot(x)
+	x.y=g.floor_y(3)
+	x.tok=100.0
+	x.en=100.0
+	g.s.door.L=50.0
+	g.s.m=10.0
+	step(g,x,2)
+	var bare=g.s.door.L-50
+	g.s.rooms[3].t="kapiL"
+	g.s.door.L=50.0
+	step(g,x,2)
+	check(bare>0 and absf((g.s.door.L-50)/bare-2)<0.05,"Kiler doubles repair speed")
+	g.s.rooms[3].t=""
+	g.s.night=true
+	x.arm="balta"
+	g.spawn("L",{"x":g.XL-8})
+	step(g,x,0.5)
+	check(g.s.z[0].hp<g.s.z[0].max and x.act=="vur","guard fights at an unbuilt fence")
+	g.s.z=[]
+	x.en=0.0
+	g.s.run+=3
+	step(g,x,0.1)
+	check(x.st=="doze","unbuilt fence guards doze in place")
+	g.wake_side("L")
+	check(x.st=="","and wake when it falls")
+	g.auto_defense()
+	check(g.s.team.all(func(y):return y.job in [3,5]),"defence covers both unbuilt fences")
 
 func check_old_save(g) -> void:
 	g.start(crew)
@@ -226,6 +263,7 @@ func _run() -> void:
 	check_expeditions(g)
 	check_items(g)
 	check_garage(g)
+	check_empty_rooms(g)
 	check_old_save(g)
 	g.free()
 	print("Completed exhaustion and item tests. Failures: ",failures)

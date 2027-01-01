@@ -198,8 +198,8 @@ func _run() -> void:
 		check(b.size.y>=66,"touch target: "+b.text.replace("\n"," "))
 	game.scouting.pressed.emit()
 	await settle()
-	check(game.task_page=="scout" and game.panel_body.get_child(-1).get_child_count()==4,"shared scouting menu")
-	for option in game.panel_body.get_child(-1).get_children():
+	check(game.task_page=="scout" and game.panel_body.get_child(-2).get_child_count()==4,"shared scouting menu")
+	for option in game.panel_body.get_child(-2).get_children():
 		check(option.icon!=null,"scout icon: "+option.text)
 	check(game.panel.vertical_scroll_mode==ScrollContainer.SCROLL_MODE_DISABLED,"fixed task panel")
 	game.scouting.pressed.emit()

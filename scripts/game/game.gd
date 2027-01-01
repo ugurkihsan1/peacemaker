@@ -21,6 +21,7 @@ const TASK_ICONS={
 	"su":preload("res://assets/hud/water.svg"),
 	"kule":preload("res://assets/hud/tower.svg"),
 	"revir":preload("res://assets/hud/medic.svg"),
+	"fence":preload("res://assets/hud/defense.svg"),
 	"build":preload("res://assets/hud/hammer.svg"),
 	"food":preload("res://assets/hud/food.svg"),
 	"materials":preload("res://assets/hud/supplies.svg"),
@@ -28,7 +29,7 @@ const TASK_ICONS={
 	"pistol":preload("res://assets/hud/pistol.svg"),
 	"memory":preload("res://assets/hud/flame.svg"),
 }
-const HELP_TEXT="• Beş kişi seçip yola çık. Birine tıkla, işini düğmelerden seç ya da karakteri odaya sürükle.\n• Hız düğmesine dokunarak 1×, 2× ve duraklatma arasında geçiş yap.\n• İş ver ve Savunma düğmeleri işleri otomatik dağıtır.\n• İlk durakta Keşif ile araç parçalarını bul. Her iki parça için garaja işçi gönder. Dört onarımdan sonra garajdan yola çık. Araç kapasitesi insan ve yük sınırını belirler.\n• Çubuklar: sağlık, tokluk, dinçlik, moral. Acıkan yer, yorulan uyur. Gece nöbetçileri yerinden ayrılmaz; enerjisi biten uyuyakalır (dokunup uyandır), dövüşürken biten bitkin düşer.\n• Dostlar birbirini korur; anlaşamayanlar kavga edebilir.\n• Zombiler çite zarar verir. Zombilerle yalnızca silahlılar savaşır. Kulede ateşli silah gerekir. Zombiye tıklayarak hedef seç.\n• Kiler sol çiti, Telsiz sağ çiti onarır. Onarım malzeme harcar. Silahlar keşifte bulunur; ses yeni zombi çekebilir.\n• Keşifte öncelik seçersin, başka şeyler de çıkabilir. Mücevher haraçta 3 yemek yerine geçer.\n• Bakım: sargı, ağrı kesici, bozuk tabancayı onarma ve ölenler için anma duvarı. Bulunan kitabı morali düşen boştaki kişi ateş başında kendisi okur."
+const HELP_TEXT="• Beş kişi seçip yola çık. Birine tıkla, işini düğmelerden seç ya da karakteri odaya sürükle.\n• Hız düğmesine dokunarak 1×, 2× ve duraklatma arasında geçiş yap.\n• İş ver ve Savunma düğmeleri işleri otomatik dağıtır.\n• İlk durakta Keşif ile araç parçalarını bul. Her iki parça için garaja işçi gönder. Dört onarımdan sonra garajdan yola çık. Araç kapasitesi insan ve yük sınırını belirler.\n• Çubuklar: sağlık, tokluk, dinçlik, moral. Acıkan yer, yorulan uyur. Gece nöbetçileri yerinden ayrılmaz; enerjisi biten uyuyakalır (dokunup uyandır), dövüşürken biten bitkin düşer.\n• Dostlar birbirini korur; anlaşamayanlar kavga edebilir.\n• Zombiler çite zarar verir. Zombilerle yalnızca silahlılar savaşır. Kulede ateşli silah gerekir. Zombiye tıklayarak hedef seç.\n• Birini boş odaya da gönderebilirsin, orada bekler. Sol ve sağ çitte oda kurulmadan da nöbet tutulur; Kiler ve Telsiz onarımı iki kat hızlandırır. Onarım malzeme harcar. Silahlar keşifte bulunur; ses yeni zombi çekebilir.\n• Keşifte öncelik seçersin, başka şeyler de çıkabilir. Mücevher haraçta 3 yemek yerine geçer.\n• Bakım: sargı, ağrı kesici, bozuk tabancayı onarma ve ölenler için anma duvarı. Bulunan kitabı morali düşen boştaki kişi ateş başında kendisi okur."
 var g
 var stage
 var root: VBoxContainer
@@ -751,7 +752,7 @@ func select_character(id:String) -> void:
 			return
 		weapon_transfer=false
 		selected_id=id
-	elif selected_room>=0 and (g.s.rooms[selected_room].t!="" or g.s.rooms[selected_room].b!="") and g.s.rooms[selected_room].t!="atolye":
+	elif selected_room>=0 and g.s.rooms[selected_room].t!="atolye":
 		assign_drop(id,selected_room)
 		return
 	else:
@@ -773,7 +774,7 @@ func select_room(i:int) -> void:
 		return
 	if g.road_ready() and i==g.GARAGE:
 		selected_id=""
-	if selected_id!="" and (g.s.rooms[i].t!="" or g.s.rooms[i].b!=""):
+	if selected_id!="":
 		assign_drop(selected_id,i)
 		return
 	selected_room=-1 if selected_room==i else i
@@ -783,14 +784,14 @@ func assign_drop(id:String,i:int) -> void:
 	if i<0:
 		selected_id=id
 		selected_room=-1
-	elif g.s.rooms[i].t=="" and g.s.rooms[i].b=="":
-		selected_id=id
-		selected_room=i
 	elif g.s.rooms[i].t=="atolye":
 		g.notify("Atölye zaten çalışıyor.")
 	else:
-		g.assign(id,i)
+		var sent=g.assign(id,i)
 		clear_selection()
+		# Offer the build menu right after sending someone to an empty room.
+		if sent and not g.s.night and g.empty_room(i) and g.build_options(i).any(func(kind):return g.can_build(i,kind)):
+			selected_room=i
 	save_and_refresh()
 
 func focus_zombie(id:int) -> void:
@@ -1305,7 +1306,7 @@ func render_team() -> void:
 				var exists=s.rooms.any(func(q):return q.t==t or q.b==t)
 				var info="Kurulu" if exists else "%d malz." % spec.c
 				if t in ["kapiL","kapiR"]:
-					info+="  ·  Çit onarımı"
+					info+="  ·  Hızlı çit onarımı"
 				action(grid,"%s\n%s" % [spec.n,info],func():
 					g.build(i,t,selected_id)
 					clear_selection()
@@ -1326,13 +1327,16 @@ func render_team() -> void:
 		if late!="":
 			label(panel_body,late,17,Color("#ea8b70")).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		var grid=action_grid()
-		task_option(grid,"Erzak","food",scout.bind("y"))
-		task_option(grid,"Malzeme","materials",scout.bind("m"))
-		task_option(grid,"İlaç","medicine",scout.bind("ilac"))
+		if grid.columns<=3:
+			grid.columns=2
+		task_option(grid,scout_caption(x,"Erzak","y"),"food",scout.bind("y"))
+		task_option(grid,scout_caption(x,"Malzeme","m"),"materials",scout.bind("m"))
+		task_option(grid,scout_caption(x,"İlaç","ilac"),"medicine",scout.bind("ilac"))
 		if g.next_part()!="":
-			task_option(grid,"Aranıyor" if g.part_scout() else g.next_part(),"garaj",scout.bind("part"))
+			task_option(grid,scout_caption(x,"Aranıyor" if g.part_scout() else g.next_part(),"part"),"garaj",scout.bind("part"))
 			grid.get_child(-1).disabled=g.part_scout()
 		grid.columns=mini(grid.columns,grid.get_child_count())
+		label(panel_body,"Her keşifte mücevher, ilaç ya da silah da çıkabilir.",16,DIM).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	elif task_page=="care":
 		render_care(x)
 
@@ -1365,6 +1369,15 @@ func stock_text() -> String:
 			parts.append("%d %s" % item)
 	return (g.garage_status() if g.garage_active() else g.pl().n)+("\n"+" · ".join(parts) if parts else "")
 
+## Priority on the first line, the usual mix on the second.
+func scout_caption(x:Dictionary,title:String,what:String) -> String:
+	var cargo=g.expected_haul(x,what)
+	var parts=["1 ilaç"] if what=="ilac" else []
+	for key in (["m","y","s"] if what=="m" else ["y","s","m"]):
+		if cargo[key]>0:
+			parts.append("%d %s" % [cargo[key],{"y":"yemek","s":"su","m":"malz."}[key]])
+	return title+"\n"+" · ".join(parts)
+
 func scout(resource:String) -> void:
 	g.send_out(selected_id,resource)
 	clear_selection()
@@ -1373,7 +1386,14 @@ func scout(resource:String) -> void:
 func add_room_task(grid:GridContainer,index:int) -> void:
 	var room=g.s.rooms[index]
 	var kind=room.t if room.t!="" else room.b
-	if kind=="" or room.t=="atolye":
+	if room.t=="atolye":
+		return
+	if kind=="":
+		if g.fence_side(index)!="":
+			task_option(grid,"Sol çit" if index==3 else "Sağ çit","fence",func():
+				g.assign(selected_id,index)
+				clear_selection()
+				save_and_refresh())
 		return
 	var title={"yatak":"Yatak","kule":"Kule","su":"Pompa"}.get(kind,g.data.ROOM[kind].n)
 	if kind=="mutfak":
@@ -1459,7 +1479,8 @@ func update_detail() -> void:
 		elif r.b!="":
 			detail.text="%s · %%%d" % [g.data.ROOM[r.b].n,roundi(r.p*100)]
 		elif r.t=="":
-			detail.text="Boş oda  ·  %d malzeme" % floori(s.m)
+			var here=s.team.filter(func(x):return x.job==selected_room and x.st!="out").map(func(x):return g.person_name(x.id))
+			detail.text="%s  ·  %s  ·  %d malzeme" % [{3:"Sol çit",5:"Sağ çit"}.get(selected_room,"Boş oda"),", ".join(here) if here else "Kimse yok",floori(s.m)]
 		else:
 			var here=s.team.filter(func(x):return x.job==selected_room and (x.hold or r.t!="mutfak")).map(func(x):return g.person_name(x.id))
 			detail.text=", ".join(here) if here.size()>0 else "Boş"
@@ -1619,7 +1640,7 @@ func update_hud() -> void:
 	var message_id=message.get("n",-1)
 	if message_id!=last_message_id:
 		last_message_id=message_id
-		message_timer=6.0
+		message_timer=message.get("d",6.0)
 	status.text=message.get("t","")
 	var notice=playing and is_instance_valid(roster) and message_timer>0 and not status.text.is_empty()
 	var color=Color("#ea8b70") if message.get("bad",false) else SUN
