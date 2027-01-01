@@ -312,7 +312,7 @@ func draw_scene() -> void:
 			var room_center=state.room_x(i)
 			var saved_origin=origin
 			var saved_scale=scale_factor
-			scale_factor.x=minf(scale_factor.x*(state.CW-2)/92.0,scale_factor.y*1.12)
+			scale_factor.x=interior_scale_x()
 			origin.x+=room_center*(saved_scale.x-scale_factor.x)
 			canvas.draw_set_transform(origin,0,scale_factor)
 			draw_beds(i,residents,scale_factor.x/saved_scale.x)
@@ -579,19 +579,24 @@ func draw_beds(index: int, residents: Array, ratio: float) -> void:
 # Each atlas row holds a left and right furnishing in two 40 x 80 cells.
 const SIDE_ROOMS=["yatak","ates","kule","kapiL","mutfak","kapiR","revir","su","bahce","atolye"]
 
+# Reserve both side bays only if the props and their trim fit together.
+func interior_scale_x() -> float:
+	var width=(state.CW-2)*scale_factor.x/scale_factor.y
+	if width<136:
+		return width*scale_factor.y/92.0
+	return minf(1.12,(width-46)/92.0)*scale_factor.y
+
 func draw_side_furnishings(rect: Rect2, margin: float, kind: String, night: bool) -> void:
 	var row=SIDE_ROOMS.find(kind)
 	if row<0:
 		return
 	var unit=scale_factor.y/scale_factor.x
-	var width=minf(40*unit,margin-1.5)
-	if width<18*unit:
-		return
+	var width=margin-unit
 	var atlas=texture_for("res://assets/rooms/side_furnishings.svg")
 	var cell=Vector2(atlas.get_size())/Vector2(2,SIDE_ROOMS.size())
 	var tint=Color("#a4adc2") if night else Color("#ede6db")
 	for side in range(2):
-		var center=rect.position.x+margin/2 if side==0 else rect.end.x-margin/2
+		var center=rect.position.x+width/2 if side==0 else rect.end.x-width/2
 		var target=Rect2(center-width/2,rect.end.y-78,width,78)
 		canvas.draw_texture_rect_region(atlas,target,Rect2(Vector2(side,row)*cell,cell),tint)
 
@@ -605,9 +610,7 @@ func draw_room(index: int, room: Dictionary, night: bool) -> void:
 		# Extend the wall behind the furniture instead of stretching the whole illustration.
 		var art_rect=Rect2(rect.get_center().x-46,p.y,92,96)
 		var art_width=rect.size.x*scale_factor.x
-		var furnishing_scale=Vector2(minf(art_width/92.0,scale_factor.y*1.12),scale_factor.y)
-		if art_width-92*furnishing_scale.x<40*scale_factor.y:
-			furnishing_scale.x=art_width/92.0
+		var furnishing_scale=Vector2(interior_scale_x(),scale_factor.y)
 		var furnishing_origin=origin+Vector2(rect.get_center().x*(scale_factor.x-furnishing_scale.x),0)
 		if 92*furnishing_scale.x<art_width-0.01:
 			var wall=Color("#80583d") if kind=="kapiL" else Color(visuals.WALL[kind])
@@ -616,8 +619,9 @@ func draw_room(index: int, room: Dictionary, night: bool) -> void:
 			for y in range(20,96,14):
 				canvas.draw_rect(Rect2(p+Vector2(0,y),Vector2(rect.size.x,1)),shade.darkened(0.14))
 			var margin=(rect.size.x-92*furnishing_scale.x/scale_factor.x)*0.5
-			for x in [p.x+margin-1.5,rect.end.x-margin]:
-				canvas.draw_rect(Rect2(x,p.y,1.5,96),TIMBER)
+			var trim=scale_factor.y/scale_factor.x
+			for x in [p.x+margin-trim,rect.end.x-margin]:
+				canvas.draw_rect(Rect2(x,p.y,trim,96),TIMBER)
 			draw_side_furnishings(rect,margin,kind,night)
 		canvas.draw_set_transform(furnishing_origin,0,furnishing_scale)
 		draw_interior(art_rect,kind,night)

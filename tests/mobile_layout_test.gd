@@ -117,6 +117,9 @@ func _run() -> void:
 		check_layout(game,str(resolution)+" landscape")
 		check(game.head_bg.size.y<=60,"landscape toolbar uses one row")
 		check(game.stage.scale_factor.x>1.9*game.stage.scale_factor.y,"landscape widens rooms")
+		var room_width=(g.CW-2)*game.stage.scale_factor.x
+		var margin=(room_width-92*game.stage.interior_scale_x())/game.stage.scale_factor.y/2
+		check(margin>=22.9 and margin<=40,"landscape side furnishings fit both walls")
 		for i in range(12):
 			var center=Vector2(g.room_x(i),g.floor_y(i)-45)
 			var local=game.stage.origin+center*game.stage.scale_factor
