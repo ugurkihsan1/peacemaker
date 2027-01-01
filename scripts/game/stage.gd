@@ -19,6 +19,7 @@ var visuals: Dictionary
 var textures: Dictionary={}
 var origin=Vector2.ZERO
 var scale_factor=Vector2.ONE
+const FIGURE_SCALE=0.8
 var actor_scale=1.0
 var drag_id=""
 var drag_start=Vector2.ZERO
@@ -50,7 +51,7 @@ func view_transform() -> void:
 	# Give floors extra headroom on tall screens without stretching people.
 	var vertical=clampf(size.y/419.0,zoom,zoom*1.28) if camp else zoom
 	scale_factor=Vector2(zoom,vertical)
-	actor_scale=lerpf(zoom,vertical,0.4)
+	actor_scale=lerpf(zoom,vertical,0.4)*FIGURE_SCALE
 	origin=Vector2(size.x/2-200*zoom,size.y-408*vertical)
 	if camp:
 		origin.y-=maxf(0,size.y-364*vertical)*0.32
@@ -74,14 +75,14 @@ func person_at(p: Vector2) -> String:
 		if x.id in bed_hits:
 			continue
 		var dist=absf(p.x-x.x)
-		if dist<17 and p.y<x.y+6 and p.y>x.y-74 and dist<nearest:
+		if dist<17 and p.y<x.y+6 and p.y>x.y-maxf(52,72*actor_scale/scale_factor.y) and dist<nearest:
 			found=x.id
 			nearest=dist
 	return found
 
 func zombie_at(p: Vector2) -> int:
 	for z in state.s.z:
-		if absf(z.x-p.x)<22 and p.y<z.y+8 and p.y>z.y-76:
+		if absf(z.x-p.x)<22 and p.y<z.y+8 and p.y>z.y-maxf(52,72*actor_scale/scale_factor.y):
 			return int(z.id)
 	return 0
 
@@ -125,11 +126,12 @@ func _drop_data(at_position: Vector2, value: Variant) -> void:
 
 func text_center(value: String, x: float, y: float, font_size: int=13, color: Color=INK) -> void:
 	var font=ThemeDB.fallback_font
-	var w=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
-	draw_set_transform(origin+Vector2(x,y)*scale_factor,0,Vector2.ONE*scale_factor.x)
-	var p=Vector2(-w/2,0)
-	draw_string_outline(font,p,value,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,3,OUTLINE)
-	draw_string(font,p,value,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,color)
+	var pixels=maxi(9,roundi(font_size*scale_factor.x))
+	var w=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x
+	draw_set_transform((origin+Vector2(x,y)*scale_factor).round(),0,Vector2.ONE)
+	var p=Vector2(roundf(-w/2),0)
+	draw_string_outline(font,p,value,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels,3,Color("#20201e"))
+	draw_string(font,p,value,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels,color)
 	draw_set_transform(origin,0,scale_factor)
 
 func polygon(points: Array, color: Color) -> void:
@@ -264,15 +266,15 @@ func _draw() -> void:
 			poses.erase(id)
 	for x in residents:
 		for y in residents:
-			if x.id<y.id and not bed_hits.has(x.id) and not bed_hits.has(y.id) and (selected_id in [x.id,y.id] or (x.job==y.job and absf(x.x-y.x)<70 and absf(x.y-y.y)<10)):
+			if x.id<y.id and not bed_hits.has(x.id) and not bed_hits.has(y.id) and selected_id in [x.id,y.id]:
 				var r=state.rel(x.id,y.id)
 				if r:
-					var a=Vector2(x.x,x.y-64)
-					var b=Vector2(y.x,y.y-64)
+					var a=Vector2(x.x,x.y-70*actor_scale/scale_factor.y)
+					var b=Vector2(y.x,y.y-70*actor_scale/scale_factor.y)
 					if r<0:
-						draw_dashed_line(a,b,Color("#ff7450"),2,5)
+						draw_dashed_line(a,b,Color("#df9077"),1.2,4)
 					else:
-						draw_line(a,b,Color("#8fdc9a"),2,true)
+						draw_line(a,b,Color("#a4c99d"),1.2,true)
 	for z in s.z:
 		draw_zombie(z)
 	for x in residents:
@@ -340,29 +342,37 @@ func draw_roof(s: Dictionary, look: Dictionary) -> void:
 		draw_circle(Vector2(x,90),2,BRASS)
 
 func draw_empty(rect: Rect2) -> void:
-	draw_rect(rect,Color("#152832"))
+	draw_rect(rect,Color("#2b302f"))
 	var p=rect.position
 	for j in range(6):
-		draw_rect(Rect2(p+Vector2(2,j*16+1),Vector2(rect.size.x-4,14)),Color("#213941"))
-	for i in [-1,1]:
-		draw_line(rect.get_center()-Vector2(38,i*42),rect.get_center()+Vector2(38,i*42),Color("#2b454b"),5,true)
-		for j in [-1,1]:
-			draw_circle(rect.get_center()+Vector2(i*38,j*42),1.8,Color("#779194"))
+		draw_rect(Rect2(p+Vector2(1,1+j*16),Vector2(rect.size.x-2,15)),Color("#343a38"))
+	for edge in [3,rect.size.x-6]:
+		draw_rect(Rect2(p+Vector2(edge,0),Vector2(3,96)),Color("#42463e"))
 	var center=rect.get_center()
 	if absf(center.x-state.LAD)<1:
-		center.x+=26
-	draw_circle(center,17,Color("#122933"),true,-1,true)
-	draw_circle(center,16,Color("#75adab"),false,1.6,true)
+		center.x+=24
+	draw_set_transform(origin+center*scale_factor,0,Vector2.ONE*scale_factor.x)
+	draw_circle(Vector2.ZERO,12,Color("#2a302e"),true,-1,true)
+	draw_circle(Vector2.ZERO,11.5,Color("#778172"),false,1.2,true)
 	for axis in [Vector2.RIGHT,Vector2.DOWN]:
-		draw_line(center-axis*8,center+axis*8,Color("#b1dfcc"),3,true)
+		draw_line(-axis*6,axis*6,Color("#c7c9ad"),2,true)
+	draw_set_transform(origin,0,scale_factor)
 
 func draw_room_effects(kind: String, p: Vector2) -> void:
 	match kind:
 		"ates":
-			var fire=p+Vector2(22,72)
+			var fire=p+Vector2(9,74)
+			# Keep the firebox clear of the first seat.
+			draw_rect(Rect2(p+Vector2(6,18),Vector2(5,43)),Color("#302e2b"))
+			draw_rect(Rect2(p+Vector2(1,59),Vector2(16,30)),Color("#302d29"))
+			draw_rect(Rect2(p+Vector2(0,58),Vector2(18,3)),BRASS)
+			draw_rect(Rect2(p+Vector2(3,65),Vector2(12,15)),Color("#160f0e"))
 			var flicker=sin(ambient*7.2)+0.5*sin(ambient*13.7)
 			draw_circle(fire,18+flicker,Color(1,0.48,0.08,0.14))
 			draw_circle(fire,9+flicker,Color(1,0.81,0.27,0.22))
+			for i in [-1,0,1]:
+				var base=fire+Vector2(i*3,5)
+				polygon([base+Vector2(-2,0),base+Vector2(0,-10+abs(i)*3+flicker),base+Vector2(2,0)],Color("#ffc163") if i==0 else Color("#f47938"))
 			for i in range(5):
 				var life=fmod(ambient*0.76+i*0.2,1.0)
 				var point=fire+Vector2(6*sin(i*9+life*4),3-19*life)
@@ -378,10 +388,20 @@ func draw_room_effects(kind: String, p: Vector2) -> void:
 
 func draw_interior(rect: Rect2, kind: String, night: bool) -> void:
 	var p=rect.position
+	if kind in ["kapiL","kapiR"]:
+		var asset="pantry" if kind=="kapiL" else "radio"
+		var room=texture_for("res://assets/rooms/%s.svg" % asset)
+		draw_texture_rect(room,rect,false,Color("#c1c7d5") if night else Color.WHITE)
+		if kind=="kapiR":
+			for i in range(6):
+				var level=1.5+sin(ambient*4+i*2.5)
+				draw_rect(Rect2(p+Vector2(15+i*2,59-level),Vector2(1.2,level)),Color("#9de6b1"))
+			draw_circle(p+Vector2(30,55),1.1,Color("#fb8b55") if fmod(ambient,1.4)<0.95 else TIMBER)
+		return
 	var wall=Color(visuals.WALL[kind]).darkened(0.23 if night else 0.05)
 	draw_rect(rect,wall)
 	for i in range(1,7):
-		draw_rect(Rect2(p+Vector2(0,i*14),Vector2(rect.size.x,1)),wall.darkened(0.16))
+		draw_rect(Rect2(p+Vector2(0,i*14),Vector2(rect.size.x,1)),wall.darkened(0.08))
 	draw_rect(Rect2(p+Vector2(0,90),Vector2(rect.size.x,6)),TIMBER)
 	if kind=="yatak":
 		# Recessed timber alcove with amber reading lamps.
@@ -394,10 +414,10 @@ func draw_interior(rect: Rect2, kind: String, night: bool) -> void:
 			draw_circle(light,8,Color(1,0.65,0.2,0.21))
 			draw_rect(Rect2(light-Vector2(4,1),Vector2(8,2)),Color("#ffda8d"))
 		return
-	var window_x=52 if kind in ["ates","su","kapiL"] else 8
+	var window_x=52 if kind in ["ates","su"] else 8
 	var frame=p+Vector2(window_x,27)
 	draw_rect(Rect2(frame,Vector2(30,25)),TIMBER)
-	draw_rect(Rect2(frame+Vector2(2,2),Vector2(26,21)),Color("#334c70") if night else Color("#efaf7c"))
+	draw_rect(Rect2(frame+Vector2(2,2),Vector2(26,21)),Color("#334c70") if night else Color("#ba9870"))
 	draw_rect(Rect2(frame+Vector2(14,0),Vector2(2,25)),TIMBER)
 	draw_rect(Rect2(frame+Vector2(0,12),Vector2(30,2)),TIMBER)
 	var lamp=p+Vector2(19 if window_x==52 else 72,26)
@@ -410,16 +430,11 @@ func draw_interior(rect: Rect2, kind: String, night: bool) -> void:
 			for axis in [Vector2.RIGHT,Vector2.DOWN]:
 				draw_line(p+Vector2(68,48)-axis*7,p+Vector2(68,48)+axis*7,Color("#c9594c"),4)
 		return
-	if kind in ["kapiL","kapiR"]:
-		for i in range(3):
-			var crate=p+Vector2(9+i*25,71-i%2*8)
-			draw_rect(Rect2(crate,Vector2(23,25)),Color("#855438"))
-			draw_rect(Rect2(crate,Vector2(23,25)),BRASS,false,2)
-			draw_line(crate,crate+Vector2(23,25),BRASS,2)
-	else:
-		var tex=texture_for("res://assets/rooms/%s.svg" % kind)
-		if tex:
-			draw_texture_rect(tex,rect,false)
+	if kind=="ates":
+		return
+	var tex=texture_for("res://assets/rooms/%s.svg" % kind)
+	if tex:
+		draw_texture_rect(tex,rect,false)
 
 func bed_rect(index: int, slot: int, count: int) -> Rect2:
 	var columns=ceili(maxi(1,count)/3.0)
@@ -441,7 +456,7 @@ func draw_beds(index: int, residents: Array) -> void:
 		var surface=bed.end.y-8
 		var cover=Color("#81c5b5") if state.s.rooms[index].t=="revir" else Color("#5983b0")
 		if bunk:
-			cover=Color("#388a89") if i%2==0 else Color("#b96243")
+			cover=Color("#537875") if i%2==0 else Color("#815f4e")
 			draw_rect(Rect2(p.x,surface+3,width,5),TIMBER)
 			draw_rect(Rect2(p.x,surface+3,width,3),Color("#ad7349"))
 			draw_rect(Rect2(p.x,surface+3,width,1),Color("#ecc186"))
@@ -451,7 +466,7 @@ func draw_beds(index: int, residents: Array) -> void:
 		draw_rect(Rect2(p.x+3,surface-4,width*0.27,5),Color("#f9dfb8"))
 		if i<sleepers.size():
 			var actor=sleepers[i]
-			var length=minf(width-4,(bed.size.y-6)*2.85)
+			var length=minf(width-4,(bed.size.y-6)*2.85)*FIGURE_SCALE
 			var center=Vector2(p.x+width*0.225,surface-length*0.14*scale_factor.x/scale_factor.y)
 			bed_hits[actor.id]=bed
 			draw_set_transform(origin+center*scale_factor,-PI/2,Vector2.ONE*scale_factor.x)
@@ -465,8 +480,9 @@ func draw_beds(index: int, residents: Array) -> void:
 			if actor.id==selected_id:
 				draw_rect(bed,BRASS,false,2)
 		var occupied=i<sleepers.size()
-		var cover_height=minf(bed.size.y-9,width*0.225*scale_factor.x/scale_factor.y) if occupied else minf(10,width*0.16)
-		var blanket=Rect2(p.x+width*0.36,surface-cover_height,width*0.62,cover_height+4)
+		var cover_height=minf(bed.size.y-9,width*0.225*FIGURE_SCALE*scale_factor.x/scale_factor.y) if occupied else minf(10,width*0.16)
+		var fold=width*0.315 if occupied else width*0.36
+		var blanket=Rect2(p.x+fold,surface-cover_height,width*0.98-fold,cover_height+4)
 		draw_rect(blanket,cover)
 		draw_rect(Rect2(blanket.position,Vector2(4,blanket.size.y)),cover.lightened(0.3))
 		draw_rect(Rect2(blanket.position,Vector2(blanket.size.x,2)),cover.lightened(0.15))
@@ -501,6 +517,8 @@ func draw_room(index: int, room: Dictionary, night: bool) -> void:
 		draw_empty(rect)
 	else:
 		draw_interior(rect,kind,night)
+		# Keep the backdrop quieter than the moving foreground.
+		draw_rect(rect,Color("#18242c51") if night else Color("#23272238"))
 		if room.b!="":
 			draw_rect(rect,Color(0.04,0.1,0.13,0.59))
 			for y in [46,80]:
@@ -512,11 +530,12 @@ func draw_room(index: int, room: Dictionary, night: bool) -> void:
 		for side in [-1,1]:
 			draw_rect(Rect2(state.LAD+side*8-1,p.y,3,96),Color(0.12,0.08,0.06,0.65))
 		for y in range(7,96,13):
-			draw_rect(Rect2(state.LAD-7,p.y+y,15,2.2),Color(0.78,0.61,0.42,0.65))
+			draw_rect(Rect2(state.LAD-7,p.y+y,15,2.2),Color(0.68,0.55,0.41,0.54))
 	if kind!="":
-		draw_rect(Rect2(p,Vector2(rect.size.x,18)),Color(0.035,0.085,0.11,0.87))
+		draw_rect(Rect2(p,Vector2(rect.size.x,18)),Color("#282824"))
+		draw_rect(Rect2(p+Vector2(0,17),Vector2(rect.size.x,1)),Color("#645440"))
 		var title=state.data.ROOM[room.t].n if room.t!="" else "Kuruluyor"
-		text_center(title,rect.get_center().x,p.y+13.5,12 if title.length()>10 else 13)
+		text_center(title,rect.get_center().x,p.y+13.5,11 if title.length()>10 else 12)
 	if room.p>0:
 		draw_rect(Rect2(p+Vector2(2,18),Vector2(rect.size.x-4,3)),OUTLINE)
 		draw_rect(Rect2(p+Vector2(2,18),Vector2((rect.size.x-4)*minf(1,room.p),3)),Color("#85dbbd"))
@@ -529,7 +548,8 @@ func draw_shelter(s: Dictionary,look: Dictionary) -> void:
 		draw_room(i,s.rooms[i],s.night)
 	for floor_y in state.FY:
 		draw_rect(Rect2(51,floor_y,298,4),Color("#38282a"))
-		draw_rect(Rect2(51,floor_y,298,1.5),Color("#996340"))
+		draw_rect(Rect2(51,floor_y,298,1.5),Color("#b58a61"))
+		draw_rect(Rect2(58,floor_y-3,284,3),Color("#725039"))
 		for x in [55,153,247,345]:
 			draw_rect(Rect2(x-3,floor_y-2,7,7),Color("#27353b"))
 			draw_circle(Vector2(x+0.5,floor_y+1.5),1.4,Color("#b5a581"))
@@ -550,7 +570,9 @@ func draw_shelter(s: Dictionary,look: Dictionary) -> void:
 				for nail in [-7,7]:
 					draw_circle(Vector2(x+nail,y+2.5),1,TIMBER)
 		var label_x=edge+direction*21
-		text_center("%d/%d" % [roundi(s.door[side]),int(state.door_max())],label_x,210,11,Color("#ff958c") if strength<0.3 else INK)
+		draw_rect(Rect2(label_x-17,215,34,3),Color("#302822"))
+		draw_rect(Rect2(label_x-17,215,34*strength,3),Color("#e5b96d") if strength>0.3 else Color("#e57a59"))
+		text_center("%%%d" % roundi(strength*100),label_x,211,10,Color("#ff958c") if strength<0.3 else INK)
 		if s.p=="oyun":
 			var count=state.side_count(side)
 			var text="? zombi" if not s.night and state.ev()=="sis" else "%d zombi" % count
@@ -598,32 +620,37 @@ func draw_person(x: Dictionary) -> void:
 		var archetype=state.archetype(x.id)
 		poses[x.id]=SurvivorPose.new(p,tick,x.id,archetype,state.character(archetype).s)
 	var pose=poses[x.id]
-	pose.update(p,tick)
+	var on_floor=state.FY.has(p.y)
+	pose.update(p,tick,scale_factor/actor_scale,on_floor)
 	var facing=x.dir
-	if x.act=="vur" and x.get("aim",[]).size()==2:
+	if x.act=="otur":
+		facing=-1
+	elif not pose.walking and x.act=="vur" and x.get("aim",[]).size()==2:
 		facing=-1 if x.aim[0]<x.x else 1
-	elif x.act=="cal" and x.job in [3,5]:
+	elif not pose.walking and x.act=="cal" and x.job in [3,5]:
 		facing=-1 if x.job==3 else 1
 	if facing==0:
 		facing=1
-	if not pose.climbing:
-		draw_set_transform(origin+p*scale_factor,0,Vector2(1,0.31)*scale_factor)
-		draw_circle(Vector2.ZERO,14,Color(0.02,0.04,0.07,0.52),true,-1,true)
+	if on_floor:
+		draw_set_transform(origin+p*scale_factor,0,Vector2(facing,1)*actor_scale)
 		if x.id==selected_id:
-			draw_circle(Vector2.ZERO,15,Color("#ffd284"),false,3,true)
+			draw_line(Vector2(-12,1.6),Vector2(12,1.6),Color("#ffd284"),2,true)
+		for side in [-1,1]:
+			var sole=pose.sole_position(side,x.act=="otur")
+			if is_zero_approx(sole.y):
+				draw_rect(Rect2(sole+Vector2(-4,-0.5),Vector2(10,1.5)),Color(0.05,0.04,0.03,0.65))
 	if tex:
 		draw_set_transform(origin+p*scale_factor,0,Vector2(facing,1)*actor_scale)
 		var repairing=x.act=="cal" and (x.job in [3,5] or state.s.rooms[x.job].b!="")
 		var target=Vector2.ZERO
 		if x.get("aim",[]).size()==2:
-			target=(Vector2(x.aim[0],x.aim[1])-p)*scale_factor*Vector2(facing,1)/actor_scale
+			target=(Vector2(x.aim[0],x.aim[1]+30-32*actor_scale/scale_factor.y)-p)*scale_factor*Vector2(facing,1)/actor_scale
 		pose.draw(self,tex,x,tick,ambient,repairing,target)
 	draw_set_transform(origin,0,scale_factor)
-	if x.id==selected_id:
-		polygon([p+Vector2(-5,-76),p+Vector2(5,-76),p+Vector2(0,-70)],Color("#ffd284"))
+	var head=p-Vector2(0,72*actor_scale/scale_factor.y)
 	if x.hp<98:
-		draw_rect(Rect2(p+Vector2(-13,-70),Vector2(26,3)),OUTLINE)
-		draw_rect(Rect2(p+Vector2(-12,-69),Vector2(24*clampf(x.hp/100,0,1),1.5)),Color("#ff7450"))
+		draw_rect(Rect2(head+Vector2(-11,-2),Vector2(22,3)),OUTLINE)
+		draw_rect(Rect2(head+Vector2(-10,-1),Vector2(20*clampf(x.hp/100,0,1),1.5)),Color("#ff7450"))
 
 func draw_zombie(z: Dictionary) -> void:
 	var tex=texture_for("res://assets/characters/%s.svg" % ("raider" if z.k else "zombie"))
@@ -659,7 +686,9 @@ func draw_zombie(z: Dictionary) -> void:
 		draw_set_transform(origin+(p+Vector2(z.dir*(3*lunge-3*impact),0))*scale_factor,sway*z.dir,Vector2(z.dir,1)*actor_scale)
 		draw_texture_rect(tex,Rect2(-18,-67-bounce,39,67),false,Color(1,1-0.31*impact,1-0.42*impact,0.7 if z.lurk else 1.0))
 		draw_set_transform(origin,0,scale_factor)
-	draw_rect(Rect2(p+Vector2(-13,-73),Vector2(26,4)),OUTLINE)
-	draw_rect(Rect2(p+Vector2(-12,-72),Vector2(24*clampf(z.hp/z.max,0,1),2)),Color("#ff7450"))
+	if z.hp<z.max or z.id==state.s.get("focus",0):
+		var head=p-Vector2(0,69*actor_scale/scale_factor.y)
+		draw_rect(Rect2(head-Vector2(11,2),Vector2(22,4)),OUTLINE)
+		draw_rect(Rect2(head-Vector2(10,1),Vector2(20*clampf(z.hp/z.max,0,1),2)),Color("#ff7450"))
 	if z.id==state.s.get("focus",0):
 		draw_circle(p+Vector2(0,-2),12,Color("#ffc97a"),false,2)

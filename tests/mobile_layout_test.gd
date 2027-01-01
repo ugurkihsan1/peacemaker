@@ -45,7 +45,34 @@ func check_layout(game, caption:String) -> void:
 	check(game.panel_body.size.x<=game.panel.size.x+1,caption+" — no horizontal panel overflow")
 	print("LAYOUT ",caption," screen=",game.size," camp=",stage_rect.size," panel=",panel_rect.size," header=",header_rect.size)
 
+func check_footing() -> void:
+	var pose=preload("res://scripts/game/survivor_pose.gd").new(Vector2.ZERO,0,"defne","defne","#d9a07a")
+	for seated in [false,true]:
+		for side in [-1,1]:
+			check(pose.sole_position(side,seated).y==0,"feet rest on the floor")
+	var supported=true
+	var planted=true
+	var previous={}
+	for i in range(1,100):
+		var p=Vector2(i*0.75,0)
+		pose.update(p,i*0.016,Vector2(1.2,1.5),true)
+		var contacts={}
+		for side in [-1,1]:
+			var sole=pose.sole_position(side,false)
+			if is_zero_approx(sole.y):
+				contacts[side]=p.x*1.2+sole.x
+				if previous.has(side) and absf(contacts[side]-previous[side])>0.001:
+					planted=false
+		supported=supported and not contacts.is_empty()
+		previous=contacts
+	check(supported and planted,"one boot stays planted without sliding during every step")
+	pose.update(Vector2(74.25,-1),2,Vector2.ONE,false)
+	check(pose.climbing,"climb leaves the floor")
+	pose.update(Vector2(74.25,-2),3,Vector2.ONE,true)
+	check(not pose.climbing and pose.sole_position(1,false).y==0,"landing plants both feet")
+
 func _run() -> void:
+	check_footing()
 	root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
 	root.size=Vector2i(540,960)
 	var g=root.get_node("GameState")
@@ -86,6 +113,9 @@ func _run() -> void:
 		check(game.speed_button.text==("Ⅱ" if value==0 else "%d×" % value),"speed caption follows state")
 	game.stage.view_transform()
 	check(game.stage.scale_factor.y*340>stage_before.size.y*0.78,"tall camp uses vertical space")
+	for actor in g.home():
+		var torso=game.stage.origin+Vector2(actor.x,actor.y)*game.stage.scale_factor-Vector2(0,34)*game.stage.actor_scale
+		check(game.stage.person_at(game.stage.world_point(torso))==actor.id,"smaller survivor remains selectable: "+actor.id)
 	for slot in range(2):
 		var bed=game.stage.bed_rect(0,slot,2)
 		check(game.stage.room_at(bed.get_center())==0,"bunk stays inside bedroom")
@@ -191,6 +221,34 @@ func _run() -> void:
 	check(g.s.team[0].sayT==0 and g.s.team[2].sayT>0,"combat suppresses needs and keeps alerts")
 	g.s.team[1].act=""
 	g.s.team.resize(5)
+	game.clear_selection()
+	game.refresh_panel()
+	for index in [3,5]:
+		var side="L" if index==3 else "R"
+		var title="Kiler" if index==3 else "Telsiz"
+		game.select_room(index)
+		await settle()
+		check(game.drawer_button.text.begins_with(title) and game.station_action.visible,title+" exposes fence controls")
+		check(game.stage.get_global_rect()==stage_before,title+" preserves camera")
+		game.station_action.pressed.emit()
+		await settle()
+		check(game.team_panel.visible,title+" opens guard picker")
+		var actor=g.s.team[0]
+		game.cards[0].pressed.emit()
+		await settle()
+		check(actor.job==index,title+" assigns guard")
+		actor.x=g.slot(actor)
+		actor.y=g.floor_y(index)
+		var before=g.s.door[side]
+		var materials=g.s.m
+		g.update_person(actor,0.1)
+		check(g.s.door[side]>before and g.s.m<materials,title+" repairs adjacent fence")
+		game.team_arrow.pressed.emit()
+	g.send_out("kemal","m")
+	game.select_room(5)
+	await settle()
+	check(game.detail.text.contains("Kemal"),"radio shows departing scout")
+	game.select_room(-1)
 	g.guest_come()
 	game.refresh_panel()
 	game.update_hud()

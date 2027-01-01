@@ -18,6 +18,10 @@ The supplied original browser prototype is archived verbatim at `reference/kapid
 - `tests/`: simulation and scene smoke tests, plus a two-stop integration journey with a protective test fixture.
 - `tools/extract_reference.cjs`: development-only script to regenerate extracted data/assets from the trusted archived HTML. Never needed at Godot runtime.
 
+## Middle floor
+
+The pantry (Kiler) and radio room (Telsiz) retain the saved room IDs `kapiL` and `kapiR` and slots 3 and 5. They show existing stock levels and scout return timers. Selecting a guard from either room uses the normal assignment command and keeps repair costs, fence combat and automatic defense in GameState.
+
 ## Equipment and movement
 
 `GameState.start` gives the first selected survivor one axe. Loading a save or moving camps preserves existing equipment. During play, the weapon button emits `weapon_pressed`. The next portrait or weapon tap invokes `give_weapon` for a transfer or swap. Tapping the source again cancels. Survivors outside the shelter cannot exchange weapons.

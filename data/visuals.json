@@ -1,15 +1,15 @@
 {
   "WALL": {
-    "yatak": "#2c5a7a",
-    "ates": "#7a3f35",
-    "mutfak": "#8a5b35",
+    "yatak": "#52615e",
+    "ates": "#705446",
+    "mutfak": "#75604c",
     "kapiL": "#3f5a5c",
     "kapiR": "#3f5a5c",
-    "su": "#1f6272",
-    "bahce": "#4c6335",
-    "revir": "#5a7f86",
-    "kule": "#5b4b6e",
-    "atolye": "#6b5138"
+    "su": "#465e62",
+    "bahce": "#59604a",
+    "revir": "#596b64",
+    "kule": "#524e55",
+    "atolye": "#635647"
   },
   "LOOK": {
     "orman": {
