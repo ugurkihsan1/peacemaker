@@ -893,10 +893,28 @@ func zombie_facing(z: Dictionary) -> int:
 		return 0
 	return -1 if z.dir<0 else 1
 
+const ZOMBIE_COATS=[Color("#758360"),Color("#a55d47"),Color("#527885")]
+
+func draw_zombie_arm(shoulder: Vector2, elbow: Vector2, hand: Vector2, coat: Color, tint: Color) -> void:
+	var ink=Color("#29252a")*tint
+	var skin=Color("#a6bc8a")*tint
+	canvas.draw_polyline([shoulder,elbow,hand],ink,6.3,true)
+	canvas.draw_line(elbow,hand,skin,4.3,true)
+	canvas.draw_circle(shoulder,3.8,ink,true,-1,true)
+	canvas.draw_circle(shoulder,2.9,coat*tint,true,-1,true)
+	canvas.draw_line(shoulder,elbow,coat*tint,5.8,true)
+	canvas.draw_line(elbow,elbow.lerp(shoulder,0.23),coat.darkened(0.28)*tint,6,true)
+	canvas.draw_circle(hand,3.2,ink,true,-1,true)
+	canvas.draw_circle(hand,2.3,skin,true,-1,true)
+
 func draw_zombie(z: Dictionary) -> void:
 	var tex=texture_for("res://assets/characters/%s.svg" % ("raider" if z.k else "zombie"))
 	var p=Vector2(z.x,z.y)
 	var facing=zombie_facing(z)
+	var variant=int(z.id)%ZOMBIE_COATS.size()
+	var coat: Color=ZOMBIE_COATS[variant]
+	var tile=tex.get_width()/2.0 if tex else 0.0
+	var region=Rect2(tile if facing==0 else 0,variant*tile*44/48,tile,tile*44/48)
 	if tex and facing==0:
 		# Anchor alternating hands and feet to the rung spacing.
 		var grip=sin((z.y-state.FY[0])*PI/13)
@@ -904,10 +922,11 @@ func draw_zombie(z: Dictionary) -> void:
 		for side in [-1,1]:
 			var hand=Vector2(side*8,-45+side*grip*9)
 			var foot=Vector2(side*7,-7-side*grip*6)
-			canvas.draw_line(Vector2(side*5,-32),hand,Color("#9db694"),4,true)
-			canvas.draw_circle(hand,2.7,Color("#afc59f"),true,-1,true)
-			canvas.draw_line(Vector2(side*4,-21),foot,Color("#293b40"),6,true)
-		canvas.draw_texture_rect_region(tex,Rect2(-24+grip,-61,48,44),Rect2(144,0,144,132))
+			var elbow=Vector2(side*12,-38+side*grip*3)
+			draw_zombie_arm(Vector2(side*6,-35),elbow,hand,coat,Color.WHITE)
+			canvas.draw_line(Vector2(side*4,-21),foot,Color("#344749"),7,true)
+			canvas.draw_line(foot+Vector2.LEFT*3,foot+Vector2.RIGHT*3,Color("#231f21"),4,true)
+		canvas.draw_texture_rect_region(tex,Rect2(-24+grip,-61,48,44),region)
 		canvas.draw_set_transform(origin,0,scale_factor)
 	elif tex:
 		var phase=state.s.run*(6.3 if z.act else 3.8)+z.id*2.7
@@ -948,7 +967,11 @@ func draw_zombie(z: Dictionary) -> void:
 				canvas.draw_line(knee+Vector2.UP,foot,cloth,5,true)
 				canvas.draw_line(foot+Vector2.LEFT*3,foot+Vector2.RIGHT*5,Color("#202b2d")*tint,4,true)
 			canvas.draw_set_transform(anchor+Vector2.UP*(21+bob)*actor_scale,sway*facing,mirror)
-			canvas.draw_texture_rect_region(tex,Rect2(-18,-39,48,44),Rect2(0,0,144,132),tint)
+			var drag=sin(stride)*2.5 if walking else sin(phase)*1.3
+			var reach_out=5*lunge-3*impact
+			draw_zombie_arm(Vector2(6,-14),Vector2(14,-13+drag),Vector2(22+reach_out,-16+drag),coat.darkened(0.24),tint)
+			canvas.draw_texture_rect_region(tex,Rect2(-22,-39,48,44),region,tint)
+			draw_zombie_arm(Vector2(-3,-13),Vector2(6,-8-drag),Vector2(16+reach_out,-8-drag-6*lunge),coat,tint)
 		canvas.draw_set_transform(origin,0,scale_factor)
 	if z.hp<z.max or z.id==state.s.get("focus",0):
 		var head=p-Vector2(0,69*actor_scale/scale_factor.y)
