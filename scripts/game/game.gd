@@ -64,6 +64,7 @@ var team_panel: PanelContainer
 var team_arrow: Button
 var info_panel: PanelContainer
 var info_button: Button
+var profile_face: TextureRect
 var profile_name: Label
 var profile_job: Label
 var profile_stats: Array[Label]=[]
@@ -817,7 +818,7 @@ func add_card(parent:Node,id:String,mode:String,on:bool,callback:Callable) -> vo
 	b.mode=mode
 	b.cdata=g.character(id)
 	b.record=g.person(id)
-	b.portrait=stage.character_texture(id)
+	b.portrait=stage.portrait_for(id)
 	b.active=on
 	if mode=="oyun":
 		b.transferring=weapon_transfer
@@ -915,6 +916,12 @@ func build_team_panel() -> void:
 	var body=vbox(info_panel,10)
 	var heading=hbox(body,8)
 	hud_button(heading,"‹",54,step_profile.bind(-1))
+	profile_face=TextureRect.new()
+	profile_face.custom_minimum_size=Vector2(60,68)
+	profile_face.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	profile_face.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	profile_face.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	heading.add_child(profile_face)
 	profile_name=label(heading,"",24,MINT)
 	profile_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	profile_name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -1005,6 +1012,7 @@ func refresh_team_info() -> void:
 		viewed_id=g.s.team[0].id
 	var person=g.person(viewed_id)
 	var character=g.character(viewed_id)
+	profile_face.texture=stage.portrait_for(viewed_id)
 	profile_name.text=character.n
 	profile_job.text="%s  ·  %s" % [character.j,g.job_text(person)]
 	var values=[person.hp,person.tok,person.en,person.mor]
@@ -1422,7 +1430,7 @@ func render_guest() -> void:
 	var c=g.character(guest.id)
 	var row=hbox(panel_body,14)
 	var portrait=TextureRect.new()
-	portrait.texture=stage.character_texture(guest.id)
+	portrait.texture=stage.portrait_for(guest.id)
 	portrait.custom_minimum_size=Vector2(88,130)
 	portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED

@@ -43,7 +43,7 @@ func _ready() -> void:
 	buffer.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	add_child(buffer)
 	art=Node2D.new()
-	art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	buffer.add_child(art)
 	art.draw.connect(draw_buffer)
 	resized.connect(queue_redraw)
@@ -58,9 +58,14 @@ func texture_for(path: String) -> Texture2D:
 		textures[path]=load(path) if ResourceLoader.exists(path) else null
 	return textures[path]
 
-func character_texture(id: String) -> Texture2D:
-	var archetype=state.archetype(id)
-	return texture_for("res://assets/characters/%s.svg" % archetype)
+var portraits={}
+
+func portrait_for(id: String) -> Texture2D:
+	var key=state.archetype(id)
+	if not portraits.has(key):
+		portraits[key]=SurvivorPose.portrait(key)
+	return portraits[key]
+
 
 func view_transform() -> void:
 	# Leave room for the outermost attackers at both fences.
@@ -332,9 +337,11 @@ func draw_scene() -> void:
 				canvas.draw_texture_rect(vehicle,Rect2(235,232,115 if s.car==1 else 125,76),false)
 		for i in range(s.team.size()):
 			var x=s.team[i]
-			var tex=character_texture(x.id)
-			if tex:
-				canvas.draw_texture_rect(tex,Rect2(65+i*25,250,38,67),false)
+			var traveler=x.duplicate()
+			traveler.x=84+i*25
+			traveler.y=310
+			traveler.act=""
+			draw_person(traveler)
 		return
 	draw_shelter(s,look)
 	var residents=state.home()
@@ -575,11 +582,9 @@ func draw_beds(index: int, residents: Array, ratio: float) -> void:
 			bed_hits[actor.id]=hit
 			canvas.draw_set_transform(origin+center*scale_factor,-PI/2,Vector2.ONE*scale_factor.x)
 			var unit=length/146.0
-			canvas.draw_texture_rect_region(character_texture(actor.id),Rect2(Vector2(-30,-37)*unit,Vector2(60,58)*unit),Rect2(10,0,60,58))
-			var skin=Color(state.character(state.archetype(actor.id)).s)
-			for eye in [-7,7]:
-				canvas.draw_circle(Vector2(eye,0)*unit,2.6*unit,skin)
-				canvas.draw_line(Vector2(eye-3,0)*unit,Vector2(eye+3,0)*unit,TIMBER,1,true)
+			var face=portrait_for(actor.id)
+			var extent=Vector2(face.get_size().aspect(),1)*46*unit
+			canvas.draw_texture_rect(face,Rect2(-extent/2-Vector2(0,6)*unit,extent),false)
 			canvas.draw_set_transform(origin,0,scale_factor)
 			if actor.id==selected_id:
 				canvas.draw_rect(bed,BRASS,false,2)
@@ -734,18 +739,9 @@ func draw_shelter(s: Dictionary,look: Dictionary) -> void:
 		var direction=-1 if side=="L" else 1
 		var edge=state.XL if side=="L" else state.XR
 		var strength=s.door[side]/state.door_max()
-		var wood=Color("#965736") if strength>0 else Color("#403332")
-		for offset in [6,20]:
-			canvas.draw_rect(Rect2(edge+direction*offset-2,242,5,46),wood)
-		for j in range(5):
-			if strength>j/5.0:
-				var x=edge+direction*13
-				var y=281-j*9
-				canvas.draw_rect(Rect2(x-12,y,24,7),TIMBER)
-				canvas.draw_rect(Rect2(x-12,y,24,5),Color("#b77b4b"))
-				canvas.draw_line(Vector2(x-12,y),Vector2(x+12,y),Color("#f1ba77"),1)
-				for nail in [-7,7]:
-					canvas.draw_circle(Vector2(x+nail,y+2.5),1,TIMBER,true,-1,true)
+		canvas.draw_set_transform(origin+Vector2(edge,288)*scale_factor,0,Vector2(direction*scale_factor.x*0.5,scale_factor.y))
+		draw_barricade(strength)
+		canvas.draw_set_transform(origin,0,scale_factor)
 		var label_x=edge+direction*21
 		canvas.draw_rect(Rect2(label_x-17,215,34,3),Color("#302822"))
 		canvas.draw_rect(Rect2(label_x-17,215,34*strength,3),Color("#e5b96d") if strength>0.3 else Color("#e57a59"))
@@ -790,15 +786,74 @@ func draw_speech(residents: Array) -> void:
 		canvas.draw_string(font,Vector2(5,9.5*scale_factor.y/unit+4.5),actor.say,HORIZONTAL_ALIGNMENT_LEFT,-1,12,OUTLINE)
 		canvas.draw_set_transform(origin,0,scale_factor)
 
+func draw_barricade(strength: float) -> void:
+	var iron=Color("#33322e")
+	var steel=Color("#a39d88")
+	var dark=Color("#271f19")
+	canvas.draw_rect(Rect2(0,-3,54,5),Color("#100f0ccc"))
+	for x in [9,43]:
+		var top=-55 if x==9 else -59
+		if strength<=0:
+			top=-15 if x==9 else -9
+		canvas.draw_rect(Rect2(x-5,top,10,-top),dark)
+		canvas.draw_rect(Rect2(x-4,top,6,-top),Color("#755338"))
+		canvas.draw_line(Vector2(x-4,top),Vector2(x-4,0),Color("#bd9160"),1.3)
+		for y in [top+2,-6]:
+			canvas.draw_rect(Rect2(x-6,y,12,5),iron)
+			canvas.draw_rect(Rect2(x-6,y,12,1),steel)
+			canvas.draw_circle(Vector2(x,y+2.5),1,steel)
+	if strength>0:
+		for wire in [0,5]:
+			var a=Vector2(6,-54+wire)
+			var b=Vector2(48,-58+wire)
+			canvas.draw_line(a,b,iron,2.0,true)
+			canvas.draw_line(a,b,steel,0.85,true)
+			for i in range(4):
+				var p=a.lerp(b,0.14+0.22*i)
+				for dx in [-2,2]:
+					canvas.draw_line(p+Vector2(dx,-3),p-Vector2(dx,-3),steel,1.1,true)
+	var boards=["#936546","#70513b","#ae7d50","#825839","#a87952"]
+	for i in range(5):
+		var fallen=strength<=[0.0,0.4,0.2,0.8,0.6][i]
+		var left=Vector2(1+i%3,-6-9*i)
+		var right=Vector2(51-i%2,left.y+[0,-2,1,-1,-3][i])
+		if fallen:
+			left=Vector2(i*4,-2-i)
+			right=Vector2(32+i*5,-1-(i%2)*8)
+		var wood=Color(boards[i]).darkened(0.36 if fallen else 0.0)
+		canvas.draw_line(left,right,dark,10,true)
+		canvas.draw_line(left,right,wood,8,true)
+		for n in [-3,1,3]:
+			var grain=Vector2(0,n)
+			canvas.draw_line(left+grain,right+grain,wood.lightened(0.27) if n==-3 else wood.darkened(0.19),1,true)
+		if not fallen:
+			for t in [0.15,0.84]:
+				var nail=left.lerp(right,t)
+				canvas.draw_circle(nail,1.6,dark)
+				canvas.draw_circle(nail-Vector2(0.3,0.4),0.8,steel)
+			if strength<0.6:
+				var crack=left.lerp(right,0.5)
+				canvas.draw_colored_polygon([crack+Vector2(-7,-5),crack+Vector2(4,3),crack-Vector2(1,5)],dark)
+	if strength>0:
+		var base=Vector2(8,-5)
+		var end=Vector2(44,-44 if strength>0.6 else -23 if strength>0.2 else -9)
+		canvas.draw_line(base,end,dark,8,true)
+		canvas.draw_line(base,end,Color("#585952"),6,true)
+		canvas.draw_line(base-Vector2.UP*2,end-Vector2.UP*2,iron,2,true)
+		for t in [0.06,0.94]:
+			canvas.draw_circle(base.lerp(end,t),1.6,steel)
+		for i in range(3):
+			var mark=base.lerp(end,0.32+i*0.14)
+			canvas.draw_line(mark-Vector2(3,1),mark+Vector2(3,1),Color("#d29d49"),3,true)
+
 func draw_person(x: Dictionary) -> void:
-	var tex=character_texture(x.id)
 	var p=Vector2(x.x,x.y)
 	var tick=state.s.run
 	if not poses.has(x.id):
 		var archetype=state.archetype(x.id)
 		poses[x.id]=SurvivorPose.new(p,tick,x.id,archetype,state.character(archetype).s)
 	var pose=poses[x.id]
-	var on_floor=state.FY.has(p.y)
+	var on_floor=state.s.p=="goc" or state.FY.has(p.y)
 	pose.update(p,tick,scale_factor/actor_scale,on_floor)
 	var facing=x.dir
 	if pose.climbing or pose.just_landed:
@@ -821,13 +876,12 @@ func draw_person(x: Dictionary) -> void:
 			var sole=pose.sole_position(side,x.act=="otur")
 			if is_zero_approx(sole.y):
 				canvas.draw_rect(Rect2(sole+Vector2(-4,-0.5),Vector2(10,1.5)),Color(0.05,0.04,0.03,0.65))
-	if tex:
-		canvas.draw_set_transform(origin+p*scale_factor,0,Vector2(facing,1)*actor_scale)
-		var repairing=x.act=="cal" and (x.job in [3,5] or state.s.rooms[x.job].t=="garaj" or state.s.rooms[x.job].b!="")
-		var target=Vector2.ZERO
-		if x.get("aim",[]).size()==2:
-			target=(Vector2(x.aim[0],x.aim[1]+30-32*actor_scale/scale_factor.y)-p)*scale_factor*Vector2(facing,1)/actor_scale
-		pose.draw(canvas,tex,x,tick,ambient,repairing,target)
+	canvas.draw_set_transform(origin+p*scale_factor,0,Vector2(facing,1)*actor_scale)
+	var repairing=x.act=="cal" and (x.job in [3,5] or state.s.rooms[x.job].t=="garaj" or state.s.rooms[x.job].b!="")
+	var target=Vector2.ZERO
+	if x.get("aim",[]).size()==2:
+		target=(Vector2(x.aim[0],x.aim[1]+30-32*actor_scale/scale_factor.y)-p)*scale_factor*Vector2(facing,1)/actor_scale
+	pose.draw(canvas,x,tick,ambient,repairing,target)
 	canvas.draw_set_transform(origin,0,scale_factor)
 	var head=p-Vector2(0,72*actor_scale/scale_factor.y)
 	if x.hp<98:

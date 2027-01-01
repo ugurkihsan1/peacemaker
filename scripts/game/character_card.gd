@@ -3,6 +3,10 @@ extends Button
 var record: Dictionary = {}
 var cdata: Dictionary = {}
 var portrait: Texture2D
+
+func _enter_tree() -> void:
+	texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
 var model
 var mode = "sec"
 var active = false
@@ -69,10 +73,9 @@ func draw_portrait(center: Vector2, radius: float) -> void:
 	else:
 		draw_circle(center,radius,Color("#78513f") if active else Color("#49473f"),true,-1,true)
 	if portrait:
-		var bounds = Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2)
-		# Exclude carried tools at the right edge of the full-body sprites.
-		bounds.size.x *= 55.0/64.0
-		draw_texture_rect_region(portrait,bounds,Rect2(8,0,55,64))
+		var extent=portrait.get_size()
+		extent*=radius*2.0/maxf(extent.x,extent.y)
+		draw_texture_rect(portrait,Rect2(center-extent/2,extent),false)
 
 func _draw() -> void:
 	if cdata.is_empty():
@@ -123,7 +126,7 @@ func _get_drag_data(_pos: Vector2) -> Variant:
 		return null
 	var preview = TextureRect.new()
 	preview.texture = portrait
-	preview.custom_minimum_size = Vector2(42,73)
+	preview.custom_minimum_size = Vector2(58,62)
 	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	set_drag_preview(preview)
