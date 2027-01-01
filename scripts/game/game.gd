@@ -33,6 +33,9 @@ var header: VBoxContainer
 var toolbar: BoxContainer
 var mixer=preload("res://scripts/game/game_audio.gd").new()
 var sound_button: Button
+var fullscreen_buttons: Array[Button]=[]
+var intro_fullscreen: Button
+var fullscreen_active=false
 var intro_sound: Button
 var sound_panel: PanelContainer
 var sound_sliders={}
@@ -111,6 +114,33 @@ func _ready() -> void:
 	show_main_menu(loaded)
 	set_process(true)
 
+func add_fullscreen_button(parent:Node, inset:int=0) -> Button:
+	var labeled=parent==main_menu
+	var width=210 if labeled else 60 if inset else 52
+	var item=bar_button(parent,"",width,toggle_fullscreen)
+	if inset:
+		item.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		item.offset_left=-inset-width
+		item.offset_right=-inset
+		item.offset_top=16
+		item.offset_bottom=76
+		item.add_theme_stylebox_override("normal",style(Color("#172823"),2))
+	fullscreen_buttons.append(item)
+	return item
+
+func toggle_fullscreen() -> void:
+	var mode=DisplayServer.window_get_mode()
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+func sync_fullscreen() -> void:
+	fullscreen_active=DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
+	for item in fullscreen_buttons:
+		item.icon=preload("res://assets/hud/windowed.svg") if fullscreen_active else preload("res://assets/hud/fullscreen.svg")
+		item.tooltip_text="Tam ekrandan çık" if fullscreen_active else "Tam ekran"
+		item.accessibility_name=item.tooltip_text
+		if item.get_parent()==main_menu:
+			item.text=item.tooltip_text
+
 func build_main_menu() -> void:
 	main_menu=Control.new()
 	add_child(main_menu)
@@ -128,6 +158,10 @@ func build_main_menu() -> void:
 	backing.set_content_margin_all(6)
 	save_caption.add_theme_stylebox_override("normal",backing)
 	main_menu.resized.connect(layout_menu)
+	if not fullscreen_buttons.is_empty():
+		add_fullscreen_button(main_menu,16)
+		intro_fullscreen=add_fullscreen_button(stage,152)
+		sync_fullscreen()
 
 func menu_action(caption:String,callback:Callable) -> Button:
 	var item=button(menu_list,caption,callback)
@@ -489,6 +523,8 @@ func build_interface() -> void:
 	vent.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	vent.draw.connect(draw_grille.bind(vent))
 	controls.add_child(vent)
+	if OS.has_feature("web") and JavaScriptBridge.get_interface("document").fullscreenEnabled:
+		add_fullscreen_button(controls)
 	var help_btn=bar_button(controls,"",52,show_help,preload("res://assets/hud/help.svg"))
 	help_btn.tooltip_text="Nasıl oynanır?"
 	help_btn.accessibility_name=help_btn.tooltip_text
@@ -1128,6 +1164,8 @@ func refresh_panel() -> void:
 	head_bg.visible=not selecting
 	intro_help.visible=selecting
 	intro_sound.visible=selecting
+	if intro_fullscreen:
+		intro_fullscreen.visible=selecting
 	stage.custom_minimum_size.y=108 if selecting else 170 if s.p=="goc" else 340
 	if s.p=="oyun" and not s.guest.is_empty():
 		clear_selection()
@@ -1590,6 +1628,8 @@ func update_hud() -> void:
 	status.add_theme_color_override("font_color",color)
 
 func _process(delta:float) -> void:
+	if not fullscreen_buttons.is_empty() and fullscreen_active!=(DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN):
+		sync_fullscreen()
 	if main_menu.visible:
 		return
 	var s=g.s
