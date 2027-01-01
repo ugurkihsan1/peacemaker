@@ -134,6 +134,8 @@ func _run() -> void:
 		check(game.stage.zombie_facing(zombie)==0,"zombie shows back between floors")
 		g.pursue(zombie,{"x":100.0,"y":floor_y},5.0)
 		check(game.stage.zombie_facing(zombie)!=0,"zombie resumes profile on landing")
+	var decor=game.stage.texture_for("res://assets/rooms/side_furnishings.svg")
+	check(decor!=null and decor.get_height()==decor.get_width()*game.stage.SIDE_ROOMS.size(),"landscape furnishings cover every room row")
 	for room in ["mutfak","kule","bahce","atolye","su","pantry","radio"]:
 		var texture=game.stage.texture_for("res://assets/rooms/%s.svg" % room)
 		check(texture!=null and texture.get_width()>=540,room+" has high-resolution art")

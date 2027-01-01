@@ -574,6 +574,25 @@ func draw_beds(index: int, residents: Array, ratio: float) -> void:
 			for y in range(-39,0,8):
 				canvas.draw_rect(Rect2(base+Vector2(64,y),Vector2(10,2)),Color("#e9b67a"))
 
+# Each atlas row holds a left and right furnishing in two 40 x 80 cells.
+const SIDE_ROOMS=["yatak","ates","kule","kapiL","mutfak","kapiR","revir","su","bahce","atolye"]
+
+func draw_side_furnishings(rect: Rect2, margin: float, kind: String, night: bool) -> void:
+	var row=SIDE_ROOMS.find(kind)
+	if row<0:
+		return
+	var unit=scale_factor.y/scale_factor.x
+	var width=minf(40*unit,margin-1.5)
+	if width<18*unit:
+		return
+	var atlas=texture_for("res://assets/rooms/side_furnishings.svg")
+	var cell=Vector2(atlas.get_size())/Vector2(2,SIDE_ROOMS.size())
+	var tint=Color("#a4adc2") if night else Color("#ede6db")
+	for side in range(2):
+		var center=rect.position.x+margin/2 if side==0 else rect.end.x-margin/2
+		var target=Rect2(center-width/2,rect.end.y-78,width,78)
+		canvas.draw_texture_rect_region(atlas,target,Rect2(Vector2(side,row)*cell,cell),tint)
+
 func draw_room(index: int, room: Dictionary, night: bool) -> void:
 	var p=Vector2(state.XL+state.CW*(index%3)+1,state.floor_y(index)-96)
 	var rect=Rect2(p,Vector2(state.CW-2,96))
@@ -585,13 +604,15 @@ func draw_room(index: int, room: Dictionary, night: bool) -> void:
 		var furnishing_scale=Vector2(minf(scale_factor.x,scale_factor.y*1.27),scale_factor.y)
 		var furnishing_origin=origin+Vector2(rect.get_center().x*(scale_factor.x-furnishing_scale.x),0)
 		if furnishing_scale.x<scale_factor.x:
-			var shade=Color(visuals.WALL[kind]).darkened(0.33 if night else 0.18)
+			var wall=Color("#80583d") if kind=="kapiL" else Color(visuals.WALL[kind])
+			var shade=wall.darkened(0.33 if night else 0.12)
 			canvas.draw_rect(rect,shade)
 			for y in range(20,96,14):
 				canvas.draw_rect(Rect2(p+Vector2(0,y),Vector2(rect.size.x,1)),shade.darkened(0.14))
 			var margin=rect.size.x*(1-furnishing_scale.x/scale_factor.x)*0.5
 			for x in [p.x+margin-1.5,rect.end.x-margin]:
 				canvas.draw_rect(Rect2(x,p.y,1.5,96),TIMBER)
+			draw_side_furnishings(rect,margin,kind,night)
 		canvas.draw_set_transform(furnishing_origin,0,furnishing_scale)
 		draw_interior(rect,kind,night)
 		canvas.draw_set_transform(origin,0,scale_factor)
