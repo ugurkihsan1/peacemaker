@@ -583,7 +583,7 @@ func draw_beds(index: int, residents: Array, ratio: float) -> void:
 			canvas.draw_set_transform(origin+center*scale_factor,-PI/2,Vector2.ONE*scale_factor.x)
 			var unit=length/146.0
 			var face=portrait_for(actor.id)
-			var extent=Vector2(face.get_size().aspect(),1)*46*unit
+			var extent=Vector2(face.get_size().aspect(),1)*58*unit
 			canvas.draw_texture_rect(face,Rect2(-extent/2-Vector2(0,6)*unit,extent),false)
 			canvas.draw_set_transform(origin,0,scale_factor)
 			if actor.id==selected_id:
