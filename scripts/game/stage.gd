@@ -705,10 +705,16 @@ func draw_person(x: Dictionary) -> void:
 		canvas.draw_rect(Rect2(head+Vector2(-11,-2),Vector2(22,3)),OUTLINE)
 		canvas.draw_rect(Rect2(head+Vector2(-10,-1),Vector2(20*clampf(x.hp/100,0,1),1.5)),Color("#ff7450"))
 
+func zombie_facing(z: Dictionary) -> int:
+	if not z.k and z.x==state.LAD and z.y not in state.FY:
+		return 0
+	return -1 if z.dir<0 else 1
+
 func draw_zombie(z: Dictionary) -> void:
 	var tex=texture_for("res://assets/characters/%s.svg" % ("raider" if z.k else "zombie"))
 	var p=Vector2(z.x,z.y)
-	if tex and z.x==state.LAD and z.y not in state.FY and not z.k:
+	var facing=zombie_facing(z)
+	if tex and facing==0:
 		# Anchor alternating hands and feet to the rung spacing.
 		var grip=sin((z.y-state.FY[0])*PI/13)
 		canvas.draw_set_transform(origin+p*scale_factor,0,Vector2.ONE*actor_scale)
@@ -718,7 +724,7 @@ func draw_zombie(z: Dictionary) -> void:
 			canvas.draw_line(Vector2(side*5,-32),hand,Color("#9db694"),4,true)
 			canvas.draw_circle(hand,2.7,Color("#afc59f"),true,-1,true)
 			canvas.draw_line(Vector2(side*4,-21),foot,Color("#293b40"),6,true)
-		canvas.draw_texture_rect_region(tex,Rect2(-10+grip,-59,21,42),Rect2(19,14,42,91))
+		canvas.draw_texture_rect_region(tex,Rect2(-24+grip,-61,48,44),Rect2(144,0,144,132))
 		canvas.draw_set_transform(origin,0,scale_factor)
 	elif tex:
 		var phase=state.s.run*(6.3 if z.act else 3.8)+z.id*2.7
@@ -736,8 +742,30 @@ func draw_zombie(z: Dictionary) -> void:
 		var lean=0.04+0.19*lunge-0.17*impact
 		var sway=lean+sin(phase)*0.075
 		var bounce=absf(cos(phase))*1.8 if not z.lurk else 0.0
-		canvas.draw_set_transform(origin+(p+Vector2(z.dir*(3*lunge-3*impact),0))*scale_factor,sway*z.dir,Vector2(z.dir,1)*actor_scale)
-		canvas.draw_texture_rect(tex,Rect2(-18,-67-bounce,39,67),false,Color(1,1-0.31*impact,1-0.42*impact,0.7 if z.lurk else 1.0))
+		var tint=Color(1,1-0.31*impact,1-0.42*impact,0.7 if z.lurk else 1.0)
+		var anchor=origin+(p+Vector2(facing*(3*lunge-3*impact),0))*scale_factor
+		if z.k:
+			canvas.draw_set_transform(anchor,sway*facing,Vector2(facing,1)*actor_scale)
+			canvas.draw_texture_rect(tex,Rect2(-18,-67-bounce,39,67),false,tint)
+		else:
+			# Drive the shuffle by distance so a stopped zombie keeps its footing.
+			var stride=z.x*facing*PI/18.0+z.id*2.7
+			var walking=not z.act and not z.lurk
+			var bob=absf(cos(stride))*1.6 if walking else bounce
+			var mirror=Vector2(facing,1)*actor_scale
+			canvas.draw_set_transform(anchor,0,mirror)
+			for side in [-1,1]:
+				var reach=side*sin(stride)*6 if walking else 0.0
+				var lift=maxf(0,side*cos(stride))*4 if walking else 0.0
+				var hip=Vector2(side*3,-22-bob)
+				var knee=Vector2(side*3+reach*0.5+2,-12-lift)
+				var foot=Vector2(side*3+reach,-2-lift)
+				var cloth=Color("#344749" if side==1 else "#253539")*tint
+				canvas.draw_line(hip,knee,cloth,6,true)
+				canvas.draw_line(knee+Vector2.UP,foot,cloth,5,true)
+				canvas.draw_line(foot+Vector2.LEFT*3,foot+Vector2.RIGHT*5,Color("#202b2d")*tint,4,true)
+			canvas.draw_set_transform(anchor+Vector2.UP*(21+bob)*actor_scale,sway*facing,mirror)
+			canvas.draw_texture_rect_region(tex,Rect2(-18,-39,48,44),Rect2(0,0,144,132),tint)
 		canvas.draw_set_transform(origin,0,scale_factor)
 	if z.hp<z.max or z.id==state.s.get("focus",0):
 		var head=p-Vector2(0,69*actor_scale/scale_factor.y)

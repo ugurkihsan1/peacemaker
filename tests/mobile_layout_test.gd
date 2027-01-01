@@ -110,6 +110,17 @@ func _run() -> void:
 	game.update_hud()
 	await settle()
 	check_layout(game,"540x960 camp")
+	var zombie={"x":150.0,"y":288.0,"v":20.0,"k":0,"dir":1}
+	for target in [110.0,190.0]:
+		var start_x=zombie.x
+		g.pursue(zombie,{"x":target,"y":288.0},0.1)
+		check(game.stage.zombie_facing(zombie)==signf(zombie.x-start_x),"zombie profile follows horizontal travel")
+	zombie.x=g.LAD
+	for floor_y in [188.0,288.0]:
+		g.pursue(zombie,{"x":100.0,"y":floor_y},0.1)
+		check(game.stage.zombie_facing(zombie)==0,"zombie shows back between floors")
+		g.pursue(zombie,{"x":100.0,"y":floor_y},5.0)
+		check(game.stage.zombie_facing(zombie)!=0,"zombie resumes profile on landing")
 	for room in ["mutfak","kule","bahce","atolye","su","pantry","radio"]:
 		var texture=game.stage.texture_for("res://assets/rooms/%s.svg" % room)
 		check(texture!=null and texture.get_width()>=540,room+" has high-resolution art")

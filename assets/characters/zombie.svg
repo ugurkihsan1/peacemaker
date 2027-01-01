@@ -1,1 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="90" height="146" viewBox="0 0 90 146"><path d="M28 100h10l-4 42H22zM42 100h10l8 40H48z" fill="#2c3a3d"/><path d="M24 58h32l4 46H22z" fill="#6a7b62"/><path d="M50 62l34-4v9l-32 6zM50 74l28 4v8l-30-4z" fill="#9db694"/><circle cx="40" cy="38" r="17" fill="#9db694"/><path d="M24 34q4-16 20-13 14 2 12 14-14-8-32-1" fill="#26302c"/><circle cx="47" cy="38" r="3" fill="#fff2b0"/><path d="M42 48h12" stroke="#3a1414" stroke-width="3"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="132" viewBox="0 0 96 44">
+  <!-- Right profile, mirrored by the renderer for leftward motion. -->
+  <path fill="#819678" d="M23 19l13-3 8 2 1 4-4-2-17 5z"/>
+  <path fill="#475947" d="M15 20l8-7 7 5-2 8-3 8 2 8-6-1-2 3-4-3-6 1 3-14z"/>
+  <path fill="#758267" d="M11 30l3-10 7-6 7 4-2 6-4 9 2 5-7-2-6 2z"/>
+  <path fill="#8a9e7b" d="M20 13l8-4 2 8-6 3z"/>
+  <path fill="#acc19a" d="M21 9Q21 1 30 2q8 1 7 10l2 2-3 1-1 4-8-1-5-5z"/>
+  <path fill="#293932" d="M20 12l-1-7 3 1-1-4 5 1 5-3 1 2q6 0 6 6l-7-2-1 3-4-1-2 5z"/>
+  <path fill="#72886b" d="M24 10l4 1-2 3-3-1z"/>
+  <path fill="#425849" d="M30 9l7-1-1 4-5 1z"/>
+  <circle cx="34" cy="10.5" r="1.55" fill="#ffeb9e"/>
+  <path fill="#592f29" d="M29 14l7 1-1 2-4-1z"/>
+  <path fill="#a7bd92" d="M19 22l12 5 10-2 5 2-1 4-2-3-2 2-1-1-10 3-14-5z"/>
+  <path fill="#52644e" d="M13 25q0-9 9-6l5 4-2 2 1 3-4-1-1 3z"/>
+  <path fill="#35473e" d="M13 32l5-3-2 3 4-1-6 4z"/>
+  <!-- Rear view, with the moving limbs drawn behind the coat. -->
+  <g transform="translate(48)">
+    <path fill="#475947" d="M14 20l10-5 10 5-2 13 2 10-6-2-2 3-5-2-7 1 2-10z"/>
+    <path fill="#79866a" d="M13 19l10-4 12 4-1 8-3 1-2 7 2 4-8-2-6 3 1-9-5-5z"/>
+    <path fill="#566851" d="M15 22l9 3 9-3-9 6zM18 35l9-4-2 3 4 1-6 1z"/>
+    <path fill="#8da57f" d="M16 10q0-8 8-8t8 8l1 3-3 1-2 5h-8l-2-5-3-1z"/>
+    <path fill="#293932" d="M16 11l-1-6 3 1-1-4 5 1 4-3 1 2q7 1 5 10l-4-1-1 3-4-2-2 2-2-4z"/>
+    <path fill="#3e5244" d="M19 6l5-2 5 2-5-1zM17 17l7 2 7-2-2 4-5 1-5-1z"/>
+  </g>
+</svg>
