@@ -31,6 +31,7 @@ jobs:
           unzip -jo templates.zip 'templates/web*.zip' -d "$HOME/.local/share/godot/export_templates/4.8.stable"
       - name: Export game
         run: |
+          sed -i '/^\[rendering\]/a textures/vram_compression/import_etc2_astc=true' project.godot
           "$RUNNER_TEMP/godot" --headless --import
           mkdir -p build
           "$RUNNER_TEMP/godot" --headless --export-release Web build/index.html
