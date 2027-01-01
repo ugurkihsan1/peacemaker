@@ -163,8 +163,8 @@ func polygon(points: Array, color: Color) -> void:
 	canvas.draw_colored_polygon(PackedVector2Array(points),color)
 
 func draw_landscape(left: float, top: float, width: float, look: Dictionary, night: bool) -> void:
-	var sky=Color("#102039") if night else Color("#315468")
-	var glow=Color("#344962") if night else Color("#f5ad78")
+	var sky=Color("#080f18") if night else Color("#222f38")
+	var glow=Color("#38333b") if night else Color("#a76b50")
 	# Interpolate the sky across each band rather than drawing flat stripes.
 	for i in range(8):
 		var t=i/8.0
@@ -184,7 +184,7 @@ func draw_landscape(left: float, top: float, width: float, look: Dictionary, nig
 			canvas.draw_circle(Vector2(left+fmod(i*79.7,width),top+fmod(i*31.5,(288-top)*0.46)),0.8,Color("#bed5df"))
 	var forest=state.s.pl=="orman" or state.s.p=="goc"
 	for layer in range(3):
-		var color=[Color("#70616a"),Color("#354757"),Color("#192f39")][layer]
+		var color=[Color("#4c4547"),Color("#273439"),Color("#121d20")][layer]
 		if night:
 			color=color.lerp(Color("#0a1926"),0.64)
 		var step=18+layer*9
@@ -205,12 +205,41 @@ func draw_landscape(left: float, top: float, width: float, look: Dictionary, nig
 					canvas.draw_rect(Rect2(x+5+j*10,296-h,6,9),BRASS if night and i%3==0 else color.darkened(0.22))
 	canvas.draw_rect(Rect2(left,288,width,180),Color("#12212c") if night else Color("#26343a"))
 	canvas.draw_rect(Rect2(left,288,width,4),Color(look.g))
+	if state.garage_active():
+		draw_smoke(night)
+		polygon([Vector2(345,384),Vector2(428,301),Vector2(428,330),Vector2(345,401)],Color("#454748"))
+		for j in range(6):
+			var a=Vector2(351+j*13,385-j*12)
+			canvas.draw_line(a,a+Vector2(6,-5),Color("#b19468"),1.5)
+
+var smoke_texture: GradientTexture2D
+
+func draw_smoke(night:bool) -> void:
+	if smoke_texture==null:
+		smoke_texture=GradientTexture2D.new()
+		smoke_texture.gradient=Gradient.new()
+		smoke_texture.gradient.colors=PackedColorArray([Color("#111719"),Color("#11171900")])
+		smoke_texture.fill=GradientTexture2D.FILL_RADIAL
+		smoke_texture.fill_from=Vector2(0.5,0.5)
+		smoke_texture.fill_to=Vector2(1,0.5)
+	for edge in [32,365]:
+		var drift=1 if edge<200 else -1
+		for i in range(22):
+			var t=fposmod(ambient*0.063+i/22.0,1.0)
+			var center=Vector2(edge+drift*(sin(t*11+edge)*6+t*31),267-t*236)
+			var radius=5+21*t
+			var extent=Vector2(radius*1.5,radius*3.2)
+			canvas.draw_texture_rect(smoke_texture,Rect2(center-extent,extent*2),false,Color(1,1,1,0.39*sin(PI*t)))
+		for i in range(15):
+			var t=fposmod(ambient*(0.12+0.01*(i%6))+i*0.31,1.0)
+			var ember=Vector2(edge+sin(i*18+t*6)*11,275-t*116)
+			canvas.draw_line(ember,ember+Vector2(0.4,-2),Color(1,0.54,0.24,(1-t)*(0.85 if night else 0.55)),0.65,true)
 
 func draw_intro() -> void:
 	# Anchor the ridge and lookout to the horizon on tall and wide screens.
 	var w=size.x
 	var h=size.y
-	var dusk=Color("#d08462")
+	var dusk=Color("#995d49")
 	for i in range(80):
 		var t=i/80.0
 		var sky=Color("#132c40").lerp(Color("#537988"),minf(1,t*1.85))
@@ -351,7 +380,7 @@ func draw_scene() -> void:
 		text_center("Molotof: sol veya sağ tarafa tıkla",200,55,15,Color("#ffc97a"))
 
 const TIMBER = Color("#33262a")
-const BRASS = Color("#dca05e")
+const BRASS = Color("#b78455")
 
 func draw_roof(s: Dictionary, look: Dictionary) -> void:
 	var frame = Color(look.get("frame","#6f4934"))
@@ -366,7 +395,7 @@ func draw_roof(s: Dictionary, look: Dictionary) -> void:
 		for i in range(16):
 			var x=80+i*15
 			var edge=45+i*19.4
-			var sheet=Color("#334655") if i%2 else Color("#3e5564")
+			var sheet=Color("#24323b") if i%2 else Color("#2e4148")
 			if s.pl=="kasaba":
 				sheet=sheet.lerp(Color("#bb563b"),0.55)
 			polygon([Vector2(x,67),Vector2(x+15,67),Vector2(edge+20,88),Vector2(edge,88)],sheet)
@@ -404,12 +433,17 @@ func draw_roof(s: Dictionary, look: Dictionary) -> void:
 			canvas.draw_circle(Vector2(x,90),2,BRASS,true,-1,true)
 
 func draw_empty(rect: Rect2) -> void:
-	canvas.draw_rect(rect,Color("#2b302f"))
+	canvas.draw_rect(rect,Color("#171f22"))
 	var p=rect.position
 	for j in range(6):
-		canvas.draw_rect(Rect2(p+Vector2(1,1+j*16),Vector2(rect.size.x-2,15)),Color("#343a38"))
+		canvas.draw_rect(Rect2(p+Vector2(1,1+j*16),Vector2(rect.size.x-2,15)),Color("#202a2e"))
 	for edge in [3,rect.size.x-6]:
-		canvas.draw_rect(Rect2(p+Vector2(edge,0),Vector2(3,96)),Color("#42463e"))
+		canvas.draw_rect(Rect2(p+Vector2(edge,0),Vector2(3,96)),Color("#344046"))
+	if state.garage_active():
+		for side in [0,1]:
+			var corner=p+Vector2(4 if side==0 else rect.size.x-4,4)
+			canvas.draw_line(corner+Vector2(0,22),corner+Vector2(13 if side==0 else -13,0),Color("#364044"),2,true)
+		canvas.draw_rect(Rect2(p.x,p.y+88,rect.size.x,8),Color("#131b1e"))
 	var center=rect.get_center()
 	if absf(center.x-state.LAD)<1:
 		center.x+=24
@@ -606,6 +640,22 @@ func draw_room(index: int, room: Dictionary, night: bool) -> void:
 	var kind=room.t if room.t!="" else room.b
 	if kind=="":
 		draw_empty(rect)
+		if state.garage_active() and index in [3,5]:
+			text_center("Sol çit" if index==3 else "Sağ çit",rect.get_center().x,p.y+16,10,Color("#bba990"))
+	elif kind=="garaj":
+		var bay=Rect2(p+Vector2(0,18),Vector2(rect.size.x,78))
+		canvas.draw_texture_rect(texture_for("res://assets/rooms/garage.svg"),bay,false)
+		var progress=(state.s.repair.step+state.s.repair.progress)/4.0
+		canvas.draw_rect(Rect2(p.x,p.y+18,rect.size.x*progress,2),Color("#99c5a3"))
+		if state.road_ready():
+			canvas.draw_line(p+Vector2(44,58),p+Vector2(55,61),Color("#c48152"),3)
+			polygon([p+Vector2(56,67),p+Vector2(68,60),p+Vector2(68,74)],Color("#ffda8866"))
+		else:
+			canvas.draw_line(p+Vector2(44,58),p+Vector2(55,39),Color("#ae724b"),3)
+			canvas.draw_line(p+Vector2(51,46),p+Vector2(51,59),Color("#e6b97f"),0.8)
+			for i in range(7):
+				var t=fposmod(ambient*0.36+i/7.0,1.0)
+				canvas.draw_circle(p+Vector2(48+t*4+sin(t*7),58-t*33),2+4*t,Color(0.8,0.78,0.7,0.22*(1-t)))
 	else:
 		# Extend the wall behind the furniture instead of stretching the whole illustration.
 		var art_rect=Rect2(rect.get_center().x-46,p.y,92,96)
@@ -661,6 +711,8 @@ func draw_room_title(rect: Rect2, room: Dictionary) -> void:
 	canvas.draw_rect(Rect2(p,Vector2(rect.size.x,18)),Color("#282824"))
 	canvas.draw_rect(Rect2(p+Vector2(0,17),Vector2(rect.size.x,1)),Color("#645440"))
 	var title=state.data.ROOM[room.t].n if room.t!="" else "Kuruluyor"
+	if room.t=="garaj":
+		title="Yola çık" if state.road_ready() else "Garaj   %d/4" % state.s.repair.step
 	text_center(title,rect.get_center().x,p.y+13.5,11 if title.length()>10 else 12)
 
 func draw_shelter(s: Dictionary,look: Dictionary) -> void:
@@ -768,7 +820,7 @@ func draw_person(x: Dictionary) -> void:
 				canvas.draw_rect(Rect2(sole+Vector2(-4,-0.5),Vector2(10,1.5)),Color(0.05,0.04,0.03,0.65))
 	if tex:
 		canvas.draw_set_transform(origin+p*scale_factor,0,Vector2(facing,1)*actor_scale)
-		var repairing=x.act=="cal" and (x.job in [3,5] or state.s.rooms[x.job].b!="")
+		var repairing=x.act=="cal" and (x.job in [3,5] or state.s.rooms[x.job].t=="garaj" or state.s.rooms[x.job].b!="")
 		var target=Vector2.ZERO
 		if x.get("aim",[]).size()==2:
 			target=(Vector2(x.aim[0],x.aim[1]+30-32*actor_scale/scale_factor.y)-p)*scale_factor*Vector2(facing,1)/actor_scale

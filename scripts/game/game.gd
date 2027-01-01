@@ -4,13 +4,14 @@ const Stage=preload("res://scripts/game/stage.gd")
 const CharacterCard=preload("res://scripts/game/character_card.gd")
 const INK=Color("#f6edda")
 const DIM=Color("#c9c5b2")
-const HOT=Color("#edbc74")
-const SUN=Color("#edbc74")
-const PANEL=Color("#242825")
-const BG=Color("#191d1b")
-const TILE=Color("#333a35")
-const MINT=Color("#aec8a6")
+const HOT=Color("#da9256")
+const SUN=Color("#da9256")
+const PANEL=Color("#1b2327")
+const BG=Color("#10171b")
+const TILE=Color("#2b383d")
+const MINT=Color("#95bcb5")
 const TASK_ICONS={
+	"garaj":preload("res://assets/hud/truck.svg"),
 	"kapiL":preload("res://assets/hud/pantry.svg"),
 	"kapiR":preload("res://assets/hud/radio.svg"),
 	"yatak":preload("res://assets/hud/bed.svg"),
@@ -24,7 +25,7 @@ const TASK_ICONS={
 	"food":preload("res://assets/hud/food.svg"),
 	"materials":preload("res://assets/hud/supplies.svg"),
 }
-const HELP_TEXT="• Beş kişi seçip yola çık. Birine tıkla, işini düğmelerden seç ya da karakteri odaya sürükle.\n• Hız düğmesine dokunarak 1×, 2× ve duraklatma arasında geçiş yap.\n• İş ver ve Savunma düğmeleri işleri otomatik dağıtır.\n• Her durakta birkaç gece dayan, sonra göç et. Araç kapasitesi insan ve yük sınırını belirler.\n• Çubuklar: sağlık, tokluk, dinçlik, moral. Acıkan yer, yorulan uyur.\n• Dostlar birbirini korur; anlaşamayanlar kavga edebilir.\n• Zombiler çite zarar verir. Zombilerle yalnızca silahlılar savaşır. Kulede ateşli silah gerekir. Zombiye tıklayarak hedef seç.\n• Kiler sol çiti, Telsiz sağ çiti onarır. Onarım malzeme harcar. Silahlar keşifte bulunur; ses yeni zombi çekebilir."
+const HELP_TEXT="• Beş kişi seçip yola çık. Birine tıkla, işini düğmelerden seç ya da karakteri odaya sürükle.\n• Hız düğmesine dokunarak 1×, 2× ve duraklatma arasında geçiş yap.\n• İş ver ve Savunma düğmeleri işleri otomatik dağıtır.\n• İlk durakta Keşif ile araç parçalarını bul. Her iki parça için garaja işçi gönder. Dört onarımdan sonra garajdan yola çık. Araç kapasitesi insan ve yük sınırını belirler.\n• Çubuklar: sağlık, tokluk, dinçlik, moral. Acıkan yer, yorulan uyur.\n• Dostlar birbirini korur; anlaşamayanlar kavga edebilir.\n• Zombiler çite zarar verir. Zombilerle yalnızca silahlılar savaşır. Kulede ateşli silah gerekir. Zombiye tıklayarak hedef seç.\n• Kiler sol çiti, Telsiz sağ çiti onarır. Onarım malzeme harcar. Silahlar keşifte bulunur; ses yeni zombi çekebilir."
 var g
 var stage
 var root: VBoxContainer
@@ -77,6 +78,7 @@ var cards: Array=[]
 var station_action: Button
 var summary_people: Label
 var camp_mark: TextureRect
+var garage_button: Button
 var detail: Label
 var help_dialog: AcceptDialog
 var restart_dialog: ConfirmationDialog
@@ -203,7 +205,7 @@ func bar_button(parent:Node,caption:String,width:int,callback:Callable,icon:Text
 	if primary:
 		b.add_theme_font_override("font",theme.get_font("font","Title"))
 	for state in ["normal","hover","pressed","disabled","focus"]:
-		var fill=Color("#eab971") if primary else Color.TRANSPARENT
+		var fill=Color("#d9975b") if primary else Color.TRANSPARENT
 		if state=="hover":
 			fill=Color("#ffdfa6") if primary else TILE
 		elif state=="pressed":
@@ -249,7 +251,7 @@ func task_button(caption:String,page:String,icon:Texture2D,primary:bool) -> Butt
 	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font",theme.get_font("font","Title"))
 	for state in ["normal","hover","pressed","hover_pressed"]:
-		var color=Color("#eab971") if primary else Color("#414e41")
+		var color=Color("#d9975b") if primary else Color("#414e41")
 		if state=="hover":
 			color=color.lightened(0.08)
 		var box=style(color,3)
@@ -572,6 +574,8 @@ func select_room(i:int) -> void:
 		clear_selection()
 		refresh_panel()
 		return
+	if g.road_ready() and i==g.GARAGE:
+		selected_id=""
 	if selected_id!="" and (g.s.rooms[i].t!="" or g.s.rooms[i].b!=""):
 		assign_drop(selected_id,i)
 		return
@@ -700,9 +704,9 @@ func panel_key() -> String:
 	var rooms=s.rooms.map(func(r):return r.t+":"+r.b)
 	var affordability=[]
 	if selected_room>=0 and s.rooms[selected_room].t=="" and s.rooms[selected_room].b=="":
-		for t in g.data.BUILD:
+		for t in g.build_options(selected_room):
 			affordability.append(g.can_build(selected_room,t))
-	return str([s.team.map(func(y):return [y.id,y.arm,y.st=="out"]),rooms,selected_id,selected_room,weapon_transfer,x.get("st",""),x.get("arm",""),affordability])
+	return str([g.next_part(),g.part_scout() if g.garage_active() else false,g.road_ready(),s.team.map(func(y):return [y.id,y.arm,y.st=="out"]),rooms,selected_id,selected_room,weapon_transfer,x.get("st",""),x.get("arm",""),affordability])
 
 func build_team_panel() -> void:
 	team_panel=PanelContainer.new()
@@ -920,6 +924,7 @@ func refresh_panel() -> void:
 	station_action=null
 	summary_people=null
 	camp_mark=null
+	garage_button=null
 	var s=g.s
 	var selecting=s.p=="sec"
 	head_bg.visible=not selecting
@@ -964,7 +969,7 @@ func refresh_panel() -> void:
 func render_selection() -> void:
 	var s=g.s
 	var heading=hbox(panel_body)
-	var title=label(heading,"Yol ekibi",28)
+	var title=label(heading,"Orman kampı   /   Ekibini seç",25)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var count=label(heading,"%d / 5" % s.sel.size(),23,MINT)
 	count.custom_minimum_size.x=70
@@ -986,11 +991,22 @@ func render_selection() -> void:
 	var info=label(panel_body,d,19,DIM)
 	info.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	info.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	flex_button(panel_body,"Yola çık" if s.sel.size()==5 else "%d kişi daha seç" % (5-s.sel.size()),func():
+	flex_button(panel_body,"Sığınağa gir" if s.sel.size()==5 else "%d kişi daha seç" % (5-s.sel.size()),func():
 		if g.start(s.sel.duplicate()):
 			clear_selection()
 			save_and_refresh()
 			show_help(),s.sel.size()==5,HOT)
+
+func draw_repair_meter() -> void:
+	if not g.garage_active() or not is_instance_valid(garage_button):
+		return
+	var width=(garage_button.size.x-28)/4
+	for i in range(4):
+		var x=8+i*(width+4)
+		var rect=Rect2(x,garage_button.size.y-6,width,3)
+		garage_button.draw_rect(rect,Color("#40515a"))
+		rect.size.x*=clampf(g.s.repair.step+g.s.repair.progress-i,0,1)
+		garage_button.draw_rect(rect,SUN)
 
 func render_team() -> void:
 	var s=g.s
@@ -1005,6 +1021,9 @@ func render_team() -> void:
 		camp_mark.texture=preload("res://assets/hud/camp.svg")
 		camp_mark.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		summary.add_child(camp_mark)
+		if g.garage_active():
+			garage_button=bar_button(summary,"Garaj",146,select_room.bind(g.GARAGE),TASK_ICONS.garaj)
+			garage_button.draw.connect(draw_repair_meter)
 		detail=label(summary,"",19)
 		detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		detail.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -1015,17 +1034,28 @@ func render_team() -> void:
 		make_detail()
 	if selected_room>=0 and (selected_id=="" or (s.rooms[selected_room].t=="" and s.rooms[selected_room].b=="")):
 		var r=s.rooms[selected_room]
-		if selected_room in [3,5]:
+		if r.t in ["kapiL","kapiR"]:
 			station_action=button(panel_body,"",choose_guard,true,HOT)
 			station_action.custom_minimum_size.y=54
+		elif r.t=="garaj":
+			if g.road_ready():
+				button(panel_body,"Yola çık",func():
+					g.arrive()
+					clear_selection()
+					save_and_refresh(),true,HOT)
+			else:
+				button(panel_body,"Tamirci seç",choose_guard,true,HOT)
 		elif r.t=="" and r.b=="":
 			var i=selected_room
 			var grid=action_grid()
-			for kind in g.data.BUILD:
+			grid.columns=mini(grid.columns,g.build_options(i).size())
+			for kind in g.build_options(i):
 				var t=kind
 				var spec=g.data.ROOM[t]
 				var exists=s.rooms.any(func(q):return q.t==t or q.b==t)
 				var info="Kurulu" if exists else "%d malz." % spec.c
+				if t in ["kapiL","kapiR"]:
+					info+="  ·  Çit onarımı"
 				action(grid,"%s\n%s" % [spec.n,info],func():
 					g.build(i,t,selected_id)
 					clear_selection()
@@ -1043,9 +1073,12 @@ func render_team() -> void:
 			add_room_task(grid,index)
 	elif task_page=="scout":
 		var grid=action_grid()
-		grid.columns=2
+		grid.columns=3 if g.next_part()!="" else 2
 		task_option(grid,"Erzak","food",scout.bind("y"))
 		task_option(grid,"Malzeme","materials",scout.bind("m"))
+		if g.next_part()!="":
+			task_option(grid,"Aranıyor" if g.part_scout() else g.next_part(),"garaj",scout.bind("part"))
+			grid.get_child(-1).disabled=g.part_scout()
 
 func scout(resource:String) -> void:
 	g.send_out(selected_id,resource)
@@ -1131,7 +1164,12 @@ func update_detail() -> void:
 	var s=g.s
 	if selected_room>=0 and (selected_id=="" or (s.rooms[selected_room].t=="" and s.rooms[selected_room].b=="")):
 		var r=s.rooms[selected_room]
-		if is_instance_valid(station_action):
+		if r.t=="garaj":
+			detail.text=g.garage_status()
+			if not g.road_ready():
+				var n=s.repair.step*2
+				detail.text+="\n%s%s   /   %s%s   /   %s" % ["✓ " if s.repair.found>=1 else "",g.PARTS[n],"✓ " if s.repair.found>=2 else "",g.PARTS[n+1],"Malzeme ödendi" if s.repair.progress>0 else "3 malzeme"]
+		elif is_instance_valid(station_action):
 			update_station()
 		elif r.b!="":
 			detail.text="%s · %%%d" % [g.data.ROOM[r.b].n,roundi(r.p*100)]
@@ -1149,7 +1187,7 @@ func update_detail() -> void:
 			return
 		detail.text=profile_text(x) if task_page=="profile" else "Sağlık %d   Tokluk %d   Enerji %d   Moral %d" % [roundi(x.hp),roundi(x.tok),roundi(x.en),roundi(x.mor)]
 	else:
-		detail.text=g.pl().n
+		detail.text=g.garage_status() if g.garage_active() else g.pl().n
 		summary_people.text="%d kişi" % g.home().size()
 
 func render_guest() -> void:
@@ -1257,6 +1295,8 @@ func update_hud() -> void:
 	var playing=s.p=="oyun"
 	time_label.text="Göç" if s.p=="goc" else "Yolculuk bitti" if s.p=="son" else "" if s.p=="sec" else "%s %d/%d%s" % [
 		"Gece" if s.night else "Gün",s.day,g.pl().days," · "+g.data.EVT[g.ev()][0] if g.ev()!="sakin" else ""]
+	if g.garage_active():
+		time_label.text=("Gece " if s.night else "Gün ")+str(s.day)+"   ·   "+g.data.EVT[g.ev()][0]
 	phase_icon.texture=NIGHT_ICON if playing and s.night else DAY_ICON
 	phase_icon.visible=playing
 	clock.visible=playing or s.p=="son"
@@ -1296,11 +1336,14 @@ func update_hud() -> void:
 	if overview:
 		var font=detail.get_theme_font("font")
 		var text_width=font.get_string_size(status.text,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x
-		inline_notice=notice and text_width<=root.size.x-32
-		camp_mark.visible=not inline_notice
+		inline_notice=notice and text_width<=root.size.x-(200 if g.garage_active() else 32)
+		camp_mark.visible=not inline_notice and not g.garage_active()
 		summary_people.visible=not inline_notice
 		detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if inline_notice else HORIZONTAL_ALIGNMENT_LEFT
-		detail.text=status.text if inline_notice else g.pl().n
+		detail.text=status.text if inline_notice else g.garage_status() if g.garage_active() else g.pl().n
+		if is_instance_valid(garage_button):
+			garage_button.text="Yola çık" if g.road_ready() else "Garaj %d/4" % s.repair.step
+			garage_button.queue_redraw()
 		detail.add_theme_color_override("font_color",color if inline_notice else INK)
 	status_bg.visible=notice and not inline_notice
 	status.add_theme_color_override("font_color",color)

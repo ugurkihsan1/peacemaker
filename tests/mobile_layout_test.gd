@@ -172,7 +172,7 @@ func _run() -> void:
 	check(game.molotov_button.visible and game.command_button.visible,"night actions available")
 	check(game.head_bg.size.y<=96 and game.head_bg.size.x<=540,"night toolbar fits compact height and width")
 	check(game.command_button.icon==game.DEFENSE_ICON and game.phase_icon.texture==game.NIGHT_ICON,"night and defense icons")
-	game.select_room(1)
+	game.select_room(4)
 	await settle()
 	check_layout(game,"occupied room")
 	game.select_room(-1)
@@ -199,7 +199,7 @@ func _run() -> void:
 		check(b.size.y>=66,"touch target: "+b.text.replace("\n"," "))
 	game.scouting.pressed.emit()
 	await settle()
-	check(game.task_page=="scout" and game.panel_body.get_child(-1).get_child_count()==2,"shared scouting menu")
+	check(game.task_page=="scout" and game.panel_body.get_child(-1).get_child_count()==3,"shared scouting menu")
 	for option in game.panel_body.get_child(-1).get_children():
 		check(option.icon!=null,"scout icon: "+option.text)
 	check(game.panel.vertical_scroll_mode==ScrollContainer.SCROLL_MODE_DISABLED,"fixed task panel")
@@ -265,6 +265,8 @@ func _run() -> void:
 	g.s.team.resize(5)
 	game.clear_selection()
 	game.refresh_panel()
+	g.s.rooms[3].t="kapiL"
+	g.s.rooms[5].t="kapiR"
 	for index in [3,5]:
 		var side="L" if index==3 else "R"
 		var title="Kiler" if index==3 else "Telsiz"
@@ -313,6 +315,7 @@ func _run() -> void:
 	g.s.y=30.0
 	g.s.s=30.0
 	g.s.m=40.0
+	g.s.repair.step=4
 	g.arrive()
 	game.refresh_panel()
 	game.update_hud()

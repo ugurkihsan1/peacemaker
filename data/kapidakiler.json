@@ -795,7 +795,7 @@
   "PLACE": {
     "orman": {
       "n": "Orman kampı",
-      "r": "Kural yok, ısınma yeri.",
+      "r": "Garajdaki kamyoneti onar ve ormandan çık.",
       "days": 3
     },
     "okul": {
@@ -869,7 +869,9 @@
     }
   },
   "ROOM": {
+    "garaj": {"n":"Garaj","d":"Kamyoneti onar ve yola çık."},
     "yatak": {
+      "c": 4,
       "n": "Yatak yeri",
       "d": "Uyku ve biraz sağlık"
     },
@@ -878,14 +880,17 @@
       "d": "Moral yükselir"
     },
     "mutfak": {
+      "c": 4,
       "n": "Mutfak",
       "d": "Yemek burada yenir. Gönderdiğin kişi 5 malzemeyle molotof yapar"
     },
     "kapiL": {
+      "c": 3,
       "n": "Kiler",
       "d": "Erzak ve malzeme deposu. Sol çit burada onarılır."
     },
     "kapiR": {
+      "c": 3,
       "n": "Telsiz",
       "d": "Keşif ekibinin dönüşünü takip eder. Sağ çit burada onarılır."
     },

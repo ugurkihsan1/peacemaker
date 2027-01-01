@@ -71,13 +71,14 @@ func _run() -> void:
 	game.select_room(2)
 	await process_frame
 	var builds=game.panel_body.get_child(-1)
-	check(game.selected_room==2 and game.expanded and builds is GridContainer and builds.visible and builds.get_child_count()==g.data.BUILD.size(),"empty slot build menu")
+	check(game.selected_room==2 and game.expanded and builds is GridContainer and builds.visible and builds.get_child_count()==g.build_options(2).size(),"empty slot build menu")
 	check(g.build(2,"su","ferit"),"start construction")
 	game.clear_selection()
 	game.refresh_panel()
 	game.select_character("defne")
 	await process_frame
 	check(game.detail.text.contains("Sağlık"),"character details visible")
+	g.s.rooms[3].t="kapiL"
 	game.assign_drop("defne",3)
 	check(g.person("defne").job==3 and game.selected_id=="","assign via stage")
 	g.guest_come()
@@ -98,7 +99,11 @@ func _run() -> void:
 	g.s.y=30.0
 	g.s.s=30.0
 	g.s.m=40.0
-	g.arrive()
+	game.clear_selection()
+	g.s.repair.step=4
+	game.select_room(g.GARAGE)
+	game.panel_body.get_child(-1).pressed.emit()
+	check(g.s.p=="goc" and g.s.car==1,"garage departure unlocks truck")
 	game.refresh_panel()
 	game.update_hud()
 	await process_frame

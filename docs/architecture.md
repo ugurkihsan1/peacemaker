@@ -53,3 +53,9 @@ The project uses a 1280×720 logical landscape canvas with expanding aspect rati
 GameState.ROOM_ORDER maps the visual grid to stable room IDs. The top floor uses 0, 1, 9, 2, the middle uses 3, 4, 10, 5 and the bottom uses 6, 7, 11, 8. The center ladder stays at x = 200. Fence stations retain IDs 3 and 5. The stage uses this order for hit testing and GameState.room_x and floor_y for placement. Furniture scales separately within each cell.
 
 Loading a version 6 save with nine rooms appends three empty slots in memory. Existing jobs, saved construction and return destinations keep their IDs. New camps have seven build sites and five unique buildable types. Two sites remain available after all types are built. Older builds cannot address IDs 9 through 11.
+
+## First stop and the garage
+
+New first-stop games use a repair dictionary in GameState. Existing saves without it retain their previous campaign rules. Room 4 contains the fire and room 8 contains the truck. Stations 3 and 5 are build sites for the left pantry and right radio. Other sites share the general build list, including the bedroom and kitchen. Eating and resting fall back to the fire until those rooms exist. Later stops keep their previous defaults.
+
+The part expedition uses send_out with the part key. Only one part can be in transit. Two returns unlock one repair stage. A survivor working in the garage consumes three materials once per stage and advances the saved progress. The first stop continues beyond its third dawn with capped enemy growth. After four stages the garage action calls arrive to unlock the pickup and the existing migration flow. The HUD reads the objective from GameState. Smoke, vehicle art and the ramp are presentation only.
