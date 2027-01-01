@@ -45,7 +45,34 @@ func check_layout(game, caption:String) -> void:
 	check(game.panel_body.size.x<=game.panel.size.x+1,caption+" — no horizontal panel overflow")
 	print("LAYOUT ",caption," screen=",game.size," camp=",stage_rect.size," panel=",panel_rect.size," header=",header_rect.size)
 
+func check_footing() -> void:
+	var pose=preload("res://scripts/game/survivor_pose.gd").new(Vector2.ZERO,0,"defne","defne","#d9a07a")
+	for seated in [false,true]:
+		for side in [-1,1]:
+			check(pose.sole_position(side,seated).y==0,"feet rest on the floor")
+	var supported=true
+	var planted=true
+	var previous={}
+	for i in range(1,100):
+		var p=Vector2(i*0.75,0)
+		pose.update(p,i*0.016,Vector2(1.2,1.5),true)
+		var contacts={}
+		for side in [-1,1]:
+			var sole=pose.sole_position(side,false)
+			if is_zero_approx(sole.y):
+				contacts[side]=p.x*1.2+sole.x
+				if previous.has(side) and absf(contacts[side]-previous[side])>0.001:
+					planted=false
+		supported=supported and not contacts.is_empty()
+		previous=contacts
+	check(supported and planted,"one boot stays planted without sliding during every step")
+	pose.update(Vector2(74.25,-1),2,Vector2.ONE,false)
+	check(pose.climbing,"climb leaves the floor")
+	pose.update(Vector2(74.25,-2),3,Vector2.ONE,true)
+	check(not pose.climbing and pose.sole_position(1,false).y==0,"landing plants both feet")
+
 func _run() -> void:
+	check_footing()
 	root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
 	root.size=Vector2i(540,960)
 	var g=root.get_node("GameState")

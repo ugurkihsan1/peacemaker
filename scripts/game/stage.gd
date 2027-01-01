@@ -361,10 +361,18 @@ func draw_empty(rect: Rect2) -> void:
 func draw_room_effects(kind: String, p: Vector2) -> void:
 	match kind:
 		"ates":
-			var fire=p+Vector2(22,72)
+			var fire=p+Vector2(9,74)
+			# Keep the firebox clear of the first seat.
+			draw_rect(Rect2(p+Vector2(6,18),Vector2(5,43)),Color("#302e2b"))
+			draw_rect(Rect2(p+Vector2(1,59),Vector2(16,30)),Color("#302d29"))
+			draw_rect(Rect2(p+Vector2(0,58),Vector2(18,3)),BRASS)
+			draw_rect(Rect2(p+Vector2(3,65),Vector2(12,15)),Color("#160f0e"))
 			var flicker=sin(ambient*7.2)+0.5*sin(ambient*13.7)
 			draw_circle(fire,18+flicker,Color(1,0.48,0.08,0.14))
 			draw_circle(fire,9+flicker,Color(1,0.81,0.27,0.22))
+			for i in [-1,0,1]:
+				var base=fire+Vector2(i*3,5)
+				polygon([base+Vector2(-2,0),base+Vector2(0,-10+abs(i)*3+flicker),base+Vector2(2,0)],Color("#ffc163") if i==0 else Color("#f47938"))
 			for i in range(5):
 				var life=fmod(ambient*0.76+i*0.2,1.0)
 				var point=fire+Vector2(6*sin(i*9+life*4),3-19*life)
@@ -421,6 +429,8 @@ func draw_interior(rect: Rect2, kind: String, night: bool) -> void:
 			draw_rect(Rect2(p+Vector2(57,38),Vector2(22,20)),INK)
 			for axis in [Vector2.RIGHT,Vector2.DOWN]:
 				draw_line(p+Vector2(68,48)-axis*7,p+Vector2(68,48)+axis*7,Color("#c9594c"),4)
+		return
+	if kind=="ates":
 		return
 	var tex=texture_for("res://assets/rooms/%s.svg" % kind)
 	if tex:
@@ -538,7 +548,8 @@ func draw_shelter(s: Dictionary,look: Dictionary) -> void:
 		draw_room(i,s.rooms[i],s.night)
 	for floor_y in state.FY:
 		draw_rect(Rect2(51,floor_y,298,4),Color("#38282a"))
-		draw_rect(Rect2(51,floor_y,298,1.5),Color("#996340"))
+		draw_rect(Rect2(51,floor_y,298,1.5),Color("#b58a61"))
+		draw_rect(Rect2(58,floor_y-3,284,3),Color("#725039"))
 		for x in [55,153,247,345]:
 			draw_rect(Rect2(x-3,floor_y-2,7,7),Color("#27353b"))
 			draw_circle(Vector2(x+0.5,floor_y+1.5),1.4,Color("#b5a581"))
@@ -609,19 +620,25 @@ func draw_person(x: Dictionary) -> void:
 		var archetype=state.archetype(x.id)
 		poses[x.id]=SurvivorPose.new(p,tick,x.id,archetype,state.character(archetype).s)
 	var pose=poses[x.id]
-	pose.update(p,tick)
+	var on_floor=state.FY.has(p.y)
+	pose.update(p,tick,scale_factor/actor_scale,on_floor)
 	var facing=x.dir
-	if x.act=="vur" and x.get("aim",[]).size()==2:
+	if x.act=="otur":
+		facing=-1
+	elif not pose.walking and x.act=="vur" and x.get("aim",[]).size()==2:
 		facing=-1 if x.aim[0]<x.x else 1
-	elif x.act=="cal" and x.job in [3,5]:
+	elif not pose.walking and x.act=="cal" and x.job in [3,5]:
 		facing=-1 if x.job==3 else 1
 	if facing==0:
 		facing=1
-	if not pose.climbing:
-		draw_set_transform(origin+p*scale_factor,0,Vector2(1,0.31)*scale_factor*FIGURE_SCALE)
-		draw_circle(Vector2.ZERO,14,Color(0.02,0.04,0.07,0.52),true,-1,true)
+	if on_floor:
+		draw_set_transform(origin+p*scale_factor,0,Vector2(facing,1)*actor_scale)
 		if x.id==selected_id:
-			draw_circle(Vector2.ZERO,15,Color("#ffd284"),false,3,true)
+			draw_line(Vector2(-12,1.6),Vector2(12,1.6),Color("#ffd284"),2,true)
+		for side in [-1,1]:
+			var sole=pose.sole_position(side,x.act=="otur")
+			if is_zero_approx(sole.y):
+				draw_rect(Rect2(sole+Vector2(-4,-0.5),Vector2(10,1.5)),Color(0.05,0.04,0.03,0.65))
 	if tex:
 		draw_set_transform(origin+p*scale_factor,0,Vector2(facing,1)*actor_scale)
 		var repairing=x.act=="cal" and (x.job in [3,5] or state.s.rooms[x.job].b!="")

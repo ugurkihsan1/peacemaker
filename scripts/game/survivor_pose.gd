@@ -1,12 +1,13 @@
 extends RefCounted
 ## Per-survivor presentation state. Strides follow distance travelled, even in slow motion.
 const SLEEVES = {
-	"defne": "#e9f1ee", "kemal": "#6b4a3a", "zeynep": "#ffc23d",
-	"ferit": "#c93a35", "nilgun": "#f3e3c8", "can": "#3d6fa8",
-	"yusuf": "#7f8f3d", "elif": "#8a5aa0", "riza": "#2b2b33", "hatice": "#4f8a83",
+	"defne":"#d7e4da", "kemal":"#846047", "zeynep":"#dfa143", "ferit":"#ac463c", "nilgun":"#e5cfab",
+	"can":"#426e88", "yusuf":"#879055", "elif":"#80628a", "riza":"#42454d", "hatice":"#568078",
 }
-const BOOT = Color("#101b23")
-const PANTS = Color("#283b49")
+const BOOT = Color("#201d1e")
+const PANTS = Color("#354140")
+const STRIDE_LENGTH=32.0
+var build: float
 var previous: Vector2
 var last_tick: float
 var stride: float
@@ -21,42 +22,53 @@ func _init(point: Vector2, tick: float, id: String, archetype: String, tone: Str
 	last_tick = tick
 	offset = (id.hash() % 997) * 0.01
 	stride = offset
+	build = {"ferit":1.2,"kemal":1.08,"zeynep":0.94,"riza":1.08}.get(archetype,1.0)
 	sleeve = Color(SLEEVES.get(archetype, "#507e84"))
 	skin = Color(tone)
 
-func update(point: Vector2, tick: float) -> void:
+func update(point: Vector2, tick: float, units_per_step: Vector2, on_floor: bool) -> void:
 	if tick == last_tick:
 		return
 	var delta = point - previous
 	walking = delta.length_squared() > 0.0001 and delta.length() < 20
-	climbing = walking and absf(delta.y) > absf(delta.x)
+	climbing = not on_floor and absf(delta.y) > absf(delta.x)
+	walking = walking and (climbing or is_zero_approx(delta.y))
 	if walking:
-		stride += delta.length() * TAU / (32.0 if climbing else 39.0)
+		stride += (delta * units_per_step).length() * TAU / STRIDE_LENGTH
 	previous = point
 	last_tick = tick
 
-func draw_leg(canvas: CanvasItem, side: int, hip: Vector2, swing: float, seated: bool) -> void:
-	var foot = Vector2(side * 4.0, -2)
-	var bend = 0.0
-	if walking:
-		var lift = maxf(0.0, side * cos(stride))
-		foot += Vector2(side * swing * 7, -lift * 5)
-		bend = lift * 4
+# Local y=0 is the floor surface. A planted boot moves opposite the body
+# at exactly its horizontal speed for the first half of each stride.
+func sole_position(side: int, seated: bool) -> Vector2:
 	if climbing:
-		foot = Vector2(side * 5.0, -8.0 - side * swing * 6)
-		bend = side * 5
+		return Vector2(side*5,-7-side*sin(stride)*6)
 	if seated:
-		foot.x += 7
-		bend = 5
-	var knee = (hip + foot) / 2 + Vector2(bend, -bend * 0.4)
-	canvas.draw_line(hip, knee, PANTS, 5, true)
-	canvas.draw_circle(knee, 2.5, PANTS, true, -1, true)
-	canvas.draw_line(knee, foot, PANTS, 4.5, true)
-	canvas.draw_line(foot + Vector2(-3,0), foot + Vector2(4,0), BOOT, 3.4, true)
+		return Vector2(6+side*4,0)
+	if not walking:
+		return Vector2(side*4.3*build,0)
+	var phase=fposmod(stride/TAU+(0.5 if side<0 else 0.0),1.0)
+	var reach=STRIDE_LENGTH/4.0
+	if phase<0.5:
+		return Vector2(reach-phase*STRIDE_LENGTH,0)
+	var t=(phase-0.5)*2
+	return Vector2(lerpf(-reach,reach,smoothstep(0,1,t)),-5*sin(t*PI))
+
+func draw_leg(canvas: CanvasItem, side: int, hip: Vector2, seated: bool) -> void:
+	var sole=sole_position(side,seated)
+	var ankle=sole+Vector2(0,-3)
+	var bend=5.0 if seated or climbing else 1.1-sole.y*0.7
+	var knee=hip.lerp(ankle,0.51)+Vector2(bend,-bend*0.3)
+	var color=PANTS.darkened(0.24) if side<0 else PANTS
+	canvas.draw_polyline(PackedVector2Array([hip,knee,ankle]),color,6.1*build,true)
+	canvas.draw_circle(knee,3*build,color,true,-1,true)
+	canvas.draw_colored_polygon(PackedVector2Array([sole+Vector2(-3,-6),sole+Vector2(2,-6),
+		sole+Vector2(3,-3),sole+Vector2(5,-2),sole+Vector2(5,0),sole+Vector2(-3,0)]),BOOT)
+	canvas.draw_line(sole+Vector2(-2,-4),sole+Vector2(2,-4),Color("#89674e"),1.1)
 
 func draw_arm(canvas: CanvasItem, shoulder: Vector2, side: int, swing: float, action: String, beat: float, repairing: bool) -> void:
-	var hand = shoulder + Vector2(side * 4, 16)
-	var elbow = shoulder + Vector2(side * 3, 8)
+	var hand = shoulder + Vector2(side * 2, 15.5)
+	var elbow = shoulder + Vector2(side * 2, 8)
 	if climbing:
 		hand = shoulder + Vector2(side * 2, -8 + side * swing * 8)
 		elbow = shoulder + Vector2(side * 7, 3 + side * swing * 5)
@@ -75,7 +87,8 @@ func draw_arm(canvas: CanvasItem, shoulder: Vector2, side: int, swing: float, ac
 	var cloth = sleeve.darkened(0.2) if side == -1 else sleeve
 	canvas.draw_line(shoulder, elbow, cloth, 5.2, true)
 	canvas.draw_circle(elbow, 2.6, cloth, true, -1, true)
-	canvas.draw_line(elbow, hand, cloth, 4.5, true)
+	canvas.draw_line(elbow, hand, cloth, 5.0, true)
+	canvas.draw_line(hand.lerp(elbow,0.2),hand.lerp(elbow,0.4),cloth.darkened(0.18),5.1,true)
 	if repairing and side == 1:
 		var direction = Vector2.UP.rotated(0.35 + sin(beat + 0.8) * 0.95)
 		var head = hand + direction * 10
@@ -144,14 +157,14 @@ func draw(canvas: CanvasItem, texture: Texture2D, actor: Dictionary, tick: float
 	var action: String = actor.act
 	var breath = sin(ambient * 2.45 + offset)
 	var beat = tick * (10.0 if action == "vur" else 5.5) + offset
-	var swing = sin(stride)
+	var swing = sin(stride) if climbing else cos(stride)
 	var seated = action == "otur"
 	var attacking=action=="vur" and actor.arm!="" and actor.get("aim",[]).size()==2
 	var phase=attack_phase(actor,tick) if attacking else 0.0
-	var hip = Vector2(0, -18)
+	var hip = Vector2(0, -21)
 	var lean = 0.6 * sin(ambient * 1.6 + offset)
 	if walking:
-		hip.y -= absf(cos(stride)) * 1.9
+		hip.y -= absf(sin(stride)) * 1.35
 		lean = 1.8 if not climbing else swing
 	elif seated:
 		hip.y += 8
@@ -162,16 +175,21 @@ func draw(canvas: CanvasItem, texture: Texture2D, actor: Dictionary, tick: float
 		var drive=smoothstep(0.22,0.43,phase)-smoothstep(0.45,0.83,phase)
 		lean=-1+drive*6 if actor.arm=="balta" else 3-drive*3
 		hip.y+=2+drive
-	var shoulder = hip + Vector2(lean, -18.5 + breath * 0.85)
+	if seated:
+		for edge in [-7,4]:
+			canvas.draw_rect(Rect2(edge,-11,3,11),Color("#573928"))
+		canvas.draw_rect(Rect2(-10,-13,20,4),Color("#b57f50"))
+	var shoulder = hip + Vector2(lean, -18.5 + breath * 0.55)
 	for side in [-1, 1]:
-		draw_leg(canvas, side, hip + Vector2(side * 2.6,0), swing, seated)
+		draw_leg(canvas, side, hip + Vector2(side * 3*build,0), seated)
 	if not attacking:
-		draw_arm(canvas, shoulder - Vector2(6,0), -1, swing, action, beat, false)
+		draw_arm(canvas, shoulder - Vector2(7*build,0), -1, swing, action, beat, false)
 	# Use the costume and head regions of the original 84 x 146 sprites.
-	canvas.draw_texture_rect_region(texture, Rect2(shoulder.x - 6.5, shoulder.y - 3, 13, hip.y - shoulder.y + 4), Rect2(27,58,26,50))
+	canvas.draw_texture_rect_region(texture, Rect2(shoulder.x - 8*build, shoulder.y - 3, 16*build, hip.y - shoulder.y + 6), Rect2(27,58,26,50))
 	if not attacking:
-		draw_arm(canvas, shoulder + Vector2(6,0), 1, swing, action, beat, repairing)
-	var glance = sin(ambient * 1.1 + offset) * 0.8
-	canvas.draw_texture_rect_region(texture, Rect2(shoulder + Vector2(-15 + glance,-31), Vector2(30,29)), Rect2(10,0,60,58))
+		draw_arm(canvas, shoulder + Vector2(7*build,0), 1, swing, action, beat, repairing)
+	canvas.draw_rect(Rect2(shoulder+Vector2(-3,-6),Vector2(6,6)),skin.darkened(0.13))
+	var glance = sin(ambient * 1.1 + offset) * 0.65
+	canvas.draw_texture_rect_region(texture, Rect2(shoulder + Vector2(-13 + glance,-25), Vector2(26,25.2)), Rect2(10,0,60,58))
 	if attacking:
 		draw_attack(canvas,actor,shoulder,target,phase)
