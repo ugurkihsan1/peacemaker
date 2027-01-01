@@ -24,9 +24,12 @@ func _run() -> void:
 	await create_timer(0.5).timeout
 	check(music.playing and music.get_playback_position()<2.0,"music continues across loop boundary")
 	var g=game.g
-	g.new_selection()
-	game.refresh_panel()
-	game.update_hud()
+	check(game.main_menu.visible and game.continue_button.disabled,"main menu with no saved game")
+	game.settings_button.pressed.emit()
+	await process_frame
+	check(game.sound_panel.visible,"settings from main menu")
+	game.toggle_sound()
+	game.start_button.pressed.emit()
 	await process_frame
 	check(game.cards.size()==10,"selection shows ten cards")
 	for i in range(5):
@@ -35,6 +38,20 @@ func _run() -> void:
 	game.panel_body.get_child(-1).pressed.emit()
 	check(g.s.p=="oyun","start button begins run")
 	game.help_dialog.hide()
+	g.s.day=2
+	g.s.td[0]=1
+	game.return_to_menu()
+	var frozen=g.s.run
+	await create_timer(0.15).timeout
+	check(game.main_menu.visible and not game.continue_button.disabled and frozen==g.s.run,"menu freezes the run")
+	game.start_button.pressed.emit()
+	check(game.restart_dialog.visible,"new game needs confirmation when saved")
+	game.restart_dialog.hide()
+	game.restart_dialog.confirmed.emit()
+	game.cards[0].pressed.emit()
+	game.return_to_menu()
+	game.continue_button.pressed.emit()
+	check(g.s.p=="oyun" and g.s.day==2 and not game.main_menu.visible,"back from team selection keeps previous save")
 	game.update_hud()
 	await process_frame
 	check(game.cards.size()==5,"game shows the selected team")

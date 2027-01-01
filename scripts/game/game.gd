@@ -84,6 +84,13 @@ var repair_route: Control
 var detail: Label
 var help_dialog: AcceptDialog
 var restart_dialog: ConfirmationDialog
+var main_menu: Control
+var menu_list: VBoxContainer
+var continue_button: Button
+var start_button: Button
+var settings_button: Button
+var save_caption: Label
+var keep_previous=false
 var selected_id=""
 var selected_room=-1
 var weapon_transfer=false
@@ -98,11 +105,110 @@ func _ready() -> void:
 	add_child(mixer)
 	mixer.setup($Music)
 	g=GameState
-	g.load_game()
+	var loaded=g.load_game()
 	build_interface()
+	show_main_menu(loaded)
+	set_process(true)
+
+func build_main_menu() -> void:
+	main_menu=Control.new()
+	add_child(main_menu)
+	main_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	main_menu.draw.connect(func(): Stage.draw_poster(main_menu,true))
+	menu_list=vbox(main_menu,7)
+	continue_button=menu_action("Devam Et",enter_game)
+	start_button=menu_action("Yeni Oyun",request_new_game)
+	settings_button=menu_action("Ayarlar",toggle_sound)
+	menu_action("Nasıl Oynanır?",show_help)
+	save_caption=label(menu_list,"",18,INK)
+	save_caption.autowrap_mode=TextServer.AUTOWRAP_OFF
+	save_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var backing=style(Color("#142321ed"),0)
+	backing.set_content_margin_all(6)
+	save_caption.add_theme_stylebox_override("normal",backing)
+	main_menu.resized.connect(layout_menu)
+
+func menu_action(caption:String,callback:Callable) -> Button:
+	var item=button(menu_list,caption,callback)
+	item.autowrap_mode=TextServer.AUTOWRAP_OFF
+	item.add_theme_font_override("font",theme.get_font("font","Title"))
+	item.add_theme_font_size_override("font_size",29)
+	item.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	item.mouse_entered.connect(func():
+		if not item.disabled:
+			item.grab_focus())
+	for state in ["normal","hover","pressed","disabled","focus"]:
+		var active=state in ["hover","focus","pressed"]
+		var box=style(HOT if active else Color("#152521f9"),0)
+		box.content_margin_left=30
+		box.border_width_left=6
+		box.border_color=Color("#b54125") if active else Color("#657869")
+		item.add_theme_stylebox_override(state,box)
+		var key="font_color" if state=="normal" else "font_"+state+"_color"
+		item.add_theme_color_override(key,BG if active else Color("#86948b") if state=="disabled" else INK)
+	return item
+
+func layout_menu() -> void:
+	main_menu.queue_redraw()
+	var bounds=root.get_global_rect()
+	var portrait=size.y>size.x
+	var width=clampf(size.x*0.27,284,400)
+	for item in menu_list.get_children():
+		if item is Button:
+			item.custom_minimum_size.y=clampf(size.y*0.085,50,72)
+	menu_list.size=Vector2(width,0)
+	var x=(size.x-width)/2 if portrait else size.x*0.068
+	var y=size.y*(0.235 if portrait else 0.39)
+	menu_list.position=Vector2(maxf(bounds.position.x+8,x),minf(y,bounds.end.y-menu_list.size.y-12))
+
+func show_main_menu(loaded:bool) -> void:
+	sound_panel.hide()
+	root.hide()
+	main_menu.show()
+	var available=loaded and (g.s.p in ["oyun","goc"] or (g.s.p=="sec" and not g.s.sel.is_empty()))
+	continue_button.disabled=not available
+	save_caption.visible=available
+	if available:
+		save_caption.text="Ekip seçimi" if g.s.p=="sec" else "%s   ·   %s" % [g.pl().n,"Yola çıkış" if g.s.p=="goc" else ("%d. gece" if g.s.night else "%d. gün") % g.s.day]
+	layout_menu()
+	(continue_button if available else start_button).grab_focus()
+
+func return_to_menu() -> void:
+	var loaded=g.load_game() if keep_previous else g.save_game()
+	if not loaded:
+		OS.alert("Kayıt dosyasına erişilemedi. Ana menüye dönülemedi.","Kayıt hatası")
+		return
+	keep_previous=false
+	clear_selection()
+	close_team()
+	show_main_menu(loaded)
+
+func request_new_game() -> void:
+	if continue_button.disabled:
+		start_new_game()
+	else:
+		restart_dialog.popup_centered_clamped(Vector2i(480,210),0.94)
+
+func start_new_game() -> void:
+	keep_previous=not continue_button.disabled
+	g.new_selection()
+	enter_game()
+
+func enter_game() -> void:
+	main_menu.hide()
+	root.show()
+	clear_selection()
+	save_timer=0.0
+	message_timer=0.0
 	refresh_panel()
 	update_hud()
-	set_process(true)
+	stage.queue_redraw()
+
+func save_progress() -> void:
+	if keep_previous and g.s.p=="sec":
+		return
+	keep_previous=false
+	g.save_game()
 
 func style(bg:Color,radius:int=9) -> StyleBoxFlat:
 	var s=StyleBoxFlat.new()
@@ -385,8 +491,8 @@ func build_interface() -> void:
 	var help_btn=bar_button(controls,"",52,show_help,preload("res://assets/hud/help.svg"))
 	help_btn.tooltip_text="Nasıl oynanır?"
 	help_btn.accessibility_name=help_btn.tooltip_text
-	var new_btn=bar_button(controls,"Yeni",88,func():restart_dialog.popup_centered(),preload("res://assets/hud/restart.svg"))
-	new_btn.tooltip_text="Yeni oyun"
+	var new_btn=bar_button(controls,"Menü",88,return_to_menu,preload("res://assets/hud/restart.svg"))
+	new_btn.tooltip_text="Ana menü"
 	var gap=Control.new()
 	gap.custom_minimum_size.y=2
 	header.add_child(gap)
@@ -485,13 +591,12 @@ func build_interface() -> void:
 	restart_dialog=ConfirmationDialog.new()
 	restart_dialog.title="Yeni oyun"
 	restart_dialog.dialog_autowrap=true
-	restart_dialog.dialog_text="Mevcut yolculuğu bırakıp yeni bir ekip seçmek istiyor musun?"
+	restart_dialog.dialog_text="Yeni ekiple sığınağa girdiğinde mevcut kaydın değişecek. Ekip seçimine geçilsin mi?"
+	restart_dialog.get_cancel_button().text="Vazgeç"
 	restart_dialog.get_ok_button().text="Yeni oyun"
-	restart_dialog.confirmed.connect(func():
-		g.new_selection()
-		clear_selection()
-		save_and_refresh())
+	restart_dialog.confirmed.connect(start_new_game)
 	add_child(restart_dialog)
+	build_main_menu()
 	build_sound_panel()
 	resized.connect(update_safe_area)
 	update_safe_area()
@@ -536,6 +641,13 @@ func build_sound_panel() -> void:
 			if changed:
 				mixer.save_levels())
 	sound_panel.hide()
+	sound_panel.visibility_changed.connect(func():
+		if main_menu.visible:
+			menu_list.visible=not sound_panel.visible
+			if menu_list.visible:
+				settings_button.grab_focus()
+			else:
+				sound_sliders.master.grab_focus())
 	update_sound_icon()
 
 func update_sound_icon() -> void:
@@ -552,19 +664,27 @@ func toggle_sound() -> void:
 			return
 		sound_panel.reset_size()
 		sound_panel.modulate.a=1.0
+		if main_menu.visible:
+			sound_panel.position=(size-sound_panel.size)/2
+			return
 		var anchor=intro_sound if intro_sound.visible else sound_button
 		var bounds=anchor.get_global_rect()
 		sound_panel.global_position=Vector2(clampf(bounds.end.x-sound_panel.size.x,root.global_position.x+8,root.get_global_rect().end.x-sound_panel.size.x-8),maxf(bounds.end.y,head_bg.get_global_rect().end.y if head_bg.visible else 0.0)+6)
 
 func _input(event: InputEvent) -> void:
-	if not is_instance_valid(sound_panel) or not sound_panel.visible:
+	if not is_instance_valid(sound_panel):
+		return
+	if not sound_panel.visible:
+		if not main_menu.visible and event.is_action_pressed("ui_cancel") and not help_dialog.visible and not restart_dialog.visible:
+			return_to_menu()
+			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_cancel"):
 		sound_panel.hide()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed:
 		var anchor=intro_sound if intro_sound.visible else sound_button
-		if not sound_panel.get_global_rect().has_point(event.position) and not anchor.get_global_rect().has_point(event.position):
+		if not sound_panel.get_global_rect().has_point(event.position) and (main_menu.visible or not anchor.get_global_rect().has_point(event.position)):
 			sound_panel.hide()
 			get_viewport().set_input_as_handled()
 
@@ -582,6 +702,7 @@ func update_safe_area() -> void:
 	root.offset_top=padding.y
 	root.offset_right=-padding.z
 	root.offset_bottom=-padding.w
+	layout_menu()
 	toolbar.vertical=root.size.x<1100
 	time_label.add_theme_font_size_override("font_size",19 if root.size.x<620 else 23)
 	if is_instance_valid(repair_route):
@@ -686,7 +807,7 @@ func use_molotov(side:String) -> void:
 	save_and_refresh()
 
 func save_and_refresh() -> void:
-	g.save_game()
+	save_progress()
 	refresh_panel()
 	update_hud()
 
@@ -1038,6 +1159,8 @@ func refresh_panel() -> void:
 func render_selection() -> void:
 	var s=g.s
 	var heading=hbox(panel_body)
+	var back=bar_button(heading,"‹  Menü",88,return_to_menu)
+	back.custom_minimum_size.y=32
 	var title=label(heading,"YOLCU LİSTESİ",26)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var count=label(heading,"%d / 5" % s.sel.size(),23,HOT)
@@ -1459,6 +1582,8 @@ func update_hud() -> void:
 	status.add_theme_color_override("font_color",color)
 
 func _process(delta:float) -> void:
+	if main_menu.visible:
+		return
 	var s=g.s
 	if s.p=="oyun" and s.guest.is_empty() and s.gang.is_empty() and not help_dialog.visible and not restart_dialog.visible and s.td[0]:
 		var dt=minf(delta,0.06)*(0.75 if selected_id!="" or stage.dragging else 0.22 if selected_room>=0 else 1.0)
@@ -1475,7 +1600,7 @@ func _process(delta:float) -> void:
 		refresh_timer=0.0
 		if panel_key()!=last_key:
 			refresh_panel()
-			g.save_game()
+			save_progress()
 		if s.p=="oyun":
 			for b in cards:
 				b.queue_redraw()
@@ -1483,4 +1608,4 @@ func _process(delta:float) -> void:
 		update_hud()
 	if save_timer>=4.0:
 		save_timer=0.0
-		g.save_game()
+		save_progress()

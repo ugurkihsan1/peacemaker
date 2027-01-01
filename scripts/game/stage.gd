@@ -235,46 +235,56 @@ func draw_smoke(night:bool) -> void:
 			var ember=Vector2(edge+sin(i*18+t*6)*11,275-t*116)
 			canvas.draw_line(ember,ember+Vector2(0.4,-2),Color(1,0.54,0.24,(1-t)*(0.85 if night else 0.55)),0.65,true)
 
-func draw_intro() -> void:
-	var w=size.x
-	var h=size.y
+static func draw_poster(target:Control,full:bool) -> void:
+	var w=target.size.x
+	var h=target.size.y
 	var sky=Color("#82a39a")
 	var shadow=Color("#152020")
-	canvas.draw_rect(Rect2(0,0,w,h),sky)
+	target.draw_rect(Rect2(0,0,w,h),sky)
 	for i in range(32):
 		var t=i/32.0
-		canvas.draw_rect(Rect2(0,h*t,w,h/32+1),sky.lerp(Color("#e4c690"),smoothstep(0.04,0.8,t)))
+		target.draw_rect(Rect2(0,h*t,w,h/32+1),sky.lerp(Color("#e4c690"),smoothstep(0.04,0.8,t)))
+	var portrait=full and h>w
 	var sun=Vector2(w*0.69,h*0.48)
+	if full:
+		sun=Vector2(w*0.73,h*(0.59 if portrait else 0.40))
 	var radius=minf(w*0.108,h*0.40)
-	canvas.draw_circle(sun,radius,Color("#cb4d2f"),true,-1,true)
+	if full:
+		radius=minf(w*0.19,h*0.29)
+	target.draw_circle(sun,radius,Color("#cb4d2f"),true,-1,true)
 	for i in range(15):
 		var x=w*fposmod(i*0.319,1.0)
 		var y=h*(0.20+0.35*fposmod(i*0.28,1.0))
-		polygon([Vector2(x,y),Vector2(x+w*0.17,y-1),Vector2(x+w*0.07,y+1+i%3)],Color("#f5da9f5f"))
+		target.draw_colored_polygon([Vector2(x,y),Vector2(x+w*0.17,y-1),Vector2(x+w*0.07,y+1+i%3)],Color("#f5da9f5f"))
 	for layer in range(3):
 		var tone=[Color("#72877a"),Color("#415f57"),Color("#213534")][layer]
 		for i in range(0,int(w)+10,6):
 			var y=h*(0.70+0.12*layer+0.067*sin(i*0.012+layer)+0.027*cos(i*0.042-layer))
-			canvas.draw_rect(Rect2(i,y,7,h-y+2),tone)
+			target.draw_rect(Rect2(i,y,7,h-y+2),tone)
 			if layer>0:
 				var height=(13+(i*23+layer*11)%40)*minf(1,h/190)
 				for j in range(3):
 					var spread=height*(0.13+j*0.05)
 					var tip=y-height*(1-j*0.25)
-					polygon([Vector2(i,tip),Vector2(i-spread,tip+height*0.55),Vector2(i+spread,tip+height*0.55)],tone)
+					target.draw_colored_polygon([Vector2(i,tip),Vector2(i-spread,tip+height*0.55),Vector2(i+spread,tip+height*0.55)],tone)
 	var width=minf(2.55*h,w*0.60)
-	canvas.draw_texture_rect(preload("res://assets/vehicles/roadside.svg"),Rect2(w-width,h-width*0.4,width,width*0.4),false)
-	canvas.draw_rect(Rect2(0,h-5,w,5),shadow)
-	var font=get_theme_font("font","Title")
+	if full:
+		width=w if portrait else minf(w*0.72,h*1.65)
+	target.draw_texture_rect(preload("res://assets/vehicles/roadside.svg"),Rect2(w-width,h-width*0.4,width,width*0.4),false)
+	target.draw_rect(Rect2(0,h-5,w,5),shadow)
+	var font=target.get_theme_font("font","Title")
 	var point=clampi(int(minf(w*0.093,h*0.44)),43,118)
 	var pos=Vector2(w*0.033,h*0.57)
-	canvas.draw_set_transform(pos,-0.045,Vector2.ONE)
-	canvas.draw_string(font,Vector2(2,3),"KAPIDAKİLER",HORIZONTAL_ALIGNMENT_LEFT,-1,point,Color("#e6d7b3"))
-	canvas.draw_string(font,Vector2.ZERO,"KAPIDAKİLER",HORIZONTAL_ALIGNMENT_LEFT,-1,point,shadow)
+	if full:
+		point=int(minf(w*0.098,h*0.17)) if not portrait else int(w*0.16)
+		pos=Vector2(w*0.066,h*(0.175 if portrait else 0.31))
+	target.draw_set_transform(pos,-0.045,Vector2.ONE)
+	target.draw_string(font,Vector2(2,3),"KAPIDAKİLER",HORIZONTAL_ALIGNMENT_LEFT,-1,point,Color("#e6d7b3"))
+	target.draw_string(font,Vector2.ZERO,"KAPIDAKİLER",HORIZONTAL_ALIGNMENT_LEFT,-1,point,shadow)
 	var tag=Vector2(4,-point*0.81)
-	canvas.draw_rect(Rect2(tag-Vector2(0,16),Vector2(138,21)),shadow)
-	canvas.draw_string(font,tag+Vector2(8,0),"P E A C E M A K E R",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#efe1bc"))
-	canvas.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+	target.draw_rect(Rect2(tag-Vector2(0,16),Vector2(138,21)),shadow)
+	target.draw_string(font,tag+Vector2(8,0),"P E A C E M A K E R",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#efe1bc"))
+	target.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
 func _draw() -> void:
 	# Use a 2x2 sample grid on small displays. Leave the HUD, input and
@@ -298,7 +308,7 @@ func draw_scene() -> void:
 	ambient=Time.get_ticks_msec()*0.001
 	if state.s.p=="sec":
 		poses.clear()
-		draw_intro()
+		draw_poster(self,false)
 		return
 	view_transform()
 	var s=state.s

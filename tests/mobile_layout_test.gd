@@ -90,9 +90,8 @@ func _run() -> void:
 	var game=load("res://scenes/game/game.tscn").instantiate()
 	root.add_child(game)
 	await settle()
-	g.new_selection()
-	game.refresh_panel()
-	game.update_hud()
+	check(game.main_menu.visible and game.get_global_rect().encloses(game.menu_list.get_global_rect()),"main menu fits portrait")
+	game.start_button.pressed.emit()
 	await settle()
 	check_layout(game,"540x960 selection")
 	for id in ["defne","kemal","zeynep","ferit","nilgun"]:
