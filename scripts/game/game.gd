@@ -29,6 +29,7 @@ var g
 var stage
 var root: VBoxContainer
 var header: VBoxContainer
+var toolbar: BoxContainer
 var roster: GridContainer
 var status_bg: PanelContainer
 var head_bg: PanelContainer
@@ -266,14 +267,19 @@ func build_interface() -> void:
 	head_bg.add_theme_stylebox_override("panel",head_style)
 	root.add_child(head_bg)
 	header=vbox(head_bg,0)
-	var stats=hbox(header,8)
+	toolbar=BoxContainer.new()
+	toolbar.add_theme_constant_override("separation",0)
+	header.add_child(toolbar)
+	var stats=hbox(toolbar,8)
+	stats.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	stats.custom_minimum_size.y=36
 	stats.draw.connect(func():
 		stats.draw_rect(Rect2(0,0,stats.size.x,stats.size.y),BG)
-		stats.draw_line(Vector2(0,35),Vector2(stats.size.x,35),Color("#504d40"))
+		var bottom=stats.size.y-1
+		stats.draw_line(Vector2(0,bottom),Vector2(stats.size.x,bottom),Color("#504d40"))
 		for n in range(3,6):
 			var x=stats.get_child(n).position.x-4
-			stats.draw_line(Vector2(x,10),Vector2(x,26),Color("#555647"))
+			stats.draw_line(Vector2(x,bottom/2-8),Vector2(x,bottom/2+8),Color("#555647"))
 	)
 	stats.resized.connect(stats.queue_redraw)
 	var inset=Control.new()
@@ -303,7 +309,8 @@ func build_interface() -> void:
 		stat.tooltip_text=names[i]
 		stat.mouse_filter=Control.MOUSE_FILTER_PASS
 		resource_labels.append(stat)
-	var controls=hbox(header,6)
+	var controls=hbox(toolbar,6)
+	controls.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	speed_button=bar_button(controls,"1×",84,cycle_speed)
 	speed_button.add_theme_font_override("font",theme.get_font("font","Title"))
 	command_button=bar_button(controls,"İş ver",144,auto_command,WORK_ICON,true)
@@ -420,18 +427,25 @@ func update_safe_area() -> void:
 	root.offset_top=padding.y
 	root.offset_right=-padding.z
 	root.offset_bottom=-padding.w
+	toolbar.vertical=root.size.x<1100
 	if is_instance_valid(panel_body):
 		if g.s.p=="sec":
+			if is_instance_valid(roster):
+				roster.columns=selection_columns()
 			panel_slot.custom_minimum_size.y=selection_height()
 
+func selection_columns() -> int:
+	return 5 if root.size.x>=1100 else 4 if root.size.x>=880 else 2
+
 func selection_height() -> float:
-	# Reserve five rows and room for relationship details above the start button.
+	if selection_columns()>=4:
+		return 434 if selection_columns()==5 else 520
 	return clampf(roundf(root.size.y*0.77),734,800)
 
 func show_help() -> void:
 	var location=g.pl().n+"\n"+g.pl().r+"\n\n" if g.s.p=="oyun" else ""
 	help_dialog.dialog_text=location+HELP_TEXT
-	help_dialog.popup_centered_clamped(Vector2i(490,730),0.95)
+	help_dialog.popup_centered_clamped(Vector2i(880,600) if size.x>size.y else Vector2i(490,730),0.95)
 
 func clear_selection() -> void:
 	selected_id=""
@@ -543,7 +557,7 @@ func add_card(parent:Node,id:String,mode:String,on:bool,callback:Callable) -> vo
 
 func card_grid(count:int) -> GridContainer:
 	roster=GridContainer.new()
-	roster.columns=2 if g.s.p=="sec" else clampi(count if count<=5 else ceili(count/2.0),1,5)
+	roster.columns=selection_columns() if g.s.p=="sec" else clampi(count if count<=5 else ceili(count/2.0),1,5)
 	var gap=8 if g.s.p=="sec" else 3
 	roster.add_theme_constant_override("h_separation",gap)
 	roster.add_theme_constant_override("v_separation",gap)
@@ -555,7 +569,7 @@ func card_grid(count:int) -> GridContainer:
 
 func action_grid() -> GridContainer:
 	var grid=GridContainer.new()
-	grid.columns=3
+	grid.columns=5 if root.size.x>=1100 else 3
 	grid.add_theme_constant_override("h_separation",6)
 	grid.add_theme_constant_override("v_separation",6)
 	panel_body.add_child(grid)
@@ -819,7 +833,7 @@ func refresh_panel() -> void:
 	var selecting=s.p=="sec"
 	head_bg.visible=not selecting
 	intro_help.visible=selecting
-	stage.custom_minimum_size.y=108 if selecting else 340
+	stage.custom_minimum_size.y=108 if selecting else 170 if s.p=="goc" else 340
 	if s.p=="oyun" and not s.guest.is_empty():
 		clear_selection()
 		render_guest()

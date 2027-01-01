@@ -69,8 +69,11 @@ func view_transform() -> void:
 	var zoom=maxf(0.1,minf(size.x/world_width,size.y/364.0))
 	# Give floors extra headroom on tall screens without stretching people.
 	var vertical=clampf(size.y/419.0,zoom,zoom*1.28) if camp else zoom
+	# Widen the rooms independently of the occupants and the ladder.
+	if camp and size.x>size.y:
+		zoom=minf(size.x/374.0,vertical*2.35)
 	scale_factor=Vector2(zoom,vertical)
-	actor_scale=lerpf(zoom,vertical,0.4)*FIGURE_SCALE
+	actor_scale=minf(vertical,lerpf(zoom,vertical,0.4))*FIGURE_SCALE
 	origin=Vector2(size.x/2-200*zoom,size.y-408*vertical)
 	if camp:
 		origin.y-=maxf(0,size.y-364*vertical)*0.32
@@ -146,7 +149,7 @@ func _drop_data(at_position: Vector2, value: Variant) -> void:
 func text_center(value: String, x: float, y: float, font_size: int=13, color: Color=INK) -> void:
 	var font=ThemeDB.fallback_font
 	var density=art.scale.x if canvas==art else 1.0
-	var pixels=roundi(maxi(9,roundi(font_size*scale_factor.x))*density)
+	var pixels=roundi(maxi(9,roundi(font_size*minf(scale_factor.x,scale_factor.y*1.08)))*density)
 	var w=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x
 	canvas.draw_set_transform((origin+Vector2(x,y)*scale_factor).round(),0,Vector2.ONE/density)
 	var p=Vector2(roundf(-w/2),0)
@@ -170,8 +173,10 @@ func draw_landscape(left: float, top: float, width: float, look: Dictionary, nig
 		canvas.draw_polygon(PackedVector2Array([Vector2(left,y),Vector2(left+width,y),
 			Vector2(left+width,bottom),Vector2(left,bottom)]),PackedColorArray([a,a,b,b]))
 	var sun=Vector2(left+width*0.09,top+(288-top)*0.48)
-	canvas.draw_circle(sun,23,Color(1,0.87,0.65,0.09))
-	canvas.draw_circle(sun,13 if night else 17,INK,true,-1,true)
+	canvas.draw_set_transform(origin+sun*scale_factor,0,Vector2.ONE*minf(scale_factor.x,scale_factor.y))
+	canvas.draw_circle(Vector2.ZERO,23,Color(1,0.87,0.65,0.09))
+	canvas.draw_circle(Vector2.ZERO,13 if night else 17,INK,true,-1,true)
+	canvas.draw_set_transform(origin,0,scale_factor)
 	if night:
 		for i in range(42):
 			canvas.draw_circle(Vector2(left+fmod(i*79.7,width),top+fmod(i*31.5,(288-top)*0.46)),0.8,Color("#bed5df"))
@@ -302,7 +307,16 @@ func draw_scene() -> void:
 	bed_hits.clear()
 	for i in range(s.rooms.size()):
 		if s.rooms[i].t in ["yatak","revir"]:
-			draw_beds(i,residents)
+			var room_center=state.room_x(i)
+			var saved_origin=origin
+			var saved_scale=scale_factor
+			scale_factor.x=minf(scale_factor.x,scale_factor.y*1.2)
+			origin.x+=room_center*(saved_scale.x-scale_factor.x)
+			canvas.draw_set_transform(origin,0,scale_factor)
+			draw_beds(i,residents,scale_factor.x/saved_scale.x)
+			origin=saved_origin
+			scale_factor=saved_scale
+			canvas.draw_set_transform(origin,0,scale_factor)
 	for id in poses.keys():
 		if state.person(id).is_empty():
 			poses.erase(id)
@@ -397,7 +411,7 @@ func draw_empty(rect: Rect2) -> void:
 	var center=rect.get_center()
 	if absf(center.x-state.LAD)<1:
 		center.x+=24
-	canvas.draw_set_transform(origin+center*scale_factor,0,Vector2.ONE*scale_factor.x)
+	canvas.draw_set_transform(origin+center*scale_factor,0,Vector2.ONE*minf(scale_factor.x,scale_factor.y))
 	canvas.draw_circle(Vector2.ZERO,12,Color("#2a302e"),true,-1,true)
 	canvas.draw_circle(Vector2.ZERO,11.5,Color("#778172"),false,1.2,true)
 	for axis in [Vector2.RIGHT,Vector2.DOWN]:
@@ -492,7 +506,7 @@ func bed_rect(index: int, slot: int, count: int) -> Rect2:
 	var base=Vector2(state.room_x(index)-40,state.floor_y(index))
 	return Rect2(base+Vector2(slot%columns*width,-height*(1+floori(slot/float(columns)))),Vector2(width-2,height))
 
-func draw_beds(index: int, residents: Array) -> void:
+func draw_beds(index: int, residents: Array, ratio: float) -> void:
 	var sleepers=residents.filter(func(x):return x.act=="uyu" and absf(x.y-state.floor_y(index))<2 and absf(x.x-state.room_x(index))<46)
 	var bunk=state.s.rooms[index].t=="yatak"
 	var count=maxi(2 if bunk else 1,sleepers.size())
@@ -516,7 +530,10 @@ func draw_beds(index: int, residents: Array) -> void:
 			var actor=sleepers[i]
 			var length=minf(width-4,(bed.size.y-6)*2.85)*FIGURE_SCALE
 			var center=Vector2(p.x+width*0.225,surface-length*0.14*scale_factor.x/scale_factor.y)
-			bed_hits[actor.id]=bed
+			var hit=bed
+			hit.position.x=state.room_x(index)+(bed.position.x-state.room_x(index))*ratio
+			hit.size.x*=ratio
+			bed_hits[actor.id]=hit
 			canvas.draw_set_transform(origin+center*scale_factor,-PI/2,Vector2.ONE*scale_factor.x)
 			var unit=length/146.0
 			canvas.draw_texture_rect_region(character_texture(actor.id),Rect2(Vector2(-30,-37)*unit,Vector2(60,58)*unit),Rect2(10,0,60,58))
@@ -564,7 +581,20 @@ func draw_room(index: int, room: Dictionary, night: bool) -> void:
 	if kind=="":
 		draw_empty(rect)
 	else:
+		# Extend the wall behind the furniture instead of stretching the whole illustration.
+		var furnishing_scale=Vector2(minf(scale_factor.x,scale_factor.y*1.27),scale_factor.y)
+		var furnishing_origin=origin+Vector2(rect.get_center().x*(scale_factor.x-furnishing_scale.x),0)
+		if furnishing_scale.x<scale_factor.x:
+			var shade=Color(visuals.WALL[kind]).darkened(0.33 if night else 0.18)
+			canvas.draw_rect(rect,shade)
+			for y in range(20,96,14):
+				canvas.draw_rect(Rect2(p+Vector2(0,y),Vector2(rect.size.x,1)),shade.darkened(0.14))
+			var margin=rect.size.x*(1-furnishing_scale.x/scale_factor.x)*0.5
+			for x in [p.x+margin-1.5,rect.end.x-margin]:
+				canvas.draw_rect(Rect2(x,p.y,1.5,96),TIMBER)
+		canvas.draw_set_transform(furnishing_origin,0,furnishing_scale)
 		draw_interior(rect,kind,night)
+		canvas.draw_set_transform(origin,0,scale_factor)
 		# Keep the backdrop quieter than the moving foreground.
 		canvas.draw_rect(rect,Color("#18242c51") if night else Color("#23272238"))
 		if room.b!="":
@@ -572,14 +602,19 @@ func draw_room(index: int, room: Dictionary, night: bool) -> void:
 			for y in [46,80]:
 				canvas.draw_line(p+Vector2(4,y),p+Vector2(87,y-8),BRASS,4,true)
 		else:
+			canvas.draw_set_transform(furnishing_origin,0,furnishing_scale)
 			draw_room_effects(kind,p)
+			canvas.draw_set_transform(origin,0,scale_factor)
 	# The central shaft follows the simulation's actual ladder position.
 	if index%3==1:
+		var shaft=Vector2(minf(scale_factor.x,scale_factor.y),scale_factor.y)
+		canvas.draw_set_transform(origin+Vector2(state.LAD*(scale_factor.x-shaft.x),0),0,shaft)
 		for side in [-1,1]:
 			canvas.draw_rect(Rect2(state.LAD+side*8-1,p.y,3,96),Color(0.12,0.08,0.06,0.65))
 		for y in range(7,96,13):
 			canvas.draw_rect(Rect2(state.LAD-7,p.y+y,15,2.2),Color(0.68,0.55,0.41,0.54))
 			canvas.draw_rect(Rect2(state.LAD-7,p.y+y,15,0.65),Color("#dabe8760"))
+		canvas.draw_set_transform(origin,0,scale_factor)
 	if kind!="":
 		canvas.draw_rect(Rect2(p,Vector2(rect.size.x,18)),Color("#282824"))
 		canvas.draw_rect(Rect2(p+Vector2(0,17),Vector2(rect.size.x,1)),Color("#645440"))
@@ -639,7 +674,8 @@ func draw_speech(residents: Array) -> void:
 		var anchor=Vector2(actor.x,actor.y-71*actor_scale/scale_factor.y)
 		if bed_hits.has(actor.id):
 			anchor=bed_hits[actor.id].get_center()-Vector2(0,14)
-		var width=font.get_string_size(actor.say,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+10
+		var unit=minf(scale_factor.x,scale_factor.y)
+		var width=(font.get_string_size(actor.say,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+10)*unit/scale_factor.x
 		var rect=Rect2(clampf(anchor.x-width/2,left,right-width),maxf(top,anchor.y-24),width,19)
 		for i in range(occupied.size()):
 			if not occupied.any(func(other):return other.intersects(rect.grow(1))):
@@ -657,8 +693,8 @@ func draw_speech(residents: Array) -> void:
 		for x in [rect.position.x+6,rect.end.x-6]:
 			for cy in [rect.position.y+6,rect.end.y-6]:
 				canvas.draw_circle(Vector2(x,cy),6,Color.WHITE,true,-1,true)
-		canvas.draw_set_transform(origin+rect.position*scale_factor,0,Vector2.ONE*scale_factor.x)
-		canvas.draw_string(font,Vector2(5,9.5*scale_factor.y/scale_factor.x+4.5),actor.say,HORIZONTAL_ALIGNMENT_LEFT,-1,12,OUTLINE)
+		canvas.draw_set_transform(origin+rect.position*scale_factor,0,Vector2.ONE*unit)
+		canvas.draw_string(font,Vector2(5,9.5*scale_factor.y/unit+4.5),actor.say,HORIZONTAL_ALIGNMENT_LEFT,-1,12,OUTLINE)
 		canvas.draw_set_transform(origin,0,scale_factor)
 
 func draw_person(x: Dictionary) -> void:

@@ -24,7 +24,7 @@ func check_layout(game, caption:String) -> void:
 	check(game.root.size.x<=w+1 and game.root.size.y<=h+1,caption+" — root fits")
 	if game.g.s.p=="sec":
 		check(stage_rect.size.y>=108 and stage_rect.end.y<=panel_rect.position.y+1,caption+" — intro visible")
-		check(game.cards.size()==10 and game.roster.columns==2,caption+" — two columns of five")
+		check(game.cards.size()==10 and game.roster.columns==(5 if w>=1100 else 2),caption+" — roster fits screen orientation")
 		check(panel_rect.encloses(game.panel_body.get_child(-1).get_global_rect()),caption+" — departure button visible")
 	else:
 		check(stage_rect.end.x<=w+1 and stage_rect.end.y<=h+1 and stage_rect.size.y>=320,caption+" — camp visible")
@@ -100,7 +100,7 @@ func _run() -> void:
 	game.refresh_panel()
 	await settle()
 	check_layout(game,"540x960 full selection")
-	for resolution in [Vector2i(540,1200),Vector2i(768,1024),Vector2i(540,960)]:
+	for resolution in [Vector2i(540,1200),Vector2i(768,1024),Vector2i(1280,720),Vector2i(1560,720),Vector2i(540,960)]:
 		root.size=resolution
 		await settle()
 		check_layout(game,str(resolution)+" selection")
@@ -110,6 +110,19 @@ func _run() -> void:
 	game.update_hud()
 	await settle()
 	check_layout(game,"540x960 camp")
+	for resolution in [Vector2i(1280,720),Vector2i(1560,720)]:
+		root.size=resolution
+		await settle()
+		game.stage.view_transform()
+		check_layout(game,str(resolution)+" landscape")
+		check(game.head_bg.size.y<=60,"landscape toolbar uses one row")
+		check(game.stage.scale_factor.x>1.9*game.stage.scale_factor.y,"landscape widens rooms")
+		for i in range(9):
+			var center=Vector2(g.room_x(i),g.floor_y(i)-45)
+			var local=game.stage.origin+center*game.stage.scale_factor
+			check(Rect2(Vector2.ZERO,game.stage.size).has_point(local) and game.stage.room_at(game.stage.world_point(local))==i,"landscape room %d" % i)
+	root.size=Vector2i(540,960)
+	await settle()
 	var zombie={"x":150.0,"y":288.0,"v":20.0,"k":0,"dir":1}
 	for target in [110.0,190.0]:
 		var start_x=zombie.x
