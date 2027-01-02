@@ -1,0 +1,14 @@
+{
+  "name": "Kapıdakiler",
+  "short_name": "Kapıdakiler",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#172823",
+  "theme_color": "#172823",
+  "icons": [
+    {"src": "game-icon.svg", "sizes": "any", "type": "image/svg+xml"}
+  ]
+}

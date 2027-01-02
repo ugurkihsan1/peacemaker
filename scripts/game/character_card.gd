@@ -64,14 +64,7 @@ func caption(value: String, x: float, baseline: float, width: float, font_size: 
 	line.draw(get_canvas_item(),Vector2(x,baseline-line.get_line_ascent()),color)
 
 func draw_portrait(center: Vector2, radius: float) -> void:
-	if mode=="sec":
-		var frame=Rect2(center-Vector2(30,33),Vector2(60,66))
-		draw_rect(frame,Color("#9a805f") if active else Color("#5b574e"))
-		for n in range(4):
-			var p=frame.position+Vector2(0,12+14*n)
-			draw_line(p,p+Vector2(60,0),Color("#19171344"),1)
-	else:
-		draw_circle(center,radius,Color("#78513f") if active else Color("#49473f"),true,-1,true)
+	draw_circle(center,radius,Color("#926342") if active else Color("#49473f"),true,-1,true)
 	if portrait:
 		var extent=portrait.get_size()
 		extent*=radius*2.0/maxf(extent.x,extent.y)
@@ -82,11 +75,7 @@ func _draw() -> void:
 		return
 	var w = size.x
 	if mode == "sec":
-		for n in range(8):
-			draw_line(Vector2(78,3+n*10),Vector2(78,8+n*10),Color("#887b5c"),1)
-		for y in [0,size.y]:
-			draw_circle(Vector2(78,y),4,Color("#213530"),true,-1,true)
-		draw_portrait(Vector2(40,41),33)
+		draw_portrait(Vector2(42,41),32)
 		caption(cdata.n,89,36,w-120,25,Color("#1c2825"),false,true)
 		caption(cdata.j,89,61,w-91,17,Color("#39413a"))
 		if active:
