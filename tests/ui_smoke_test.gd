@@ -102,6 +102,7 @@ func _run() -> void:
 	g.s.rooms[3].t="kapiL"
 	game.assign_drop("defne",3)
 	check(g.person("defne").job==3 and game.selected_id=="","assign via stage")
+	g.s.pool.erase("hatice")
 	g.guest_come()
 	game.refresh_panel()
 	await process_frame
@@ -109,6 +110,13 @@ func _run() -> void:
 	check(picker.decision and picker.visible and not game.drawer.visible and not picker.close.visible,"guest decision stays centered")
 	var choices=picker.options
 	check(choices.get_child_count()==3,"question, admit and decline")
+	check("%" in choices.get_child(0).accessibility_name,"Kemal identifies questioning odds")
+	var kemal=g.person("kemal")
+	g.s.team.erase(kemal)
+	game.refresh_panel()
+	check(not "%" in choices.get_child(0).accessibility_name,"questioning remains available without odds")
+	g.s.team.insert(1,kemal)
+	game.refresh_panel()
 	choices.get_child(0).pressed.emit()
 	check(choices.get_child(0).disabled and g.s.guest.ask>0 and picker.visible,"question once without shifting choices")
 	choices.get_child(1).pressed.emit()
@@ -119,8 +127,13 @@ func _run() -> void:
 	game.refresh_panel()
 	await process_frame
 	check(picker.decision and picker.visible and not game.drawer.visible and choices.get_child_count()==3,"gang choices replace regular panel")
+	check(not "%" in choices.get_child(1).accessibility_name,"bargaining hides odds without Hatice")
+	g.s.team.append(g.make_person("hatice",200,4))
 	g.s.jewel=1
 	g.s.y=g.s.gang.y-3
+	game.refresh_panel()
+	check("%" in choices.get_child(2).accessibility_name,"Hatice identifies negotiation odds")
+	g.s.team.pop_back()
 	game.refresh_panel()
 	check(choices.get_child_count()==4 and choices.get_child(0).disabled and not choices.get_child(1).disabled,"mixed tribute is affordable without full food")
 	choices.get_child(1).pressed.emit()
@@ -154,6 +167,15 @@ func _run() -> void:
 	game.caring.pressed.emit()
 	game.room_picker.options.get_child(0).pressed.emit()
 	check(g.person("kemal").st=="sar" and g.s.med.sargi==0 and not game.room_picker.visible,"apply bandage from picker")
+	game.select_character("defne")
+	game.scouting.pressed.emit()
+	check("%" in choices.get_child(-1).accessibility_name,"Zeynep identifies injury odds for teammates")
+	var runner=g.person("zeynep")
+	g.s.team.erase(runner)
+	game.refresh_panel()
+	check(not "%" in choices.get_child(-1).accessibility_name and "sn" in choices.get_child(-1).accessibility_name,"duration stays visible without injury odds")
+	g.s.team.insert(2,runner)
+	picker.close.pressed.emit()
 	game.select_character("zeynep")
 	game.scouting.pressed.emit()
 	game.room_picker.options.get_child(g.scout_places().find("sweep")).pressed.emit()

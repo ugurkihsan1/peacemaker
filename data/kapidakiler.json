@@ -955,15 +955,15 @@
   ],
   "TRAIT": {
     "defne": "Yanındaki yaralıları iyileştirir.",
-    "kemal": "Yalanı yakalar: sorguda çok başarılı.",
-    "zeynep": "Dışarıdan iki kat hızlı döner.",
+    "kemal": "Sorguda ustadır. Başarı şansını gösterir.",
+    "zeynep": "Keşiften hızlı döner, yaralanma riskini gösterir.",
     "ferit": "Çok güçlü ama iki kat acıkır.",
     "nilgun": "Onun yemekleri herkesi daha çok doyurur.",
     "can": "Bulunduğu yerde moral yükselir.",
     "yusuf": "İki kat hızlı kurar ve onarır.",
     "elif": "Gözcü kulesinde iki kat iyi.",
     "riza": "Dışarıdan çok getirir ama yanındakilerin morali düşer.",
-    "hatice": "Kavgaları yatıştırır."
+    "hatice": "Kavgaları yatıştırır, pazarlık şansını gösterir."
   },
   "SECRET": {
     "isirik": "Kolunda taze ısırık var. Yarın gece dönüşür.",

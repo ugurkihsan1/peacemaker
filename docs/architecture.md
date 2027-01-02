@@ -32,7 +32,7 @@ Enemy pursuit uses `LAD` for every vertical step. Horizontal movement resumes on
 
 Selection: `new_selection`, `toggle_selection`, `start`.
 Simulation: `tick(dt)`, `assign`, `build`, `send_out`, `auto_day`, `auto_defense`, `give_weapon`, `throw_molotov`, `wake_guard`, `use_medicine(id, "sargi"|"agri")`, `repair_pistol`, `carve_name`.
-Queries for the view: `returns_late`, `can_repair_pistol`, `unmourned`, `jewel_tribute`.
+Queries for the view: `returns_late`, `can_repair_pistol`, `unmourned`, `jewel_tribute`, `has_trait`.
 Events: `ask_guest`, `answer_guest`, `gang_decision`.
 Migration: `toggle_passenger`, `change_load`, `upgrade_car`, `migrate`.
 Persistence: `save_game`, `load_game`; Godot-local save, not compatible with browser localStorage.
@@ -52,6 +52,7 @@ This goes beyond the v5 reference. Tuning values are constants at the top of `ga
 - **Shared stock:** `s.med` (`sargi`, `agri`), `s.jewel`, `s.broken` (broken pistols), `s.book` and `s.wall` (carved names). They travel to the next camp without using load capacity.
 - **Scouting:** `data/scouting.json` holds places, stocks, danger levels and tuning. `settle` fills `s.places` for the current stop, and `haul` takes the load out of it on return; nothing refills. `send_out(id, place)` accepts a place ID or `sweep`, which never runs out. `"part"` is an alias for the place of the next truck part: `x.part` marks that trip, which carries less and takes longer. Danger sets the opening day, injury odds, travel time and extra load. The view reads `scout_places`, `can_scout`, `injury_chance`, `may_die`, `trip_time` and `returns_late`, and pauses the simulation while the list is open. The first trip finds the book and the second a broken pistol.
 - **Tribute:** `gang_decision("mucevher")` pays with jewels first, each worth `JEWEL_VALUE` food.
+- **Odds:** The UI uses `has_trait` to reveal interrogation odds with Kemal, negotiation odds with Hatice and expedition injury odds with Zeynep. This does not change the underlying rolls.
 - **Saves:** the version stays 6. `load_game` merges `ITEM_DEFAULTS` and `PERSON_DEFAULTS` into older saves. Add new persistent fields there.
 - **View:** the `uyukla` (slumped) and `yat` (lying) acts are drawn by tilting the existing pose. The Bakım page holds medicine and campfire commands.
 

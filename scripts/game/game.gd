@@ -1473,7 +1473,10 @@ func add_place(x:Dictionary,id:String) -> void:
 		warnings.append("Geceye kalır")
 	if g.may_die(x,id):
 		warnings.append("Ölüm riski")
-	var stats="%s · %%%d yara · %d sn" % [g.danger(id).n.capitalize(),roundi(g.injury_chance(x,id)*100),roundi(g.trip_time(x,id))]
+	var stats=g.danger(id).n.capitalize()
+	if g.has_trait("zeynep"):
+		stats+=" · %%%d yara" % roundi(g.injury_chance(x,id)*100)
+	stats+=" · %d sn" % roundi(g.trip_time(x,id))
 	var item=Button.new()
 	item.disabled=not g.can_scout(id)
 	if item.disabled:
@@ -1710,7 +1713,8 @@ func render_guest() -> void:
 		lines.append("    ".join(ties))
 	var clue=g.data.SECRET[guest.sec] if guest.ask==2 else "Kaçamak konuştu." if guest.ask else guest.clue
 	var questioned=guest.ask!=0
-	door_choice(DoorIcon.QUESTION,"Sorgulandı" if questioned else "Sorgula","Yanıt alındı" if questioned else "%%%d başarı" % roundi(100*g.ask_odds()),HOT,g.ask_guest,not questioned)
+	var hint="%%%d başarı" % roundi(100*g.ask_odds()) if g.has_trait("kemal") else "İpucu ara"
+	door_choice(DoorIcon.QUESTION,"Sorgulandı" if questioned else "Sorgula","Yanıt alındı" if questioned else hint,HOT,g.ask_guest,not questioned)
 	door_choice(DoorIcon.ENTER,"İçeri al","Ekibe katılsın",Color("#abc589"),g.answer_guest.bind(true))
 	door_choice(DoorIcon.LEAVE,"Geri çevir","Kapıyı kapat",Color("#ec9875"),g.answer_guest.bind(false))
 	room_picker.present_decision("%s kapıda" % c.n,stage.portrait_for(guest.id),"\n".join(lines),clue,not questioned)
@@ -1732,7 +1736,8 @@ func render_gang() -> void:
 		if price.y>0:
 			payment+=" + %d yemek" % price.y
 		door_choice(DoorIcon.JEWEL,"Mücevher ver",payment,Color("#93c6cd"),g.gang_decision.bind("mucevher"),s.y>=price.y)
-	door_choice(DoorIcon.TALK,"Pazarlık et","%%%d başarı" % roundi(100*g.talk_odds()),HOT,g.gang_decision.bind("ikna"))
+	var hint="%%%d başarı" % roundi(100*g.talk_odds()) if g.has_trait("hatice") else "Daha az teklif et"
+	door_choice(DoorIcon.TALK,"Pazarlık et",hint,HOT,g.gang_decision.bind("ikna"))
 	door_choice(DoorIcon.REFUSE,"Reddet","Ödeme yapma",Color("#ec9875"),g.gang_decision.bind("red"))
 	room_picker.present_decision("Çete kapıda",preload("res://assets/characters/raider_portrait.svg"),info,stock,true)
 
