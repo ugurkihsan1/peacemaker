@@ -128,6 +128,8 @@ func _draw() -> void:
 func draw_survivor(values:Array) -> void:
 	var w=size.x
 	var tall=size.y>=390
+	var compact_row=size.y<250
+	var dense=size.y<216
 	var task=model.job_text(record)
 	if transferring:
 		task="İptal" if active else "Dışarıda" if record.st=="out" else "Takas" if record.arm!="" else "Ver"
@@ -138,14 +140,21 @@ func draw_survivor(values:Array) -> void:
 		caption(cdata.j,8,202,w-16,18,SECONDARY,true)
 		caption(task,8,231,w-16,22,accent,true,true)
 	else:
-		var r=30
+		var r=23 if compact_row else 30
 		draw_portrait(Vector2(r+10,r+11),r)
 		var start=r*2+19
 		var space=w-start-(50 if weapon_button else 8)
 		caption(cdata.n,start,32,space,22,GOLD if active else TEXT,false,true)
-		caption(cdata.j,start,52,space,16,SECONDARY)
-		caption(task,12,96,w-24,18,accent,false,true)
-	var first=264 if tall else 122
+		caption(task if dense else cdata.j,start,52,space,16,accent if dense else SECONDARY)
+		if dense:
+			for i in range(4):
+				var x=10+(i%2)*(w-12)/2
+				var y=75+floori(i/2.0)*21
+				caption(["Sağlık","Tokluk","Enerji","Moral"][i],x,y,50,15,SECONDARY)
+				caption(str(roundi(values[i])),x+50,y,36,16,METER_COLORS[i],true,true)
+			return
+		caption(task,12,76 if compact_row else 96,w-24,18,accent,false,true)
+	var first=264 if tall else 95 if compact_row else 122
 	var step=(size.y-first-64)/3.0
 	var names=["Sağlık","Tokluk","Enerji","Moral"]
 	for i in range(4):

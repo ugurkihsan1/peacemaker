@@ -8,7 +8,7 @@ Peacemaker'ın temel oynanışı, ekip tarafından sağlanan **Kapıdakiler sür
 2. İstediğin dalı klonla veya ZIP dosyasını çıkar. Godot Project Manager üzerinden `project.godot` dosyasını içe aktar.
 3. F5 ile çalıştır. 10 başlangıç karakterinden 5 kişi seç, oda inşa et, görev ata, geceyi atlat ve yeni durağa göç et.
 
-**Mobil düzen** — Oyun yalnızca yatay açılır. Tarayıcı dik kaldığında oyun ve dokunma alanları birlikte 90 derece döner. Telefonun otomatik döndürme ayarını değiştirmeden cihazı üst kenarı sola gelecek şekilde tutabilirsin. Karakter seçimi beş sütunludur. Gerçek Android ve iOS cihazlarında doğrulama bekleniyor.
+**Mobil düzen** — Tarayıcı sekmesinde oyun pencerenin yönüne uyum sağlar. Ana ekran simgesinden bağımsız uygulama olarak açıldığında yatay yön istenir. Ekran dik kalırsa görüntü ve dokunma alanları birlikte 90 derece döner. Gerçek Android ve iOS cihazlarında doğrulama bekleniyor.
 
 Hedef Godot 4.3+; bu aktarım Godot 4.8 ile headless test edildi. Windows/macOS görsel ve dokunmatik test ayrıca yapılmalı. İhracat (export) ayarlarında `data/*.json` dosyalarını non-resource export filter üzerinden dahil et; hazır export paketi henüz yok.
 

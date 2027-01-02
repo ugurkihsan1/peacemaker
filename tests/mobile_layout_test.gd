@@ -114,6 +114,11 @@ func _run() -> void:
 	var game=load("res://scenes/game/game.tscn").instantiate()
 	root.add_child(game)
 	await settle()
+	check(not game.standalone and is_zero_approx(game.rotation) and game.size.y>game.size.x,"normal browser keeps portrait orientation")
+	check(logical_rect(game).encloses(logical_rect(game.menu_list)),"browser menu fits")
+	game.standalone=true
+	game.fit_display()
+	await settle()
 	check(game.main_menu.visible and logical_rect(game).encloses(logical_rect(game.menu_list)),"main menu fits rotated window")
 	var start_center=logical_rect(game.start_button).get_center()*0.75
 	tap_at(Vector2(540-start_center.y,start_center.x))
@@ -135,6 +140,17 @@ func _run() -> void:
 	game.update_hud()
 	await settle()
 	check_layout(game,"540x960 camp")
+	game.standalone=false
+	game.fit_display()
+	await settle()
+	check(game.toolbar.vertical and is_zero_approx(game.rotation),"tab uses normal layout")
+	check(game.stage.size.y>game.stage.size.x,"tab keeps tall shelter")
+	tap_at(logical_rect(game.speed_buttons[2]).get_center())
+	check(g.speed==2,"tab accepts unrotated input")
+	g.speed=0
+	game.standalone=true
+	game.fit_display()
+	await settle()
 	for resolution in [Vector2i(1280,720),Vector2i(1560,720)]:
 		root.size=resolution
 		await settle()

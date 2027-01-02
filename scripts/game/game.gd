@@ -137,12 +137,16 @@ var refresh_timer=0.0
 var save_timer=0.0
 var last_message_id=-1
 var message_timer=0.0
+var standalone=false
 
 func _ready() -> void:
 	add_child(mixer)
 	mixer.setup($Music)
 	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	request_landscape()
+	if OS.has_feature("web"):
+		standalone=JavaScriptBridge.eval("window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true",true)==true
+		if standalone:
+			request_landscape()
 	g=GameState
 	var loaded=g.load_game()
 	build_interface()
@@ -247,13 +251,14 @@ func menu_action(caption:String,callback:Callable) -> Button:
 func layout_menu() -> void:
 	main_menu.queue_redraw()
 	var bounds=root.get_rect()
+	var portrait=size.y>size.x
 	var width=clampf(size.x*0.29,318,430)
 	for item in menu_list.get_children():
 		if item is Button:
 			item.custom_minimum_size.y=clampf(size.y*0.112,64,86)
 	menu_list.size=Vector2(width,0)
-	var x=size.x*0.068
-	var y=size.y*0.39
+	var x=(size.x-width)/2 if portrait else size.x*0.068
+	var y=size.y*(0.235 if portrait else 0.39)
 	menu_list.position=Vector2(maxf(bounds.position.x+8,x),minf(y,bounds.end.y-menu_list.size.y-12))
 
 func show_main_menu(loaded:bool) -> void:
@@ -624,8 +629,8 @@ func build_interface() -> void:
 	touch_feedback(help_dialog.close)
 	build_sound_panel()
 	build_prompt()
-	get_viewport().size_changed.connect(fit_landscape)
-	fit_landscape()
+	get_viewport().size_changed.connect(fit_display)
+	fit_display()
 
 func build_prompt() -> void:
 	prompt=ColorRect.new()
@@ -765,13 +770,14 @@ func _input(event: InputEvent) -> void:
 			sound_panel.hide()
 			get_viewport().set_input_as_handled()
 
-func fit_landscape() -> void:
+func fit_display() -> void:
 	var viewport_size=get_viewport_rect().size
 	if viewport_size.x<=0 or viewport_size.y<=0:
 		return
-	var sideways=viewport_size.y>viewport_size.x
+	var sideways=standalone and viewport_size.y>viewport_size.x
 	var extent=Vector2(viewport_size.y,viewport_size.x) if sideways else viewport_size
-	var zoom=minf(extent.x/1280.0,extent.y/720.0)
+	var reference=Vector2(540,960) if extent.y>extent.x else Vector2(1280,720)
+	var zoom=minf(extent.x/reference.x,extent.y/reference.y)
 	rotation=PI/2 if sideways else 0.0
 	scale=Vector2.ONE*zoom
 	size=extent/zoom
@@ -790,14 +796,31 @@ func fit_landscape() -> void:
 	root.offset_right=-padding.z
 	root.offset_bottom=-padding.w
 	layout_menu()
+	toolbar.vertical=root.size.x<1100
+	time_label.add_theme_font_size_override("font_size",19 if root.size.x<620 else 23)
+	if g.s.p=="sec" and is_instance_valid(roster):
+		roster.columns=selection_columns()
+		panel_slot.custom_minimum_size.y=selection_height()
+	if is_instance_valid(camp_mark):
+		update_hud()
 	if sound_panel.visible:
 		sound_panel.position=(size-sound_panel.size)/2
 
+func selection_columns() -> int:
+	return 5 if root.size.x>=1100 else 4 if root.size.x>=880 else 2
+
+func selection_height() -> float:
+	if selection_columns()>=4:
+		return 426 if selection_columns()==5 else 536
+	return clampf(roundf(root.size.y*0.79),750,812)
+
 func request_landscape() -> void:
-	if not OS.has_feature("web"):
-		return
 	JavaScriptBridge.eval("""
 		(() => {
+			const viewport = document.querySelector('meta[name="viewport"]');
+			if (viewport && !viewport.content.includes('viewport-fit')) {
+				viewport.content += ', viewport-fit=cover';
+			}
 			const orientation = window.screen.orientation;
 			if (!orientation?.lock || !navigator.maxTouchPoints) return;
 			const lock = () => orientation.lock('landscape').catch(() => {});
@@ -944,7 +967,7 @@ func add_card(parent:Node,id:String,mode:String,on:bool,callback:Callable) -> vo
 
 func card_grid(count:int) -> GridContainer:
 	roster=GridContainer.new()
-	roster.columns=5 if g.s.p=="sec" else clampi(count if count<=5 else ceili(count/2.0),1,5)
+	roster.columns=selection_columns() if g.s.p=="sec" else clampi(count if count<=5 else ceili(count/2.0),1,5)
 	var gap=3 if g.s.p=="goc" else 10
 	roster.add_theme_constant_override("h_separation",gap)
 	roster.add_theme_constant_override("v_separation",gap)
@@ -1089,8 +1112,9 @@ func build_profile() -> void:
 	root.resized.connect(arrange_profile)
 
 func arrange_profile() -> void:
-	var width=minf(root.size.x-32,960)
-	var height=minf(root.size.y-32,562)
+	var wide=root.size.x>=820
+	var width=minf(root.size.x-32,960 if wide else 600)
+	var height=minf(root.size.y-32,562 if wide else 828)
 	profile_sheet.size=Vector2(width,height)
 	profile_sheet.position=root.position+((root.size-profile_sheet.size)/2).floor()
 	profile_sheet.pivot_offset=profile_sheet.size/2
@@ -1099,7 +1123,7 @@ func arrange_profile() -> void:
 	profile_close.position=Vector2(width-128,10)
 	profile_close.size=Vector2(112,54)
 	profile_card.position=Vector2(16,76)
-	profile_card.size=Vector2(ceilf(width*0.34),height-94)
+	profile_card.size=Vector2(ceilf(width*0.34),height-94) if wide else Vector2(width-32,minf(286,height*0.34))
 	var w=profile_card.size.x
 	var h=profile_card.size.y
 	var face=minf(w-112,h-126)
@@ -1115,8 +1139,8 @@ func arrange_profile() -> void:
 	for i in range(2):
 		profile_arrows[i].position=Vector2(8 if i==0 else w-62,profile_face.position.y+face/2-27)
 		profile_arrows[i].size=Vector2(54,54)
-	var left=w+44
-	profile_details.position=Vector2(left,88)
+	var left=w+44 if wide else 24.0
+	profile_details.position=Vector2(left,88 if wide else h+94)
 	profile_details.size=Vector2(width-left-24,0)
 	transfer_button.position=Vector2(left,height-74)
 	transfer_button.size=Vector2(width-left-24,56)
@@ -1180,7 +1204,7 @@ func arrange_team() -> void:
 		return
 	var count=cards.size()
 	var available=root.size-Vector2(32,32)
-	var columns=mini(count,5)
+	var columns=mini(count,5 if available.x>=1000 else 4 if available.x>=780 else 3 if available.x>=570 else 2)
 	if count==6 and columns>3:
 		columns=3
 	var rows=ceili(float(count)/columns)
@@ -1321,7 +1345,7 @@ func layout_panel() -> void:
 	caring.set_pressed_no_signal(task_page=="care")
 	drawer.offset_top=0
 	if g.s.p not in ["oyun","son"]:
-		panel_slot.custom_minimum_size.y=426 if selecting else 280
+		panel_slot.custom_minimum_size.y=selection_height() if selecting else 280
 		return
 	# The drawer overlaps the stage without changing its size or camera transform.
 	panel_slot.custom_minimum_size.y=72
@@ -1499,6 +1523,8 @@ func render_team() -> void:
 		camp_mark.texture=preload("res://assets/hud/camp.svg")
 		camp_mark.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		summary.add_child(camp_mark)
+		var narrow=root.size.x<700
+		camp_mark.visible=not narrow
 		if g.garage_active():
 			garage_button=bar_button(summary,"Garaj",146,select_room.bind(g.GARAGE),TASK_ICONS.garaj)
 			garage_button.draw.connect(draw_repair_meter)
@@ -1511,10 +1537,12 @@ func render_team() -> void:
 		if g.garage_active():
 			repair_route=Control.new()
 			repair_route.custom_minimum_size.x=420
+			repair_route.visible=root.size.x>=1040
 			repair_route.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			repair_route.draw.connect(draw_repair_route)
 			summary.add_child(repair_route)
 		summary_people=label(summary,"",19,DIM)
+		summary_people.visible=not narrow
 		summary_people.autowrap_mode=TextServer.AUTOWRAP_OFF
 		summary_people.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	elif selected_room>=0:
@@ -1567,7 +1595,7 @@ func stock_text() -> String:
 	for item in [[s.med.sargi,"sargı"],[s.med.agri,"ağrı kesici"]]:
 		if item[0]>0:
 			parts.append("%d %s" % item)
-	return (g.garage_status(false) if g.garage_active() else g.pl().n)+("\n"+" · ".join(parts) if parts else "")
+	return (g.garage_status(root.size.x<700) if g.garage_active() else g.pl().n)+("\n"+" · ".join(parts) if parts else "")
 
 ## Name and part, what is left there, then the price of going.
 func add_place(x:Dictionary,id:String) -> void:
@@ -1934,14 +1962,14 @@ func update_hud() -> void:
 		var font=detail.get_theme_font("font")
 		var text_width=font.get_string_size(status.text,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x
 		inline_notice=notice and text_width<=root.size.x-(200 if g.garage_active() else 32)
-		camp_mark.visible=not inline_notice and not g.garage_active()
-		summary_people.visible=not inline_notice
+		camp_mark.visible=root.size.x>=700 and not inline_notice and not g.garage_active()
+		summary_people.visible=root.size.x>=700 and not inline_notice
 		detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if inline_notice else HORIZONTAL_ALIGNMENT_LEFT
 		detail.text=status.text if inline_notice else stock_text()
 		if is_instance_valid(garage_button):
 			garage_button.text="Yola çık" if g.road_ready() else "Garaj %d/4" % s.repair.step
 			garage_button.queue_redraw()
-			repair_route.visible=not inline_notice
+			repair_route.visible=root.size.x>=1040 and not inline_notice
 			repair_route.queue_redraw()
 		detail.add_theme_color_override("font_color",color if inline_notice else INK)
 	status_bg.visible=notice and not inline_notice

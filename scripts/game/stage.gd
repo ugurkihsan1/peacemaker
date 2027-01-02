@@ -76,7 +76,7 @@ func view_transform() -> void:
 	var vertical=clampf(size.y/419.0,zoom,zoom*1.28) if camp else zoom
 	# Widen the rooms independently of the occupants and the ladder.
 	if camp and size.x>size.y:
-		zoom=minf(size.x/374.0,vertical*2.35)
+		zoom=size.x/374.0
 	scale_factor=Vector2(zoom,vertical)
 	actor_scale=minf(vertical,lerpf(zoom,vertical,0.4))*FIGURE_SCALE
 	origin=Vector2(size.x/2-200*zoom,size.y-408*vertical)
@@ -249,9 +249,10 @@ static func draw_poster(target:Control,full:bool) -> void:
 	for i in range(32):
 		var t=i/32.0
 		target.draw_rect(Rect2(0,h*t,w,h/32+1),sky.lerp(Color("#e4c690"),smoothstep(0.04,0.8,t)))
+	var portrait=full and h>w
 	var sun=Vector2(w*0.69,h*0.48)
 	if full:
-		sun=Vector2(w*0.73,h*0.40)
+		sun=Vector2(w*0.73,h*(0.59 if portrait else 0.40))
 	var radius=minf(w*0.108,h*0.40)
 	if full:
 		radius=minf(w*0.19,h*0.29)
@@ -273,15 +274,15 @@ static func draw_poster(target:Control,full:bool) -> void:
 					target.draw_colored_polygon([Vector2(i,tip),Vector2(i-spread,tip+height*0.55),Vector2(i+spread,tip+height*0.55)],tone)
 	var width=minf(2.55*h,w*0.60)
 	if full:
-		width=minf(w*0.72,h*1.65)
+		width=w if portrait else minf(w*0.72,h*1.65)
 	target.draw_texture_rect(preload("res://assets/vehicles/roadside.svg"),Rect2(w-width,h-width*0.4,width,width*0.4),false)
 	target.draw_rect(Rect2(0,h-5,w,5),shadow)
 	var font=target.get_theme_font("font","Title")
 	var point=clampi(int(minf(w*0.093,h*0.44)),43,118)
 	var pos=Vector2(w*0.033,h*0.57)
 	if full:
-		point=int(minf(w*0.098,h*0.17))
-		pos=Vector2(w*0.066,h*0.31)
+		point=int(minf(w*0.098,h*0.17)) if not portrait else int(w*0.16)
+		pos=Vector2(w*0.066,h*(0.175 if portrait else 0.31))
 	target.draw_set_transform(pos,-0.045,Vector2.ONE)
 	target.draw_string(font,Vector2(2,3),"KAPIDAKİLER",HORIZONTAL_ALIGNMENT_LEFT,-1,point,Color("#e6d7b3"))
 	target.draw_string(font,Vector2.ZERO,"KAPIDAKİLER",HORIZONTAL_ALIGNMENT_LEFT,-1,point,shadow)
