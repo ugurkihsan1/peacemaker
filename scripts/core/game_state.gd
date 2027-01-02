@@ -189,10 +189,12 @@ func next_part() -> String:
 func part_scout() -> bool:
 	return s.team.any(func(x): return x.st in ["git","out"] and x.part)
 
-func garage_status() -> String:
+func garage_status(short: bool = false) -> String:
 	if road_ready():
 		return "Kamyonet hazır"
 	var info=SYSTEMS[s.repair.step]
+	if short and next_part()!="" and not part_scout():
+		return "%s eksik (%s)" % [next_part(),place(part_place()).n]
 	if next_part()!="":
 		return info+"   ·   "+next_part()+(" aranıyor" if part_scout() else " eksik (%s)" % place(part_place()).n)
 	if s.repair.progress==0 and s.m<REPAIR_COST:

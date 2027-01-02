@@ -1266,10 +1266,15 @@ func render_team() -> void:
 		camp_mark.texture=preload("res://assets/hud/camp.svg")
 		camp_mark.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		summary.add_child(camp_mark)
+		var narrow=root.size.x<700
+		camp_mark.visible=not narrow
 		if g.garage_active():
 			garage_button=bar_button(summary,"Garaj",146,select_room.bind(g.GARAGE),TASK_ICONS.garaj)
 			garage_button.draw.connect(draw_repair_meter)
 		detail=label(summary,"",19)
+		# Two fixed lines: wrapping here would push the bar below the screen.
+		detail.autowrap_mode=TextServer.AUTOWRAP_OFF
+		detail.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		detail.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		if g.garage_active():
@@ -1280,6 +1285,7 @@ func render_team() -> void:
 			repair_route.draw.connect(draw_repair_route)
 			summary.add_child(repair_route)
 		summary_people=label(summary,"",19,DIM)
+		summary_people.visible=not narrow
 		summary_people.autowrap_mode=TextServer.AUTOWRAP_OFF
 		summary_people.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	else:
@@ -1359,7 +1365,7 @@ func stock_text() -> String:
 	for item in [[s.med.sargi,"sargı"],[s.med.agri,"ağrı kesici"],[s.jewel,"mücevher"]]:
 		if item[0]>0:
 			parts.append("%d %s" % item)
-	return (g.garage_status() if g.garage_active() else g.pl().n)+("\n"+" · ".join(parts) if parts else "")
+	return (g.garage_status(root.size.x<700) if g.garage_active() else g.pl().n)+("\n"+" · ".join(parts) if parts else "")
 
 ## Name and part, what is left there, then the price of going.
 func add_place(grid:GridContainer,x:Dictionary,id:String) -> void:

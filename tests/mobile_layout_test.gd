@@ -177,6 +177,26 @@ func _run() -> void:
 	game.select_room(-1)
 	await settle()
 	check_layout(game,"return to overview")
+	g.s.med={"sargi":2,"agri":2}
+	g.s.jewel=2
+	var garage=[g.s.repair.step,g.s.repair.found]
+	for step in range(4):
+		for found in range(3):
+			g.s.repair.step=step
+			g.s.repair.found=found
+			game.refresh_panel()
+			await settle()
+			var line=game.detail
+			var widest=0.0
+			for text in line.text.split("\n"):
+				widest=maxf(widest,line.get_theme_font("font").get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,line.get_theme_font_size("font_size")).x)
+			check(game.panel.get_global_rect().end.y<=game.size.y+1 and widest<=line.size.x,"camp bar holds "+line.text.replace("\n"," / "))
+	g.s.repair.step=garage[0]
+	g.s.repair.found=garage[1]
+	g.s.med={"sargi":1,"agri":0}
+	g.s.jewel=0
+	game.refresh_panel()
+	await settle()
 	g.s.night=false
 	game.update_hud()
 	game.select_character("defne")
