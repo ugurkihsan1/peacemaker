@@ -2,15 +2,16 @@ extends Control
 ## Native game controller. Simulation lives in GameState; art lives in stage.gd.
 const Stage=preload("res://scripts/game/stage.gd")
 const CharacterCard=preload("res://scripts/game/character_card.gd")
-const INK=Color("#f6edda")
-const DIM=Color("#c9c5b2")
-const HOT=Color("#edbc74")
-const SUN=Color("#edbc74")
-const PANEL=Color("#242825")
-const BG=Color("#191d1b")
-const TILE=Color("#333a35")
-const MINT=Color("#aec8a6")
+const INK=Color("#eee8da")
+const DIM=Color("#c5bfb2")
+const HOT=Color("#f0bb61")
+const SUN=Color("#f49762")
+const PANEL=Color("#223532")
+const BG=Color("#101e1c")
+const TILE=Color("#2c413b")
+const MINT=Color("#d7c7a5")
 const TASK_ICONS={
+	"garaj":preload("res://assets/hud/truck.svg"),
 	"kapiL":preload("res://assets/hud/pantry.svg"),
 	"kapiR":preload("res://assets/hud/radio.svg"),
 	"yatak":preload("res://assets/hud/bed.svg"),
@@ -20,21 +21,33 @@ const TASK_ICONS={
 	"su":preload("res://assets/hud/water.svg"),
 	"kule":preload("res://assets/hud/tower.svg"),
 	"revir":preload("res://assets/hud/medic.svg"),
+	"compass":preload("res://assets/hud/compass.svg"),
+	"fence":preload("res://assets/hud/defense.svg"),
 	"build":preload("res://assets/hud/hammer.svg"),
 	"food":preload("res://assets/hud/food.svg"),
 	"materials":preload("res://assets/hud/supplies.svg"),
+	"medicine":preload("res://assets/hud/medic.svg"),
+	"pistol":preload("res://assets/hud/pistol.svg"),
+	"memory":preload("res://assets/hud/flame.svg"),
 }
-const HELP_TEXT="• Beş kişi seçip yola çık. Birine tıkla, işini düğmelerden seç ya da karakteri odaya sürükle.\n• Hız düğmesine dokunarak 1×, 2× ve duraklatma arasında geçiş yap.\n• İş ver ve Savunma düğmeleri işleri otomatik dağıtır.\n• Her durakta birkaç gece dayan, sonra göç et. Araç kapasitesi insan ve yük sınırını belirler.\n• Çubuklar: sağlık, tokluk, dinçlik, moral. Acıkan yer, yorulan uyur.\n• Dostlar birbirini korur; anlaşamayanlar kavga edebilir.\n• Zombiler çite zarar verir. Zombilerle yalnızca silahlılar savaşır. Kulede ateşli silah gerekir. Zombiye tıklayarak hedef seç.\n• Kiler sol çiti, Telsiz sağ çiti onarır. Onarım malzeme harcar. Silahlar keşifte bulunur; ses yeni zombi çekebilir."
+const HELP_TEXT="• Beş kişi seçip yola çık. Birine tıkla, işini düğmelerden seç ya da karakteri odaya sürükle.\n• Hız düğmesine dokunarak 1×, 2× ve duraklatma arasında geçiş yap.\n• İş ver ve Savunma düğmeleri işleri otomatik dağıtır.\n• İlk durakta Keşif ile araç parçalarını bul. Her iki parça için garaja işçi gönder. Dört onarımdan sonra garajdan yola çık. Araç kapasitesi insan ve yük sınırını belirler.\n• Çubuklar: sağlık, tokluk, dinçlik, moral. Acıkan yer, yorulan uyur. Gece nöbetçileri yerinden ayrılmaz; enerjisi biten uyuyakalır (dokunup uyandır), dövüşürken biten bitkin düşer.\n• Dostlar birbirini korur; anlaşamayanlar kavga edebilir.\n• Zombiler çite zarar verir. Zombilerle yalnızca silahlılar savaşır. Kulede ateşli silah gerekir. Zombiye tıklayarak hedef seç.\n• Birini boş odaya da gönderebilirsin, orada bekler. Sol ve sağ çitte oda kurulmadan da nöbet tutulur; Kiler ve Telsiz onarımı iki kat hızlandırır. Onarım malzeme harcar. Silahlar keşifte bulunur; ses yeni zombi çekebilir.\n• Keşifte gidilecek yeri seçersin. Yerlerdeki eşya biter ve yenilenmez. Tehlikeli yerden daha çok eşya gelir, ama yaralanma ihtimali artar. Mücevher haraçta 3 yemek yerine geçer.\n• Bakım: sargı, ağrı kesici, bozuk tabancayı onarma ve ölenler için anma duvarı. Bulunan kitabı morali düşen boştaki kişi ateş başında kendisi okur."
 var g
 var stage
 var root: VBoxContainer
 var header: VBoxContainer
+var toolbar: BoxContainer
+var mixer=preload("res://scripts/game/game_audio.gd").new()
+var sound_button: Button
+var intro_sound: Button
+var sound_panel: PanelContainer
+var sound_sliders={}
 var roster: GridContainer
 var status_bg: PanelContainer
 var head_bg: PanelContainer
 var intro_help: Button
 var rendered_mode=""
 var time_label: Label
+var dial: Control
 var phase_icon: TextureRect
 const DAY_ICON=preload("res://assets/hud/day.svg")
 const NIGHT_ICON=preload("res://assets/hud/night.svg")
@@ -52,10 +65,12 @@ var drawer_button: Button
 var quick_actions: HBoxContainer
 var destinations: Button
 var scouting: Button
+var caring: Button
 var team_panel: PanelContainer
 var team_arrow: Button
 var info_panel: PanelContainer
 var info_button: Button
+var profile_face: TextureRect
 var profile_name: Label
 var profile_job: Label
 var profile_stats: Array[Label]=[]
@@ -71,9 +86,18 @@ var cards: Array=[]
 var station_action: Button
 var summary_people: Label
 var camp_mark: TextureRect
+var garage_button: Button
+var repair_route: Control
 var detail: Label
 var help_dialog: AcceptDialog
 var restart_dialog: ConfirmationDialog
+var main_menu: Control
+var menu_list: VBoxContainer
+var continue_button: Button
+var start_button: Button
+var settings_button: Button
+var save_caption: Label
+var keep_previous=false
 var selected_id=""
 var selected_room=-1
 var weapon_transfer=false
@@ -85,23 +109,124 @@ var last_message_id=-1
 var message_timer=0.0
 
 func _ready() -> void:
+	add_child(mixer)
+	mixer.setup($Music)
 	g=GameState
-	g.load_game()
+	var loaded=g.load_game()
 	build_interface()
+	show_main_menu(loaded)
+	set_process(true)
+
+func build_main_menu() -> void:
+	main_menu=Control.new()
+	add_child(main_menu)
+	main_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	main_menu.draw.connect(func(): Stage.draw_poster(main_menu,true))
+	menu_list=vbox(main_menu,7)
+	continue_button=menu_action("Devam Et",enter_game)
+	start_button=menu_action("Yeni Oyun",request_new_game)
+	settings_button=menu_action("Ayarlar",toggle_sound)
+	menu_action("Nasıl Oynanır?",show_help)
+	save_caption=label(menu_list,"",18,INK)
+	save_caption.autowrap_mode=TextServer.AUTOWRAP_OFF
+	save_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var backing=style(Color("#142321ed"),0)
+	backing.set_content_margin_all(6)
+	save_caption.add_theme_stylebox_override("normal",backing)
+	main_menu.resized.connect(layout_menu)
+
+func menu_action(caption:String,callback:Callable) -> Button:
+	var item=button(menu_list,caption,callback)
+	item.autowrap_mode=TextServer.AUTOWRAP_OFF
+	item.add_theme_font_override("font",theme.get_font("font","Title"))
+	item.add_theme_font_size_override("font_size",29)
+	item.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	item.mouse_entered.connect(func():
+		if not item.disabled:
+			item.grab_focus())
+	for state in ["normal","hover","pressed","disabled","focus"]:
+		var active=state in ["hover","focus","pressed"]
+		var box=style(HOT if active else Color("#152521f9"),0)
+		box.content_margin_left=30
+		box.border_width_left=6
+		box.border_color=Color("#b54125") if active else Color("#657869")
+		item.add_theme_stylebox_override(state,box)
+		var key="font_color" if state=="normal" else "font_"+state+"_color"
+		item.add_theme_color_override(key,BG if active else Color("#86948b") if state=="disabled" else INK)
+	return item
+
+func layout_menu() -> void:
+	main_menu.queue_redraw()
+	var bounds=root.get_global_rect()
+	var portrait=size.y>size.x
+	var width=clampf(size.x*0.27,284,400)
+	for item in menu_list.get_children():
+		if item is Button:
+			item.custom_minimum_size.y=clampf(size.y*0.085,50,72)
+	menu_list.size=Vector2(width,0)
+	var x=(size.x-width)/2 if portrait else size.x*0.068
+	var y=size.y*(0.235 if portrait else 0.39)
+	menu_list.position=Vector2(maxf(bounds.position.x+8,x),minf(y,bounds.end.y-menu_list.size.y-12))
+
+func show_main_menu(loaded:bool) -> void:
+	sound_panel.hide()
+	root.hide()
+	main_menu.show()
+	var available=loaded and (g.s.p in ["oyun","goc"] or (g.s.p=="sec" and not g.s.sel.is_empty()))
+	continue_button.disabled=not available
+	save_caption.visible=available
+	if available:
+		save_caption.text="Ekip seçimi" if g.s.p=="sec" else "%s   ·   %s" % [g.pl().n,"Yola çıkış" if g.s.p=="goc" else ("%d. gece" if g.s.night else "%d. gün") % g.s.day]
+	layout_menu()
+	(continue_button if available else start_button).grab_focus()
+
+func return_to_menu() -> void:
+	var loaded=g.load_game() if keep_previous else g.save_game()
+	if not loaded:
+		OS.alert("Kayıt dosyasına erişilemedi. Ana menüye dönülemedi.","Kayıt hatası")
+		return
+	keep_previous=false
+	clear_selection()
+	close_team()
+	show_main_menu(loaded)
+
+func request_new_game() -> void:
+	if continue_button.disabled:
+		start_new_game()
+	else:
+		restart_dialog.popup_centered_clamped(Vector2i(480,210),0.94)
+
+func start_new_game() -> void:
+	keep_previous=not continue_button.disabled
+	g.new_selection()
+	enter_game()
+
+func enter_game() -> void:
+	main_menu.hide()
+	root.show()
+	clear_selection()
+	save_timer=0.0
+	message_timer=0.0
 	refresh_panel()
 	update_hud()
-	set_process(true)
+	stage.queue_redraw()
+
+func save_progress() -> void:
+	if keep_previous and g.s.p=="sec":
+		return
+	keep_previous=false
+	g.save_game()
 
 func style(bg:Color,radius:int=9) -> StyleBoxFlat:
 	var s=StyleBoxFlat.new()
 	s.bg_color=bg
-	s.set_corner_radius_all(mini(radius,4))
+	s.set_corner_radius_all(mini(radius,1))
 	if radius>0 and bg.a>0.9:
 		s.border_width_top=1
-		s.border_width_bottom=2
+		s.border_width_bottom=1
 		s.border_color=bg.lightened(0.09)
 		s.shadow_color=Color(0,0,0,0.23)
-		s.shadow_size=1
+		s.shadow_size=0
 		s.shadow_offset=Vector2(0,1)
 	s.set_content_margin_all(8)
 	return s
@@ -109,19 +234,18 @@ func style(bg:Color,radius:int=9) -> StyleBoxFlat:
 func make_theme() -> Theme:
 	var t=Theme.new()
 	t.default_font_size=20
-	var bold=FontVariation.new()
-	bold.base_font=ThemeDB.fallback_font
-	bold.variation_embolden=0.65
+	t.default_font=preload("res://assets/fonts/Barlow-Medium.ttf")
+	var bold=preload("res://assets/fonts/BarlowCondensed-Bold.ttf")
 	t.set_font("font","Title",bold)
 	t.set_color("font_color","Label",INK)
 	t.set_color("font_color","Button",INK)
 	t.set_color("font_hover_color","Button",INK)
 	t.set_color("font_pressed_color","Button",INK)
 	t.set_color("font_disabled_color","Button",Color("#aeafa0"))
-	t.set_stylebox("normal","Button",style(Color("#3c473e")))
-	t.set_stylebox("hover","Button",style(Color("#525f50")))
-	t.set_stylebox("pressed","Button",style(Color("#536452")))
-	t.set_stylebox("disabled","Button",style(Color("#343733")))
+	t.set_stylebox("normal","Button",style(Color("#34332e")))
+	t.set_stylebox("hover","Button",style(Color("#48463e")))
+	t.set_stylebox("pressed","Button",style(Color("#51473a")))
+	t.set_stylebox("disabled","Button",style(Color("#242420")))
 	var focus=style(Color.TRANSPARENT,12)
 	focus.set_border_width_all(2)
 	focus.border_color=MINT
@@ -153,7 +277,7 @@ func label(parent:Node,value:String,sz:int=16,color:Color=INK) -> Label:
 	parent.add_child(l)
 	return l
 
-func button(parent:Node,value:String,callback:Callable,enabled:bool=true,color:Color=Color("#3c473e")) -> Button:
+func button(parent:Node,value:String,callback:Callable,enabled:bool=true,color:Color=Color("#34332e")) -> Button:
 	var b=Button.new()
 	b.text=value
 	b.custom_minimum_size.y=66
@@ -171,7 +295,7 @@ func button(parent:Node,value:String,callback:Callable,enabled:bool=true,color:C
 	parent.add_child(b)
 	return b
 
-func flex_button(parent:Node,value:String,callback:Callable,enabled:bool=true,color:Color=Color("#3c473e")) -> Button:
+func flex_button(parent:Node,value:String,callback:Callable,enabled:bool=true,color:Color=Color("#34332e")) -> Button:
 	var b=button(parent,value,callback,enabled,color)
 	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	return b
@@ -191,18 +315,21 @@ func bar_button(parent:Node,caption:String,width:int,callback:Callable,icon:Text
 	b.icon=icon
 	b.autowrap_mode=TextServer.AUTOWRAP_OFF
 	b.add_theme_constant_override("h_separation",6)
-	b.add_theme_font_size_override("font_size",18)
+	b.add_theme_font_size_override("font_size",21 if primary else 19)
 	if primary:
 		b.add_theme_font_override("font",theme.get_font("font","Title"))
 	for state in ["normal","hover","pressed","disabled","focus"]:
-		var fill=Color("#eab971") if primary else Color.TRANSPARENT
+		var fill=Color("#f0bb61") if primary else Color.TRANSPARENT
 		if state=="hover":
-			fill=Color("#ffdfa6") if primary else TILE
+			fill=Color("#f0e7d3") if primary else TILE
 		elif state=="pressed":
-			fill=Color("#d5ad70") if primary else Color("#474f42")
+			fill=Color("#c6b797") if primary else Color("#45423b")
 		elif state=="disabled":
 			fill=TILE
 		var box=style(fill,7)
+		if primary:
+			box.border_width_left=4
+			box.border_color=Color("#bb5439")
 		box.set_content_margin_all(4)
 		box.expand_margin_top=-4
 		box.expand_margin_bottom=-4
@@ -235,22 +362,51 @@ func task_button(caption:String,page:String,icon:Texture2D,primary:bool) -> Butt
 	image.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	image.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	group.add_child(image)
-	var title=label(group,caption,19,BG if primary else INK)
+	var title=label(group,caption,22,INK)
 	title.autowrap_mode=TextServer.AUTOWRAP_OFF
 	title.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	title.add_theme_font_override("font",theme.get_font("font","Title"))
 	for state in ["normal","hover","pressed","hover_pressed"]:
-		var color=Color("#eab971") if primary else Color("#414e41")
+		var color=Color("#725033") if state.ends_with("pressed") else Color("#263f39")
 		if state=="hover":
 			color=color.lightened(0.08)
 		var box=style(color,3)
 		box.set_expand_margin_all(-4)
 		if state.ends_with("pressed"):
 			box.border_width_bottom=4
-			box.border_color=Color("#b97c36") if primary else MINT
+			box.border_color=SUN
 		b.add_theme_stylebox_override(state,box)
 	return b
+
+func draw_dial(dial:Control) -> void:
+	var c=dial.size/2
+	var r=minf(c.x,c.y)-1
+	dial.draw_circle(c,r,Color("#8a9484"),true,-1,true)
+	dial.draw_circle(c,r-1.6,BG,true,-1,true)
+	dial.draw_arc(c,r-5,PI*0.82,PI*2.18,48,Color("#e1d4ad"),1.3,true)
+	for i in range(13):
+		var needle=Vector2.from_angle(PI*(0.82+1.36*i/12))
+		dial.draw_line(c+needle*(r-5),c+needle*(r-8 if i%3==0 else r-6),INK,1.2,true)
+	var angle=PI*(0.82+1.36*(1-clock.ratio))
+	var axis=Vector2.from_angle(angle)
+	dial.draw_line(c-axis*4,c+axis*(r-3),Color("#ff6637"),2.2,true)
+	dial.draw_circle(c,3,Color("#e1d4ad"),true,-1,true)
+
+func draw_counter(counter:Control) -> void:
+	var w=counter.size.x
+	var y=roundf(counter.size.y/2)
+	counter.draw_rect(Rect2(0,y-14,w,29),Color("#6e7566"))
+	counter.draw_rect(Rect2(1,y-14,w-2,28),Color("#0d1716"))
+	for i in range(int(w/15)):
+		counter.draw_rect(Rect2(2+i*15,y-12,14,24),Color("#26302a"))
+		counter.draw_line(Vector2(2+i*15,y),Vector2(16+i*15,y),Color("#0e1816"))
+
+func draw_grille(control:Control) -> void:
+	var y=control.size.y/2
+	for i in range(0,int(control.size.x)-6,7):
+		control.draw_line(Vector2(i+4,y-9),Vector2(i+4,y+9),Color("#65786c"),3)
+		control.draw_line(Vector2(i+3,y-10),Vector2(i+3,y+8),BG,3)
 
 func build_interface() -> void:
 	theme=make_theme()
@@ -261,35 +417,47 @@ func build_interface() -> void:
 	root=vbox(self,0)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	head_bg=PanelContainer.new()
-	var head_style=style(PANEL,0)
+	var head_style=style(Color("#354b44"),0)
 	head_style.set_content_margin_all(0)
 	head_bg.add_theme_stylebox_override("panel",head_style)
 	root.add_child(head_bg)
 	header=vbox(head_bg,0)
-	var stats=hbox(header,8)
+	toolbar=BoxContainer.new()
+	toolbar.add_theme_constant_override("separation",0)
+	header.add_child(toolbar)
+	var stats=hbox(toolbar,8)
+	stats.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	stats.custom_minimum_size.y=36
 	stats.draw.connect(func():
 		stats.draw_rect(Rect2(0,0,stats.size.x,stats.size.y),BG)
-		stats.draw_line(Vector2(0,35),Vector2(stats.size.x,35),Color("#504d40"))
-		for n in range(3,6):
+		var bottom=stats.size.y-1
+		stats.draw_line(Vector2(0,bottom),Vector2(stats.size.x,bottom),Color("#3a3933"))
+		for n in range(4,7):
 			var x=stats.get_child(n).position.x-4
-			stats.draw_line(Vector2(x,10),Vector2(x,26),Color("#555647"))
+			stats.draw_line(Vector2(x,bottom/2-8),Vector2(x,bottom/2+8),Color("#524e43"))
 	)
 	stats.resized.connect(stats.queue_redraw)
 	var inset=Control.new()
-	inset.custom_minimum_size.x=6
+	inset.custom_minimum_size.x=4
 	stats.add_child(inset)
+	dial=Control.new()
+	dial.custom_minimum_size=Vector2(50,36)
+	dial.draw.connect(draw_dial.bind(dial))
+	stats.add_child(dial)
 	phase_icon=TextureRect.new()
 	phase_icon.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	stats.add_child(phase_icon)
-	time_label=label(stats,"",19,INK)
+	time_label=label(stats,"",23,INK)
 	time_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	time_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+	time_label.clip_text=true
+	time_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	time_label.add_theme_font_override("font",theme.get_font("font","Title"))
 	time_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var names=["Yemek","Su","Malzeme"]
 	var icons=[preload("res://assets/hud/food.svg"),preload("res://assets/hud/water.svg"),preload("res://assets/hud/supplies.svg")]
 	for i in range(3):
-		var group=hbox(stats,6)
+		var group=hbox(stats,4)
 		group.custom_minimum_size.x=74
 		var icon=TextureRect.new()
 		icon.size_flags_vertical=Control.SIZE_SHRINK_CENTER
@@ -297,31 +465,53 @@ func build_interface() -> void:
 		icon.tooltip_text=names[i]
 		icon.mouse_filter=Control.MOUSE_FILTER_PASS
 		group.add_child(icon)
-		var stat=label(group,"",19)
+		var counter=Control.new()
+		counter.custom_minimum_size.x=48
+		counter.draw.connect(draw_counter.bind(counter))
+		group.add_child(counter)
+		var stat=label(counter,"",21,INK)
+		stat.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		stat.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var digits=FontVariation.new()
+		digits.base_font=theme.get_font("font","Title")
+		digits.spacing_glyph=4
+		digits.opentype_features={TextServerManager.get_primary_interface().name_to_tag("tnum"):1}
+		stat.add_theme_font_override("font",digits)
 		stat.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		stat.autowrap_mode=TextServer.AUTOWRAP_OFF
 		stat.tooltip_text=names[i]
 		stat.mouse_filter=Control.MOUSE_FILTER_PASS
 		resource_labels.append(stat)
-	var controls=hbox(header,6)
+	sound_button=bar_button(stats,"",52,toggle_sound,preload("res://assets/hud/sound.svg"))
+	sound_button.custom_minimum_size.y=36
+	sound_button.tooltip_text="Ses ayarları"
+	var controls=hbox(toolbar,6)
+	controls.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	speed_button=bar_button(controls,"1×",84,cycle_speed)
 	speed_button.add_theme_font_override("font",theme.get_font("font","Title"))
 	command_button=bar_button(controls,"İş ver",144,auto_command,WORK_ICON,true)
 	molotov_button=bar_button(controls,"Molotof",134,toggle_molotov)
-	controls.add_spacer(false)
+	var vent=Control.new()
+	vent.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	vent.draw.connect(draw_grille.bind(vent))
+	controls.add_child(vent)
 	var help_btn=bar_button(controls,"",52,show_help,preload("res://assets/hud/help.svg"))
 	help_btn.tooltip_text="Nasıl oynanır?"
 	help_btn.accessibility_name=help_btn.tooltip_text
-	var new_btn=bar_button(controls,"Yeni",88,func():restart_dialog.popup_centered(),preload("res://assets/hud/restart.svg"))
-	new_btn.tooltip_text="Yeni oyun"
+	var new_btn=bar_button(controls,"Menü",88,return_to_menu,preload("res://assets/hud/restart.svg"))
+	new_btn.tooltip_text="Ana menü"
 	var gap=Control.new()
 	gap.custom_minimum_size.y=2
 	header.add_child(gap)
 	clock=ProgressBar.new()
 	clock.show_percentage=false
-	clock.custom_minimum_size.y=3
+	clock.custom_minimum_size.y=4
+	clock.draw.connect(func():
+		for n in range(1,48):
+			var x=roundf(clock.size.x*n/48.0)
+			clock.draw_rect(Rect2(x,0,2 if n%6==0 else 1,4),BG))
 	for part in ["background","fill"]:
-		var track=style(SUN if part=="fill" else TILE,2)
+		var track=style(Color("#bd583c") if part=="fill" else TILE,0)
 		track.set_content_margin_all(0)
 		clock.add_theme_stylebox_override(part,track)
 	header.add_child(clock)
@@ -343,6 +533,17 @@ func build_interface() -> void:
 	intro_help.offset_bottom=76
 	intro_help.custom_minimum_size=Vector2(60,60)
 	intro_help.tooltip_text="Nasıl oynanır?"
+	intro_sound=bar_button(stage,"",60,toggle_sound,preload("res://assets/hud/sound.svg"))
+	intro_sound.tooltip_text="Ses ayarları"
+	intro_sound.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	intro_sound.offset_left=-144
+	intro_sound.offset_right=-84
+	intro_sound.offset_top=16
+	intro_sound.offset_bottom=76
+	for item in [intro_sound,intro_help]:
+		var plate=style(Color("#172823"),2)
+		plate.border_color=Color("#708479")
+		item.add_theme_stylebox_override("normal",plate)
 	status_bg=PanelContainer.new()
 	var status_style=style(PANEL,0)
 	status_style.set_content_margin_all(4)
@@ -371,13 +572,14 @@ func build_interface() -> void:
 	quick_actions.custom_minimum_size.y=56
 	destinations=task_button("Odaya gönder","rooms",preload("res://assets/hud/room.svg"),true)
 	scouting=task_button("Keşif","scout",preload("res://assets/hud/compass.svg"),false)
+	caring=task_button("Bakım","care",preload("res://assets/hud/medic.svg"),false)
 	drawer.add_child(panel)
 	build_team_panel()
 	close_team()
 	var panel_bg=PanelContainer.new()
-	var panel_style=style(PANEL,0)
+	var panel_style=style(Color("#213530"),0)
 	panel_style.border_width_top=1
-	panel_style.border_color=Color("#67573e")
+	panel_style.border_color=Color("#4e4a40")
 	panel_style.content_margin_left=16
 	panel_style.content_margin_right=16
 	panel_style.content_margin_bottom=8
@@ -397,17 +599,105 @@ func build_interface() -> void:
 	restart_dialog=ConfirmationDialog.new()
 	restart_dialog.title="Yeni oyun"
 	restart_dialog.dialog_autowrap=true
-	restart_dialog.dialog_text="Mevcut yolculuğu bırakıp yeni bir ekip seçmek istiyor musun?"
+	restart_dialog.dialog_text="Yeni ekiple sığınağa girdiğinde mevcut kaydın değişecek. Ekip seçimine geçilsin mi?"
+	restart_dialog.get_cancel_button().text="Vazgeç"
 	restart_dialog.get_ok_button().text="Yeni oyun"
-	restart_dialog.confirmed.connect(func():
-		g.new_selection()
-		clear_selection()
-		save_and_refresh())
+	restart_dialog.confirmed.connect(start_new_game)
 	add_child(restart_dialog)
+	build_main_menu()
+	build_sound_panel()
 	resized.connect(update_safe_area)
 	update_safe_area()
 
+func build_sound_panel() -> void:
+	sound_panel=PanelContainer.new()
+	add_child(sound_panel)
+	sound_panel.add_theme_stylebox_override("panel",style(PANEL,10))
+	var body=vbox(sound_panel,6)
+	var heading=hbox(body)
+	var title=label(heading,"Ses ayarları",21,SUN)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	hud_button(heading,"×",52,toggle_sound)
+	var captions={"master":"Genel","music":"Müzik","effects":"Efektler"}
+	for key in captions:
+		var row=hbox(body)
+		var caption=label(row,captions[key],19)
+		caption.custom_minimum_size.x=84
+		caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		var slider=HSlider.new()
+		slider.custom_minimum_size=Vector2(194,50)
+		slider.value=mixer.levels[key]
+		slider.accessibility_name=captions[key]
+		slider.add_theme_stylebox_override("slider",style(BG,5))
+		slider.add_theme_stylebox_override("grabber_area",style(SUN,5))
+		slider.add_theme_stylebox_override("grabber_area_highlight",style(SUN,5))
+		row.add_child(slider)
+		sound_sliders[key]=slider
+		var amount=label(row,"%%%d" % slider.value,19)
+		amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		amount.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		amount.custom_minimum_size.x=64
+		slider.value_changed.connect(func(value):
+			amount.text="%%%d" % value
+			mixer.levels[key]=int(value)
+			mixer.apply_levels()
+			update_sound_icon()
+			if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+				mixer.save_levels())
+		slider.drag_ended.connect(func(changed):
+			if changed:
+				mixer.save_levels())
+	sound_panel.hide()
+	sound_panel.visibility_changed.connect(func():
+		if main_menu.visible:
+			menu_list.visible=not sound_panel.visible
+			if menu_list.visible:
+				settings_button.grab_focus()
+			else:
+				sound_sliders.master.grab_focus())
+	update_sound_icon()
+
+func update_sound_icon() -> void:
+	var muted=mixer.levels.master==0 or (mixer.levels.music==0 and mixer.levels.effects==0)
+	sound_button.icon=preload("res://assets/hud/mute.svg") if muted else preload("res://assets/hud/sound.svg")
+	intro_sound.icon=sound_button.icon
+
+func toggle_sound() -> void:
+	sound_panel.visible=not sound_panel.visible
+	if sound_panel.visible:
+		sound_panel.modulate.a=0.0
+		await get_tree().process_frame
+		if not sound_panel.visible:
+			return
+		sound_panel.reset_size()
+		sound_panel.modulate.a=1.0
+		if main_menu.visible:
+			sound_panel.position=(size-sound_panel.size)/2
+			return
+		var anchor=intro_sound if intro_sound.visible else sound_button
+		var bounds=anchor.get_global_rect()
+		sound_panel.global_position=Vector2(clampf(bounds.end.x-sound_panel.size.x,root.global_position.x+8,root.get_global_rect().end.x-sound_panel.size.x-8),maxf(bounds.end.y,head_bg.get_global_rect().end.y if head_bg.visible else 0.0)+6)
+
+func _input(event: InputEvent) -> void:
+	if not is_instance_valid(sound_panel):
+		return
+	if not sound_panel.visible:
+		if not main_menu.visible and event.is_action_pressed("ui_cancel") and not help_dialog.visible and not restart_dialog.visible:
+			return_to_menu()
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("ui_cancel"):
+		sound_panel.hide()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed:
+		var anchor=intro_sound if intro_sound.visible else sound_button
+		if not sound_panel.get_global_rect().has_point(event.position) and (main_menu.visible or not anchor.get_global_rect().has_point(event.position)):
+			sound_panel.hide()
+			get_viewport().set_input_as_handled()
+
 func update_safe_area() -> void:
+	sound_panel.hide()
 	# Device safe-area dimensions are in physical pixels; convert to logical canvas units.
 	var padding=Vector4.ZERO
 	if OS.has_feature("mobile"):
@@ -420,18 +710,29 @@ func update_safe_area() -> void:
 	root.offset_top=padding.y
 	root.offset_right=-padding.z
 	root.offset_bottom=-padding.w
+	layout_menu()
+	toolbar.vertical=root.size.x<1100
+	time_label.add_theme_font_size_override("font_size",19 if root.size.x<620 else 23)
+	if is_instance_valid(repair_route):
+		repair_route.visible=root.size.x>=1040
 	if is_instance_valid(panel_body):
 		if g.s.p=="sec":
+			if is_instance_valid(roster):
+				roster.columns=selection_columns()
 			panel_slot.custom_minimum_size.y=selection_height()
 
+func selection_columns() -> int:
+	return 5 if root.size.x>=1100 else 4 if root.size.x>=880 else 2
+
 func selection_height() -> float:
-	# Reserve five rows and room for relationship details above the start button.
+	if selection_columns()>=4:
+		return 410 if selection_columns()==5 else 520
 	return clampf(roundf(root.size.y*0.77),734,800)
 
 func show_help() -> void:
 	var location=g.pl().n+"\n"+g.pl().r+"\n\n" if g.s.p=="oyun" else ""
 	help_dialog.dialog_text=location+HELP_TEXT
-	help_dialog.popup_centered_clamped(Vector2i(490,730),0.95)
+	help_dialog.popup_centered_clamped(Vector2i(880,600) if size.x>size.y else Vector2i(490,730),0.95)
 
 func clear_selection() -> void:
 	selected_id=""
@@ -442,12 +743,17 @@ func clear_selection() -> void:
 func select_character(id:String) -> void:
 	if info_panel.visible:
 		close_team()
+	if not weapon_transfer and g.person(id).get("st","")=="doze":
+		g.wake_guard(id)
+		clear_selection()
+		save_and_refresh()
+		return
 	if weapon_transfer and selected_id!="" and selected_id!=id:
 		if not g.give_weapon(selected_id,id):
 			return
 		weapon_transfer=false
 		selected_id=id
-	elif selected_room>=0 and (g.s.rooms[selected_room].t!="" or g.s.rooms[selected_room].b!="") and g.s.rooms[selected_room].t!="atolye":
+	elif selected_room>=0 and g.s.rooms[selected_room].t!="atolye":
 		assign_drop(id,selected_room)
 		return
 	else:
@@ -467,7 +773,9 @@ func select_room(i:int) -> void:
 		clear_selection()
 		refresh_panel()
 		return
-	if selected_id!="" and (g.s.rooms[i].t!="" or g.s.rooms[i].b!=""):
+	if g.road_ready() and i==g.GARAGE:
+		selected_id=""
+	if selected_id!="":
 		assign_drop(selected_id,i)
 		return
 	selected_room=-1 if selected_room==i else i
@@ -477,14 +785,14 @@ func assign_drop(id:String,i:int) -> void:
 	if i<0:
 		selected_id=id
 		selected_room=-1
-	elif g.s.rooms[i].t=="" and g.s.rooms[i].b=="":
-		selected_id=id
-		selected_room=i
 	elif g.s.rooms[i].t=="atolye":
 		g.notify("Atölye zaten çalışıyor.")
 	else:
-		g.assign(id,i)
+		var sent=g.assign(id,i)
 		clear_selection()
+		# Offer the build menu right after sending someone to an empty room.
+		if sent and not g.s.night and g.empty_room(i) and g.build_options(i).any(func(kind):return g.can_build(i,kind)):
+			selected_room=i
 	save_and_refresh()
 
 func focus_zombie(id:int) -> void:
@@ -512,7 +820,7 @@ func use_molotov(side:String) -> void:
 	save_and_refresh()
 
 func save_and_refresh() -> void:
-	g.save_game()
+	save_progress()
 	refresh_panel()
 	update_hud()
 
@@ -522,16 +830,17 @@ func add_card(parent:Node,id:String,mode:String,on:bool,callback:Callable) -> vo
 	b.mode=mode
 	b.cdata=g.character(id)
 	b.record=g.person(id)
-	b.portrait=stage.character_texture(id)
+	b.portrait=stage.portrait_for(id)
 	b.active=on
 	if mode=="oyun":
 		b.transferring=weapon_transfer
 		b.weapon_pressed.connect(select_weapon)
 	b.tooltip_text="%s • %s" % [b.cdata.n,b.cdata.j]
 	b.compact=mode=="oyun" or (mode=="goc" and g.s.team.size()>5)
-	var tile=style(Color("#4a4935") if on else (PANEL if mode=="oyun" else TILE),4)
-	tile.set_border_width_all(2 if on else 1)
-	tile.border_color=SUN if on else Color("#464b41")
+	var tile=style((Color("#efdaaa") if on else Color("#c7bfa3")) if mode=="sec" else (Color("#524633") if on else PANEL),4)
+	tile.set_border_width_all(1)
+	tile.border_width_left=4 if on else 1
+	tile.border_color=Color("#bc4527") if on else Color("#938c74") if mode=="sec" else Color("#52645b")
 	b.add_theme_stylebox_override("normal",tile)
 	var hover=tile.duplicate()
 	hover.bg_color=tile.bg_color.lightened(0.07)
@@ -543,7 +852,7 @@ func add_card(parent:Node,id:String,mode:String,on:bool,callback:Callable) -> vo
 
 func card_grid(count:int) -> GridContainer:
 	roster=GridContainer.new()
-	roster.columns=2 if g.s.p=="sec" else clampi(count if count<=5 else ceili(count/2.0),1,5)
+	roster.columns=selection_columns() if g.s.p=="sec" else clampi(count if count<=5 else ceili(count/2.0),1,5)
 	var gap=8 if g.s.p=="sec" else 3
 	roster.add_theme_constant_override("h_separation",gap)
 	roster.add_theme_constant_override("v_separation",gap)
@@ -555,7 +864,7 @@ func card_grid(count:int) -> GridContainer:
 
 func action_grid() -> GridContainer:
 	var grid=GridContainer.new()
-	grid.columns=3
+	grid.columns=5 if root.size.x>=1100 else 3
 	grid.add_theme_constant_override("h_separation",6)
 	grid.add_theme_constant_override("v_separation",6)
 	panel_body.add_child(grid)
@@ -570,11 +879,12 @@ func action(parent:Node,value:String,cb:Callable,enabled:bool=true) -> Button:
 
 func task_option(grid:GridContainer,caption:String,kind:String,callback:Callable) -> void:
 	var b=action(grid,caption,callback)
+	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	b.icon=TASK_ICONS[kind]
-	b.add_theme_constant_override("h_separation",6)
-	b.add_theme_font_size_override("font_size",17)
+	b.add_theme_constant_override("h_separation",12)
+	b.add_theme_font_size_override("font_size",19)
 	for state in ["normal","hover","pressed"]:
-		var box=style({"normal":TILE,"hover":Color("#474f42"),"pressed":Color("#59604c")}[state],7)
+		var box=style({"normal":TILE,"hover":Color("#45423b"),"pressed":Color("#554739")}[state],7)
 		box.content_margin_left=11
 		box.content_margin_right=6
 		b.add_theme_stylebox_override(state,box)
@@ -595,9 +905,14 @@ func panel_key() -> String:
 	var rooms=s.rooms.map(func(r):return r.t+":"+r.b)
 	var affordability=[]
 	if selected_room>=0 and s.rooms[selected_room].t=="" and s.rooms[selected_room].b=="":
-		for t in g.data.BUILD:
+		for t in g.build_options(selected_room):
 			affordability.append(g.can_build(selected_room,t))
-	return str([s.team.map(func(y):return [y.id,y.arm,y.st=="out"]),rooms,selected_id,selected_room,weapon_transfer,x.get("st",""),x.get("arm",""),affordability])
+	return str([g.next_part(),g.part_scout() if g.garage_active() else false,g.road_ready(),s.team.map(func(y):return [y.id,y.arm,y.st=="out"]),rooms,selected_id,selected_room,weapon_transfer,x.get("st",""),x.get("arm",""),affordability,care_key(x)])
+
+func care_key(x:Dictionary) -> Array:
+	if x.is_empty():
+		return []
+	return [g.s.med,g.can_repair_pistol(),g.unmourned(),g.scout_places().map(func(id):return [id,g.can_scout(id),g.returns_late(x,id),g.may_die(x,id)]),x.pain,x.hp<100]
 
 func build_team_panel() -> void:
 	team_panel=PanelContainer.new()
@@ -618,6 +933,12 @@ func build_team_panel() -> void:
 	var body=vbox(info_panel,10)
 	var heading=hbox(body,8)
 	hud_button(heading,"‹",54,step_profile.bind(-1))
+	profile_face=TextureRect.new()
+	profile_face.custom_minimum_size=Vector2(60,68)
+	profile_face.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	profile_face.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	profile_face.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	heading.add_child(profile_face)
 	profile_name=label(heading,"",24,MINT)
 	profile_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	profile_name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -647,7 +968,8 @@ func build_team_panel() -> void:
 		var tab=style(PANEL,4)
 		tab.set_content_margin_all(4)
 		tab.border_width_top=0
-		tab.border_color=Color("#b89b66")
+		tab.border_width_left=3
+		tab.border_color=Color("#b45c44")
 		control.add_theme_stylebox_override("normal",tab)
 		control.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 		control.offset_left=-64
@@ -707,6 +1029,7 @@ func refresh_team_info() -> void:
 		viewed_id=g.s.team[0].id
 	var person=g.person(viewed_id)
 	var character=g.character(viewed_id)
+	profile_face.texture=stage.portrait_for(viewed_id)
 	profile_name.text=character.n
 	profile_job.text="%s  ·  %s" % [character.j,g.job_text(person)]
 	var values=[person.hp,person.tok,person.en,person.mor]
@@ -754,7 +1077,7 @@ func layout_panel() -> void:
 	var has_selection=camp and (selected_id!="" or selected_room>=0)
 	panel_slot.size_flags_vertical=Control.SIZE_FILL if g.s.p in ["oyun","son"] else Control.SIZE_EXPAND_FILL
 	panel_body.add_theme_constant_override("separation",6 if camp else 10)
-	stage.size_flags_stretch_ratio=0.46 if selecting else 0.75 if g.s.p=="goc" else 1.25
+	stage.size_flags_stretch_ratio=0.80 if selecting else 0.75 if g.s.p=="goc" else 1.25
 	panel.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED if camp else ScrollContainer.SCROLL_MODE_AUTO
 	team_arrow.visible=camp and not g.s.team.is_empty()
 	info_button.visible=team_arrow.visible
@@ -764,6 +1087,7 @@ func layout_panel() -> void:
 	drawer_button.visible=has_selection and not quick_actions.visible and not weapon_transfer
 	destinations.set_pressed_no_signal(expanded and task_page=="rooms")
 	scouting.set_pressed_no_signal(expanded and task_page=="scout")
+	caring.set_pressed_no_signal(expanded and task_page=="care")
 	drawer.offset_top=0
 	if g.s.p not in ["oyun","son"]:
 		panel_slot.custom_minimum_size.y=selection_height() if selecting else 280
@@ -815,11 +1139,14 @@ func refresh_panel() -> void:
 	station_action=null
 	summary_people=null
 	camp_mark=null
+	garage_button=null
+	repair_route=null
 	var s=g.s
 	var selecting=s.p=="sec"
 	head_bg.visible=not selecting
 	intro_help.visible=selecting
-	stage.custom_minimum_size.y=108 if selecting else 340
+	intro_sound.visible=selecting
+	stage.custom_minimum_size.y=108 if selecting else 170 if s.p=="goc" else 340
 	if s.p=="oyun" and not s.guest.is_empty():
 		clear_selection()
 		render_guest()
@@ -858,16 +1185,18 @@ func refresh_panel() -> void:
 func render_selection() -> void:
 	var s=g.s
 	var heading=hbox(panel_body)
-	var title=label(heading,"Yol ekibi",28)
+	var back=bar_button(heading,"‹  Menü",88,return_to_menu)
+	back.custom_minimum_size.y=32
+	var title=label(heading,"YOLCU LİSTESİ",26)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var count=label(heading,"%d / 5" % s.sel.size(),23,MINT)
+	var count=label(heading,"%d / 5" % s.sel.size(),23,HOT)
 	count.custom_minimum_size.x=70
 	count.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	var row=card_grid(g.data.C.size())
 	for c in g.data.C:
 		var id=c.id
 		add_card(row,id,"sec",id in s.sel,func():g.toggle_selection(id);save_and_refresh())
-	var d="Yola kimlerle çıkacaksın?"
+	var d="Garajdaki kamyonet çalışmıyor. Onu yola çıkaracak beş kişiyi seç."
 	if s.look!="":
 		var c=g.character(s.look)
 		d="%s     İkna %d    Hız %d    Güç %d\n%s" % [c.n,c.i,c.h,c.g,g.data.TRAIT[c.id]]
@@ -878,13 +1207,51 @@ func render_selection() -> void:
 		if relationships.size()>0:
 			d+="\n"+", ".join(relationships)+"."
 	var info=label(panel_body,d,19,DIM)
+	var note=style(BG,0)
+	note.content_margin_left=16
+	note.border_width_left=3
+	note.border_color=SUN
+	info.add_theme_stylebox_override("normal",note)
 	info.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	info.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	flex_button(panel_body,"Yola çık" if s.sel.size()==5 else "%d kişi daha seç" % (5-s.sel.size()),func():
+	flex_button(panel_body,"Sığınağa gir" if s.sel.size()==5 else "%d kişi daha seç" % (5-s.sel.size()),func():
 		if g.start(s.sel.duplicate()):
 			clear_selection()
 			save_and_refresh()
 			show_help(),s.sel.size()==5,HOT)
+
+func draw_repair_route() -> void:
+	if not g.garage_active() or not is_instance_valid(repair_route):
+		return
+	var bar=repair_route
+	var step=g.s.repair.step
+	var font=theme.get_font("font","Title")
+	var unit=bar.size.x/4
+	for i in range(4):
+		var center=Vector2((i+0.5)*unit,15)
+		var color=HOT if i==step else Color("#b7cbbb") if i<step else Color("#94a59b")
+		if i<3:
+			bar.draw_line(center+Vector2(11,0),center+Vector2(unit-11,0),HOT if i<step else Color("#617368"),2)
+		bar.draw_circle(center,7,BG,true,-1,true)
+		bar.draw_circle(center,6,color,i<=step,-1.0 if i<=step else 1.5,true)
+		if i<step:
+			bar.draw_polyline(PackedVector2Array([center+Vector2(-3,0),center+Vector2(0,3),center+Vector2(4,-3)]),BG,2,true)
+		elif i==step:
+			bar.draw_arc(center,9,0,TAU,32,color,1,true)
+		bar.draw_string(font,Vector2(i*unit,45),g.SYSTEMS[i],HORIZONTAL_ALIGNMENT_CENTER,unit,18,color)
+
+func draw_repair_meter() -> void:
+	if not g.garage_active() or not is_instance_valid(garage_button):
+		return
+	var w=(garage_button.size.x-26)/4.0
+	for i in range(4):
+		var x=10+i*(w+2)
+		var rect=Rect2(x,garage_button.size.y-9,w,6)
+		garage_button.draw_rect(rect,BG)
+		garage_button.draw_rect(rect.grow(-1),Color("#495048"))
+		var lit=rect.grow(-1)
+		lit.size.x*=clampf(g.s.repair.step+g.s.repair.progress-i,0,1)
+		garage_button.draw_rect(lit,Color("#edb54e"))
 
 func render_team() -> void:
 	var s=g.s
@@ -899,27 +1266,54 @@ func render_team() -> void:
 		camp_mark.texture=preload("res://assets/hud/camp.svg")
 		camp_mark.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		summary.add_child(camp_mark)
+		var narrow=root.size.x<700
+		camp_mark.visible=not narrow
+		if g.garage_active():
+			garage_button=bar_button(summary,"Garaj",146,select_room.bind(g.GARAGE),TASK_ICONS.garaj)
+			garage_button.draw.connect(draw_repair_meter)
 		detail=label(summary,"",19)
+		# Two fixed lines: wrapping here would push the bar below the screen.
+		detail.autowrap_mode=TextServer.AUTOWRAP_OFF
+		detail.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		detail.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		if g.garage_active():
+			repair_route=Control.new()
+			repair_route.custom_minimum_size.x=420
+			repair_route.visible=root.size.x>=1040
+			repair_route.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			repair_route.draw.connect(draw_repair_route)
+			summary.add_child(repair_route)
 		summary_people=label(summary,"",19,DIM)
+		summary_people.visible=not narrow
 		summary_people.autowrap_mode=TextServer.AUTOWRAP_OFF
 		summary_people.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	else:
 		make_detail()
 	if selected_room>=0 and (selected_id=="" or (s.rooms[selected_room].t=="" and s.rooms[selected_room].b=="")):
 		var r=s.rooms[selected_room]
-		if selected_room in [3,5]:
+		if r.t in ["kapiL","kapiR"]:
 			station_action=button(panel_body,"",choose_guard,true,HOT)
 			station_action.custom_minimum_size.y=54
+		elif r.t=="garaj":
+			if g.road_ready():
+				button(panel_body,"Yola çık",func():
+					g.arrive()
+					clear_selection()
+					save_and_refresh(),true,HOT)
+			else:
+				button(panel_body,"Tamirci seç",choose_guard,true,HOT)
 		elif r.t=="" and r.b=="":
 			var i=selected_room
 			var grid=action_grid()
-			for kind in g.data.BUILD:
+			grid.columns=mini(grid.columns,g.build_options(i).size())
+			for kind in g.build_options(i):
 				var t=kind
 				var spec=g.data.ROOM[t]
 				var exists=s.rooms.any(func(q):return q.t==t or q.b==t)
 				var info="Kurulu" if exists else "%d malz." % spec.c
+				if t in ["kapiL","kapiR"]:
+					info+="  ·  Hızlı çit onarımı"
 				action(grid,"%s\n%s" % [spec.n,info],func():
 					g.build(i,t,selected_id)
 					clear_selection()
@@ -933,23 +1327,102 @@ func render_team() -> void:
 		return
 	if task_page=="rooms":
 		var grid=action_grid()
-		for index in [3,5,0,1,4,2,6,7,8]:
+		for index in [3,5,0,1,4,2]+range(6,s.rooms.size()):
 			add_room_task(grid,index)
 	elif task_page=="scout":
 		var grid=action_grid()
-		grid.columns=2
-		task_option(grid,"Erzak","food",scout.bind("y"))
-		task_option(grid,"Malzeme","materials",scout.bind("m"))
+		if grid.columns<=3:
+			grid.columns=2
+		for id in g.scout_places():
+			add_place(grid,x,id)
+	elif task_page=="care":
+		render_care(x)
 
-func scout(resource:String) -> void:
-	g.send_out(selected_id,resource)
+## Medicine and campfire work for the selected person.
+func render_care(x:Dictionary) -> void:
+	var s=g.s
+	var id=x.id
+	var grid=action_grid()
+	grid.columns=4 if grid.columns>3 else 2
+	care_option(grid,"Sargı (%d)" % s.med.sargi,"medicine",g.use_medicine.bind(id,"sargi"),s.med.sargi>0 and x.hp<100 and x.st!="git")
+	care_option(grid,"Ağrı kesici (%d)" % s.med.agri,"medicine",g.use_medicine.bind(id,"agri"),s.med.agri>0 and not x.pain and x.st!="git")
+	if s.broken>0:
+		care_option(grid,"Tabanca onar · %d" % g.PISTOL_COST,"pistol",g.repair_pistol.bind(id),g.can_repair_pistol())
+	var names=g.unmourned()
+	if not names.is_empty():
+		care_option(grid,"Anma: "+g.person_name(names[0]),"memory",g.carve_name.bind(id),true)
+
+func care_option(grid:GridContainer,caption:String,kind:String,command:Callable,enabled:bool) -> void:
+	task_option(grid,caption,kind,func():
+		command.call()
+		clear_selection()
+		save_and_refresh())
+	grid.get_child(-1).disabled=not enabled
+
+func stock_text() -> String:
+	var s=g.s
+	var parts=[]
+	for item in [[s.med.sargi,"sargı"],[s.med.agri,"ağrı kesici"],[s.jewel,"mücevher"]]:
+		if item[0]>0:
+			parts.append("%d %s" % item)
+	return (g.garage_status(root.size.x<700) if g.garage_active() else g.pl().n)+("\n"+" · ".join(parts) if parts else "")
+
+## Name and part, what is left there, then the price of going.
+func add_place(grid:GridContainer,x:Dictionary,id:String) -> void:
+	var spot=g.place(id)
+	var part=g.seeks_part(id)
+	var risk=int(spot.danger)
+	var late=g.returns_late(x,id)
+	var deadly=g.may_die(x,id)
+	var price="%s · %%%d yara · %d sn%s%s" % [g.danger(id).n,roundi(g.injury_chance(x,id)*100),roundi(g.trip_time(x,id))," · geceye kalır" if late else ""," · ölebilir" if deadly else ""]
+	if g.place_busy(id):
+		price="Biri orada"
+	task_option(grid,"%s%s\n%s\n%s" % [spot.n," · "+g.next_part() if part else "",place_contents(id),price],"garaj" if part else ["food","compass","fence"][risk] if id!="sweep" else "compass",scout.bind(id))
+	var b=grid.get_child(-1)
+	b.add_theme_font_size_override("font_size",16)
+	b.custom_minimum_size.y=82
+	b.disabled=not g.can_scout(id)
+	if late or deadly or risk==2:
+		b.add_theme_color_override("font_color",Color("#ea8b70"))
+
+func place_contents(id:String) -> String:
+	if id=="sweep":
+		return "%d yemek · %d su · %d malzeme" % [g.scouting.SWEEP.y,g.scouting.SWEEP.s,g.scouting.SWEEP.m]
+	var stock=g.s.places[id]
+	var tuning=g.scouting.TUNING
+	var parts=[]
+	for item in [["y","yemek"],["s","su"],["m","malzeme"]]:
+		var left=stock[item[0]]
+		if left>0:
+			parts.append([-left,("bol " if left>=tuning.plenty else "" if left>=tuning.some else "az ")+item[1]])
+	parts.sort_custom(func(a,b):return a[0]<b[0])
+	parts=parts.map(func(entry):return entry[1])
+	if stock.med>0:
+		parts.push_front("bol ilaç" if stock.med>=3 else "ilaç")
+	if stock.gun!="":
+		parts.push_front("silah")
+	return " · ".join(parts) if parts else "boşaldı"
+
+## Time stands still while the player reads the list of places.
+func choosing_place() -> bool:
+	return expanded and task_page=="scout" and selected_id!="" and quick_actions.visible
+
+func scout(id:String) -> void:
+	g.send_out(selected_id,id)
 	clear_selection()
 	save_and_refresh()
 
 func add_room_task(grid:GridContainer,index:int) -> void:
 	var room=g.s.rooms[index]
 	var kind=room.t if room.t!="" else room.b
-	if kind=="" or kind=="atolye":
+	if room.t=="atolye":
+		return
+	if kind=="":
+		if g.fence_side(index)!="":
+			task_option(grid,"Sol çit" if index==3 else "Sağ çit","fence",func():
+				g.assign(selected_id,index)
+				clear_selection()
+				save_and_refresh())
 		return
 	var title={"yatak":"Yatak","kule":"Kule","su":"Pompa"}.get(kind,g.data.ROOM[kind].n)
 	if kind=="mutfak":
@@ -1011,7 +1484,7 @@ func update_station() -> void:
 	for actor in s.team:
 		var person_name=g.person_name(actor.id)
 		if actor.st in ["out","git"]:
-			scouts.append(person_name+(" · %d sn" % ceili(actor.tm) if actor.st=="out" else " · çıkıyor"))
+			scouts.append(person_name+" · "+g.place(actor.what).n+(" · %d sn" % ceili(actor.tm) if actor.st=="out" else " · çıkıyor"))
 		elif actor.job==selected_room:
 			guards.append(person_name)
 	var info="Yemek %d     Su %d     Malzeme %d" % [floori(s.y),floori(s.s),floori(s.m)] if left else (", ".join(scouts) if scouts else "Keşifte kimse yok")
@@ -1025,12 +1498,18 @@ func update_detail() -> void:
 	var s=g.s
 	if selected_room>=0 and (selected_id=="" or (s.rooms[selected_room].t=="" and s.rooms[selected_room].b=="")):
 		var r=s.rooms[selected_room]
-		if is_instance_valid(station_action):
+		if r.t=="garaj":
+			detail.text=g.garage_status()
+			if not g.road_ready():
+				var n=s.repair.step*2
+				detail.text+="\n%s%s   /   %s%s   /   %s" % ["✓ " if s.repair.found>=1 else "",g.PARTS[n],"✓ " if s.repair.found>=2 else "",g.PARTS[n+1],"Malzeme ödendi" if s.repair.progress>0 else "3 malzeme"]
+		elif is_instance_valid(station_action):
 			update_station()
 		elif r.b!="":
 			detail.text="%s · %%%d" % [g.data.ROOM[r.b].n,roundi(r.p*100)]
 		elif r.t=="":
-			detail.text="Boş oda  ·  %d malzeme" % floori(s.m)
+			var here=s.team.filter(func(x):return x.job==selected_room and x.st!="out").map(func(x):return g.person_name(x.id))
+			detail.text="%s  ·  %s  ·  %d malzeme" % [{3:"Sol çit",5:"Sağ çit"}.get(selected_room,"Boş oda"),", ".join(here) if here else "Kimse yok",floori(s.m)]
 		else:
 			var here=s.team.filter(func(x):return x.job==selected_room and (x.hold or r.t!="mutfak")).map(func(x):return g.person_name(x.id))
 			detail.text=", ".join(here) if here.size()>0 else "Boş"
@@ -1043,7 +1522,7 @@ func update_detail() -> void:
 			return
 		detail.text=profile_text(x) if task_page=="profile" else "Sağlık %d   Tokluk %d   Enerji %d   Moral %d" % [roundi(x.hp),roundi(x.tok),roundi(x.en),roundi(x.mor)]
 	else:
-		detail.text=g.pl().n
+		detail.text=stock_text()
 		summary_people.text="%d kişi" % g.home().size()
 
 func render_guest() -> void:
@@ -1052,7 +1531,7 @@ func render_guest() -> void:
 	var c=g.character(guest.id)
 	var row=hbox(panel_body,14)
 	var portrait=TextureRect.new()
-	portrait.texture=stage.character_texture(guest.id)
+	portrait.texture=stage.portrait_for(guest.id)
 	portrait.custom_minimum_size=Vector2(88,130)
 	portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1062,7 +1541,7 @@ func render_guest() -> void:
 	label(text,"%s kapıda" % c.n,25)
 	label(text,"%s  ·  İkna %d   Hız %d   Güç %d\n%s" % [c.j,c.i,c.h,c.g,g.data.TRAIT[g.archetype(c.id)]],16,DIM)
 	if guest.hurt:
-		label(text,"Ağır yaralı ve aç.",16,Color("#ff958c"))
+		label(text,"Ağır yaralı ve aç.",16,Color("#ea8b70"))
 	var ties=[]
 	var history=[]
 	for x in s.team:
@@ -1079,8 +1558,8 @@ func render_guest() -> void:
 	var buttons=hbox(panel_body)
 	if guest.ask==0:
 		flex_button(buttons,"Sorgula",func():g.ask_guest();save_and_refresh())
-	flex_button(buttons,"İçeri al",func():g.answer_guest(true);save_and_refresh(),true,Color("#2f7f63"))
-	flex_button(buttons,"Geri çevir",func():g.answer_guest(false);save_and_refresh(),true,Color("#7b3437"))
+	flex_button(buttons,"İçeri al",func():g.answer_guest(true);save_and_refresh(),true,Color("#4a5946"))
+	flex_button(buttons,"Geri çevir",func():g.answer_guest(false);save_and_refresh(),true,Color("#723e32"))
 
 func render_gang() -> void:
 	var s=g.s
@@ -1097,11 +1576,14 @@ func render_gang() -> void:
 	label(content,"Çete kapıda",25)
 	label(content,"“%d yemek istiyoruz.”" % gang.y,19)
 	if gang.old!="":
-		label(content,"%s de aralarında." % g.person_name(gang.old),16,Color("#ff958c"))
+		label(content,"%s de aralarında." % g.person_name(gang.old),16,Color("#ea8b70"))
 	var choices=hbox(panel_body,8)
 	flex_button(choices,"Öde",func():g.gang_decision("ode");save_and_refresh(),s.y>=gang.y)
+	if s.jewel>0:
+		var price=g.jewel_tribute()
+		flex_button(choices,"%d mücevher" % price.jewel+(" + %d yemek" % price.y if price.y>0 else ""),func():g.gang_decision("mucevher");save_and_refresh(),s.y>=price.y)
 	flex_button(choices,"Pazarlık et",func():g.gang_decision("ikna");save_and_refresh())
-	flex_button(choices,"Reddet",func():g.gang_decision("red");save_and_refresh(),true,Color("#7b3437"))
+	flex_button(choices,"Reddet",func():g.gang_decision("red");save_and_refresh(),true,Color("#723e32"))
 
 func render_migration() -> void:
 	var s=g.s
@@ -1114,7 +1596,7 @@ func render_migration() -> void:
 		var id=x.id
 		add_card(row,id,"goc",id in journey.come,func():g.toggle_passenger(id);save_and_refresh())
 	if journey.warn!="":
-		label(panel_body,journey.warn,16,Color("#ff958c"))
+		label(panel_body,journey.warn,16,Color("#ea8b70"))
 	var loads=vbox(panel_body,6)
 	for item in [["y","Yemek"],["s","Su"],["m","Malzeme"]]:
 		var k=item[0]
@@ -1142,7 +1624,7 @@ func render_end() -> void:
 			label(panel_body,"%s: %s" % [item[0],", ".join(item[1].map(func(x):return g.person_name(x)))],16)
 	label(panel_body,"Verdiğin kararlar",21)
 	for h in s.hist.slice(maxi(0,s.hist.size()-30)):
-		label(panel_body,"%d. durak: %s" % [h[0],h[1]],15,Color("#ff958c") if h[2] else DIM)
+		label(panel_body,"%d. durak: %s" % [h[0],h[1]],15,Color("#ea8b70") if h[2] else DIM)
 	flex_button(panel_body,"Yeni grupla yola çık",func():g.new_selection();clear_selection();save_and_refresh(),true,HOT)
 
 func update_hud() -> void:
@@ -1151,14 +1633,21 @@ func update_hud() -> void:
 	var playing=s.p=="oyun"
 	time_label.text="Göç" if s.p=="goc" else "Yolculuk bitti" if s.p=="son" else "" if s.p=="sec" else "%s %d/%d%s" % [
 		"Gece" if s.night else "Gün",s.day,g.pl().days," · "+g.data.EVT[g.ev()][0] if g.ev()!="sakin" else ""]
+	if g.garage_active():
+		time_label.text=("Gece " if s.night else "Gün ")+str(s.day)+" · "+g.data.EVT[g.ev()][0]
 	phase_icon.texture=NIGHT_ICON if playing and s.night else DAY_ICON
 	phase_icon.visible=playing
 	clock.visible=playing or s.p=="son"
 	speed_button.visible=playing
 	for i in range(3):
-		resource_labels[i].text=str(floori(s.get(["y","s","m"][i],0)))
+		var amount=floori(s.get(["y","s","m"][i],0))
+		resource_labels[i].text="%03d" % amount
+		resource_labels[i].get_parent().custom_minimum_size.x=48 if amount<1000 else 68
+		resource_labels[i].add_theme_color_override("font_color",SUN if amount<=2 else INK)
 	clock.max_value=g.NIGHT if s.night else g.DAY
 	clock.value=clock.max_value-s.get("t",0)
+	dial.visible=playing
+	dial.queue_redraw()
 	if playing:
 		speed_button.icon=null if g.speed==0 else preload("res://assets/hud/speed.svg")
 		speed_button.text="Ⅱ" if g.speed==0 else "%d×" % int(g.speed)
@@ -1180,31 +1669,40 @@ func update_hud() -> void:
 	var message_id=message.get("n",-1)
 	if message_id!=last_message_id:
 		last_message_id=message_id
-		message_timer=6.0
+		message_timer=message.get("d",6.0)
 	status.text=message.get("t","")
 	var notice=playing and is_instance_valid(roster) and message_timer>0 and not status.text.is_empty()
-	var color=Color("#ff958c") if message.get("bad",false) else SUN
+	var color=Color("#ea8b70") if message.get("bad",false) else SUN
 	# Reuse the camp summary so short notifications don't move rooms under the pointer.
 	var overview=playing and is_instance_valid(roster) and is_instance_valid(detail) and selected_id=="" and selected_room<0
 	var inline_notice=false
 	if overview:
 		var font=detail.get_theme_font("font")
 		var text_width=font.get_string_size(status.text,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x
-		inline_notice=notice and text_width<=root.size.x-32
-		camp_mark.visible=not inline_notice
+		inline_notice=notice and text_width<=root.size.x-(200 if g.garage_active() else 32)
+		camp_mark.visible=not inline_notice and not g.garage_active()
 		summary_people.visible=not inline_notice
 		detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if inline_notice else HORIZONTAL_ALIGNMENT_LEFT
-		detail.text=status.text if inline_notice else g.pl().n
+		detail.text=status.text if inline_notice else stock_text()
+		if is_instance_valid(garage_button):
+			garage_button.text="Yola çık" if g.road_ready() else "Garaj %d/4" % s.repair.step
+			garage_button.queue_redraw()
+			repair_route.visible=root.size.x>=1040 and not inline_notice
+			repair_route.queue_redraw()
 		detail.add_theme_color_override("font_color",color if inline_notice else INK)
 	status_bg.visible=notice and not inline_notice
 	status.add_theme_color_override("font_color",color)
 
 func _process(delta:float) -> void:
+	if main_menu.visible:
+		return
 	var s=g.s
-	if s.p=="oyun" and s.guest.is_empty() and s.gang.is_empty() and not help_dialog.visible and not restart_dialog.visible and s.td[0]:
+	if s.p=="oyun" and s.guest.is_empty() and s.gang.is_empty() and not help_dialog.visible and not restart_dialog.visible and not choosing_place() and s.td[0]:
 		var dt=minf(delta,0.06)*(0.75 if selected_id!="" or stage.dragging else 0.22 if selected_room>=0 else 1.0)
 		for i in range(int(g.speed)):
+			var previous=s.run
 			g.tick(dt)
+			mixer.combat(g,previous)
 	if s.p!="sec":
 		stage.queue_redraw()
 	refresh_timer+=delta
@@ -1214,7 +1712,7 @@ func _process(delta:float) -> void:
 		refresh_timer=0.0
 		if panel_key()!=last_key:
 			refresh_panel()
-			g.save_game()
+			save_progress()
 		if s.p=="oyun":
 			for b in cards:
 				b.queue_redraw()
@@ -1222,4 +1720,4 @@ func _process(delta:float) -> void:
 		update_hud()
 	if save_timer>=4.0:
 		save_timer=0.0
-		g.save_game()
+		save_progress()

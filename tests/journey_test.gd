@@ -12,7 +12,9 @@ func _run() -> void:
 	g.build(2,"su","ferit")
 	g.build(6,"bahce","defne")
 	g.build(7,"kule","zeynep")
-	g.build(8,"atolye","kemal")
+	g.build(9,"atolye","kemal")
+	g.build(3,"kapiL","nilgun")
+	g.build(5,"kapiR","kemal")
 	var last_phase=""
 	var visits=0
 	for i in range(28000):
@@ -36,6 +38,16 @@ func _run() -> void:
 			g.answer_guest(true)
 		if not s.gang.is_empty():
 			g.gang_decision("ode")
+		if g.garage_active():
+			if g.road_ready():
+				print("Truck restored on day ",s.day)
+				g.arrive()
+				continue
+			var mechanic=s.team[0]
+			if not g.part_scout() and g.next_part()!="" and mechanic.st=="":
+				g.send_out(mechanic.id,"part")
+			if s.repair.found==2 and mechanic.job!=g.GARAGE and mechanic.st=="":
+				g.assign(mechanic.id,g.GARAGE)
 		var phase=str([s.no,s.day,s.night])
 		if phase!=last_phase:
 			if s.night:

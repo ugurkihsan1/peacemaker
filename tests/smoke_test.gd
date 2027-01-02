@@ -14,6 +14,49 @@ func advance(state,seconds:float) -> void:
 	for i in range(ceili(seconds/0.05)):
 		state.tick(0.05)
 
+func check_garage(state,crew:Array) -> void:
+	state.start(crew)
+	var s=state.s
+	check(s.rooms.filter(func(r):return r.t!="").size()==2 and s.rooms[4].t=="ates" and s.rooms[8].t=="garaj","only fire and broken truck at start")
+	check(state.build(3,"kapiL","kemal") and state.build(5,"kapiR","ferit"),"craft both fence stations")
+	check(state.build(0,"mutfak","nilgun") and state.build(9,"yatak","defne"),"craft kitchen and bedroom")
+	s.day=3
+	s.night=true
+	s.t=state.NIGHT-0.01
+	state.tick(0.05)
+	check(s.p=="oyun" and s.day==4,"third dawn does not skip repairs")
+	s.m=12
+	var actor=s.team[0]
+	for step in range(4):
+		for part in range(2):
+			check(state.send_out(actor.id,"part") and not state.send_out(s.team[1].id,"part"),"one expedition per required item")
+			actor.st="out"
+			actor.side="L"
+			actor.tm=0.01
+			actor.hp=100
+			state.update_person(actor,0.05)
+		# Searches now bring supplies too; keep the repair cost easy to count.
+		s.m=12-3*step
+		state.assign(actor.id,state.GARAGE)
+		actor.x=state.slot(actor)
+		actor.y=state.floor_y(state.GARAGE)
+		actor.tok=100
+		actor.en=100
+		actor.mor=100
+		actor.hp=100
+		state.update_person(actor,0.05)
+		if step==0:
+			check(state.save_game() and state.load_game() and state.s.repair.progress>0,"resume partially paid repair")
+			s=state.s
+			actor=s.team[0]
+		for tick in range(700):
+			state.update_person(actor,0.05)
+		check(s.repair.step==step+1 and s.m==12-3*(step+1),"single charge for repair stage %d" % step)
+	check(state.road_ready(),"all eight parts restore truck")
+	state.arrive()
+	check(s.p=="goc" and s.car==1,"truck ready to carry crew")
+	state.meta.car=0
+
 func check_combat(state,crew:Array) -> void:
 	state.start(crew)
 	var x=state.person("defne")
@@ -28,6 +71,7 @@ func check_combat(state,crew:Array) -> void:
 	check(z.hp<z.max and x.act=="vur" and not x.shot,"axe strikes nearby zombie")
 	state.give_weapon("defne","kemal")
 	check(x.act!="vur" and x.aim.is_empty(),"handing off weapon stops attack")
+	state.s.rooms[3].t="kapiL"
 	state.assign(x.id,3)
 	x.x=state.slot(x)
 	z.x=state.XL-8
@@ -92,7 +136,8 @@ func _run() -> void:
 	advance(state,10)
 	check(state.s.s>water_before,"pump produces water")
 	var mats=state.s.m
-	check(state.send_out("zeynep","m"),"scavenging starts")
+	state.s.places.orman_evi.m=40
+	check(state.send_out("zeynep","orman_evi"),"scavenging starts")
 	advance(state,25)
 	check(state.s.m>mats,"scavenger returns with materials")
 	check(state.person("zeynep").st!="out","scavenger returns to camp")
@@ -123,15 +168,31 @@ func _run() -> void:
 	state.s.s=30.0
 	state.s.m=40.0
 	state.arrive()
-	check(state.s.p=="goc" and state.s.g.come.size()<=5,"migration seat selection")
-	check(state.s.g.l.y+state.s.g.l.s+state.s.g.l.m<=20,"walking load capacity")
-	check(state.upgrade_car() and state.s.car==1 and state.s.g.come.size()<=6,"vehicle upgrade changes capacity")
+	check(state.s.p=="oyun","broken truck blocks departure")
+	state.s.repair.step=4
+	state.arrive()
+	check(state.s.p=="goc" and state.s.g.come.size()<=6,"migration seat selection")
+	check(state.s.g.l.y+state.s.g.l.s+state.s.g.l.m<=32,"truck load capacity")
+	check(state.upgrade_car() and state.s.car==2 and state.s.g.come.size()<=8,"vehicle upgrade changes capacity")
 	check(state.migrate("okul") and state.s.no==2 and state.s.pl=="okul" and state.s.rooms[8].t=="revir","migration to school with prebuilt infirmary")
 	check(state.save_game(),"save game")
 	var restored=load("res://scripts/core/game_state.gd").new()
 	restored.save_path=state.save_path
 	check(restored.load_game() and restored.s.no==state.s.no and restored.s.team.size()==state.s.team.size() and restored.speed==0,"restore game with paused simulation")
+	restored.s.rooms.resize(9)
+	restored.s.rooms[6].b="bahce"
+	restored.s.rooms[6].p=0.4
+	restored.s.team[0].job=6
+	check(restored.save_game() and restored.load_game(),"read legacy nine-room save")
+	check(restored.s.rooms.size()==12 and restored.s.rooms[6].p==0.4 and restored.s.team[0].job==6 and restored.s.rooms[8].t=="revir","expand without changing jobs or construction")
+	restored.start(crew)
+	restored.s.m=100.0
+	for i in range(3):
+		var id=9+i
+		check(restored.floor_y(id)==restored.FY[i] and restored.build(id,["su","bahce","revir"][i],crew[i]) and restored.person(crew[i]).job==id,"build and assign on expanded floor %d" % i)
+	check(restored.save_game() and restored.load_game() and restored.s.rooms.size()==12 and restored.s.rooms[11].b=="revir","save expanded shelter")
 	restored.free()
+	check_garage(state,crew)
 	check_combat(state,crew)
 	check_ladder(state,crew)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(state.save_path))
