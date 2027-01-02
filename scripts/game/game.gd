@@ -35,7 +35,7 @@ const GUIDE=[
 	["Sığınağı kur","yatak","Boş odaya dokunup bir yapı seç. Odaya önceden birini gönderirsen orada bekler ve inşaata yardım eder."],
 	["Yola hazırlan","garage","Keşifle iki parça bul. Garaja bir tamirci gönder. Dört onarım tamamlanınca yola çıkabilirsin."],
 	["Gece nöbeti","kule","Çitlerde oda kurmadan da nöbet tutulur. Kiler soldaki, telsiz sağdaki çitin onarımını iki kat hızlandırır."],
-	["Savunma","kule","Yalnız silahlı kişiler savaşır. Kule için ateşli silah gerekir. Hedef seçmek için zombiye dokun."],
+	["Savunma","kule","Yalnız silahlı kişiler savaşır. Kule en üst kata kurulur, ateşli silah ister ve yalnız dışarıdaki zombileri vurur. Hedef seçmek için zombiye dokun."],
 	["Yorgunluk","yatak","Gece nöbetinde uyuyakalan kişiye dokunarak onu uyandır. Çatışmada enerjisi tükenenler bitkin düşer."],
 	["Keşif","radio","Boşalan yerlerin stokları yenilenmez. Tehlikeli yerlerde daha çok eşya bulabilirsin ama yaralanma riski de artar."],
 	["Bakım","revir","Bakım menüsünden sargı ve ağrı kesici kullanabilir, tabanca onarabilir ve kaybettiklerini anabilirsin."],

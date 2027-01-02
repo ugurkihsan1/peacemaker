@@ -11,7 +11,7 @@ func _run() -> void:
 	g.s.m=1000.0
 	g.build(2,"su","ferit")
 	g.build(6,"bahce","defne")
-	g.build(7,"kule","zeynep")
+	g.build(1,"kule","zeynep")
 	g.build(9,"atolye","kemal")
 	g.build(3,"kapiL","nilgun")
 	g.build(5,"kapiR","kemal")

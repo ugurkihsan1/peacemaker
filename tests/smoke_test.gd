@@ -94,6 +94,29 @@ func check_combat(state,crew:Array) -> void:
 	x.arm="tufek"
 	state.update_person(x,0.05)
 	check(z.hp<z.max and x.shot,"rifle can defend from tower")
+	z.x=200.0
+	z.hp=z.max
+	x.cd=0.0
+	state.update_person(x,0.05)
+	check(z.hp==z.max,"tower does not shoot zombies inside the shelter")
+	z.x=50.0
+	z.y=388.0
+	x.cd=0.0
+	state.update_person(x,0.05)
+	check(z.hp==z.max,"tower does not shoot zombies off the ground floor")
+	z.y=288.0
+	check(state.build_options(2).has("kule") and not state.build_options(7).has("kule"),"tower is offered only on the top floor")
+	state.s.rooms[7].t="kule"
+	state.assign(x.id,7)
+	x.x=state.slot(x)
+	x.y=state.floor_y(7)
+	x.cd=0.0
+	state.update_person(x,0.05)
+	check(z.hp==z.max,"a walled-in tower cannot shoot")
+	state.s.rooms[7].t="bahce"
+	state.assign(x.id,2)
+	x.x=state.slot(x)
+	x.y=state.floor_y(2)
 	state.auto_defense()
 	check(x.job==2,"automatic defense chooses a shooter for tower")
 
@@ -155,7 +178,7 @@ func _run() -> void:
 	check(state.throw_molotov("L") and state.s.mol==mol-1,"molotov consumes stock")
 	state.s.night=false
 	state.s.day=2
-	state.s.t=21.0
+	state.s.t=state.DAY*0.33
 	state.s.gd=0
 	state.tick(0.05)
 	check(not state.s.guest.is_empty(),"stranger arrives during day")

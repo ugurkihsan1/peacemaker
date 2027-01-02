@@ -2,7 +2,9 @@ extends Node
 ## Native Godot port of Kapıdakiler v5's simulation, independent of the view.
 ## The original HTML is preserved in reference/. Short state keys match its data.
 signal changed
-const DAY = 62.0
+const DAY = 90.0
+## People need as much per day as when a day lasted 62 seconds: more time, not more hunger.
+const DAY_PACE = 62.0 / DAY
 const NIGHT = 42.0
 const XL = 60.0
 const XR = 340.0
@@ -205,10 +207,17 @@ func garage_status(short: bool = false) -> String:
 
 func build_options(i:int) -> Array:
 	if not garage_active():
-		return data.BUILD
+		return buildable(i)
 	if i in [3,5]:
 		return ["kapiL" if i==3 else "kapiR"]
-	return ["yatak","mutfak"]+data.BUILD
+	return ["yatak","mutfak"]+buildable(i)
+
+func buildable(i: int) -> Array:
+	return data.BUILD.filter(func(kind): return kind!="kule" or sees_outside(i))
+
+## Only the top floor looks over the fences.
+func sees_outside(i: int) -> bool:
+	return floor_y(i)==FY[0]
 
 func work_on_truck(x:Dictionary,dt:float) -> void:
 	if road_ready() or s.repair.found<2:
@@ -247,9 +256,9 @@ func settle() -> void:
 	stock_places()
 	for kind in s.kept:
 		if room_index(kind) < 0:
-			for r in s.rooms:
-				if r.t == "":
-					r.t = kind
+			for i in ROOM_ORDER:
+				if s.rooms[i].t=="" and (kind!="kule" or sees_outside(i)):
+					s.rooms[i].t = kind
 					break
 	s.kept = []
 	s.m += p.get("mat", 0)
@@ -324,7 +333,7 @@ func waiting(x: Dictionary) -> bool:
 
 func is_post(x: Dictionary) -> bool:
 	var kind=s.rooms[x.job].t
-	return fence_side(x.job)!="" or kind=="kule" and bool(data.ARM.get(x.arm,{}).get("gun",0))
+	return fence_side(x.job)!="" or kind=="kule" and sees_outside(x.job) and bool(data.ARM.get(x.arm,{}).get("gun",0))
 
 ## Guards stay at their post all night. Only the player moves them.
 func on_guard(x: Dictionary) -> bool:
@@ -385,7 +394,7 @@ func auto_defense() -> void:
 	var r = side_count("R")
 	var team = home().filter(func(x): return free_person(x) and x.st!="git" and (effective_hp(x)>=45 or s.team.size()<3))
 	var tower = room_index("kule")
-	if tower>=0 and team.size()>2:
+	if tower>=0 and sees_outside(tower) and team.size()>2:
 		team.sort_custom(func(a,b): return character(a.id).h>character(b.id).h)
 		for guard in team:
 			if data.ARM.get(guard.arm,{}).get("gun",0):
@@ -929,13 +938,14 @@ func update_person(x: Dictionary, dt: float) -> void:
 	var c=character(x.id)
 	var k=archetype(x.id)
 	x.sayT=maxf(0,x.sayT-dt)
-	x.tok=clampf(x.tok-0.44*dt*(2 if k=="ferit" else 1),0,100)
+	var pace=1.0 if s.night else DAY_PACE
+	x.tok=clampf(x.tok-0.44*pace*dt*(2 if k=="ferit" else 1),0,100)
 	if x.st not in HELPLESS and (x.st!="uyku" or not x.arr):
 		var fighting=x.act=="vur" and x.st!="kavga"
-		x.en=clampf(x.en-(FIGHT_DRAIN if fighting else 0.62)*dt,0,100)
+		x.en=clampf(x.en-(FIGHT_DRAIN if fighting else 0.62*pace)*dt,0,100)
 	var fire=room_index("ates")
 	var freezing=ev()=="soguk" and not s.team.any(func(y): return (y.job==fire or y.st=="oku") and y.act=="otur")
-	x.mor=clampf(x.mor-0.09*dt*(5 if freezing else 1),0,100)
+	x.mor=clampf(x.mor-0.09*pace*dt*(5 if freezing else 1),0,100)
 	if x.tok<=0 and not on_guard(x):
 		hurt(x,1.1*dt,"açlık")
 		mood(x,-1.1*dt,"aç kaldı")
@@ -1236,10 +1246,10 @@ func update_person(x: Dictionary, dt: float) -> void:
 	elif r.t=="revir":
 		x.hp=minf(100,x.hp+2.8*dt)
 		x.act="uyu"
-	elif r.t=="kule" and arm.get("gun",0):
+	elif r.t=="kule" and arm.get("gun",0) and sees_outside(x.job):
 		var guards=s.team.filter(func(y): return y.job==x.job and y.st=="" and data.ARM.get(y.arm,{}).get("gun",0))
 		if guards.size()>0 and guards[0].id==x.id:
-			var targets=s.z.filter(func(z): return not z.lurk and z.x>4 and z.x<396 and z.hp>0)
+			var targets=s.z.filter(func(z): return not z.lurk and z.y==288 and (z.x>4 and z.x<XL or z.x>XR and z.x<396) and z.hp>0)
 			targets.sort_custom(func(a,b):
 				if (a.id==s.focus)!=(b.id==s.focus):
 					return a.id==s.focus
@@ -1544,11 +1554,11 @@ func tick(dt: float) -> void:
 			var q=s.q.pop_front()
 			spawn(q[1],{"k":1,"hp":62.0,"max":62.0,"v":27.0} if q[2] else {})
 	else:
-		if s.gd!=s.day and (s.day>1 or s.no>1) and s.t>20 and s.team.size()<9 and home().size()>0:
+		if s.gd!=s.day and (s.day>1 or s.no>1) and s.t>DAY*0.32 and s.team.size()<9 and home().size()>0:
 			s.gd=s.day
 			guest_come()
 			return
-		if s.day==int(pl().days) and s.gg!=s.no and s.t>38 and home().size()>0:
+		if s.day==int(pl().days) and s.gg!=s.no and s.t>DAY*0.61 and home().size()>0:
 			s.gg=s.no
 			gang_come()
 			return
