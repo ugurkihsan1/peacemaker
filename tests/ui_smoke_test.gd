@@ -136,6 +136,20 @@ func _run() -> void:
 	game.update_hud()
 	await process_frame
 	check(game.cards.size()==6,"next shelter shows migrated team")
+	game.select_character("defne")
+	game.destinations.pressed.emit()
+	game.room_picker.options.get_child(0).pressed.emit()
+	check(g.person("defne").job==3 and not game.room_picker.visible,"send to fence from room picker")
+	g.s.med.sargi=1
+	g.person("kemal").hp=70
+	game.select_character("kemal")
+	game.caring.pressed.emit()
+	game.room_picker.options.get_child(0).pressed.emit()
+	check(g.person("kemal").st=="sar" and g.s.med.sargi==0 and not game.room_picker.visible,"apply bandage from picker")
+	game.select_character("zeynep")
+	game.scouting.pressed.emit()
+	game.room_picker.options.get_child(g.scout_places().find("sweep")).pressed.emit()
+	check(g.person("zeynep").what=="sweep" and not game.choosing_place() and not game.room_picker.visible,"dispatch from scouting picker")
 	g.s.p="son"
 	game.refresh_panel()
 	game.update_hud()

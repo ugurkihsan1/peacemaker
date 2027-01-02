@@ -95,6 +95,8 @@ var team_slide: Tween
 var viewed_id=""
 var expanded=false
 var task_page="main"
+var opening_tasks=false
+const ROOM_COLORS={"yatak":Color("#e4bd8d"),"mutfak":Color("#eea06f"),"su":Color("#93c6cd"),"bahce":Color("#abc589"),"revir":Color("#e7cbb3"),"kule":Color("#c6bd9b"),"atolye":Color("#e2b360"),"ates":Color("#ed986f")}
 var panel: ScrollContainer
 var panel_body: VBoxContainer
 var cards: Array=[]
@@ -858,6 +860,8 @@ func show_help(page:int=0) -> void:
 	help_dialog.detail.text=g.pl().r if in_camp else entry[2]
 
 func clear_selection() -> void:
+	task_page="main"
+	opening_tasks=false
 	choosing_worker=false
 	selected_id=""
 	selected_room=-1
@@ -987,32 +991,17 @@ func card_grid(count:int) -> GridContainer:
 		panel_body.add_child(roster)
 	return roster
 
-func action_grid() -> GridContainer:
-	var grid=GridContainer.new()
-	grid.columns=5 if root.size.x>=1100 else 3
-	grid.add_theme_constant_override("h_separation",6)
-	grid.add_theme_constant_override("v_separation",6)
-	panel_body.add_child(grid)
-	return grid
+func task_choice(art:Texture2D,title:String,subtitle:String,color:Color,command:Callable,enabled:bool=true) -> void:
+	var item=Button.new()
+	item.disabled=not enabled
+	room_picker.add_choice(item,art,title,subtitle,color)
+	touch_feedback(item)
+	item.pressed.connect(complete_task.bind(command))
 
-func action(parent:Node,value:String,cb:Callable,enabled:bool=true) -> Button:
-	var b=flex_button(parent,value,cb,enabled,TILE)
-	b.add_theme_font_size_override("font_size",18)
-	b.custom_minimum_size.x=0
-	b.custom_minimum_size.y=66
-	return b
-
-func task_option(grid:GridContainer,caption:String,kind:String,callback:Callable) -> void:
-	var b=action(grid,caption,callback)
-	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
-	b.icon=TASK_ICONS[kind]
-	b.add_theme_constant_override("h_separation",12)
-	b.add_theme_font_size_override("font_size",19)
-	for state in ["normal","hover","pressed"]:
-		var box=style({"normal":TILE,"hover":Color("#45423b"),"pressed":Color("#554739")}[state],7)
-		box.content_margin_left=11
-		box.content_margin_right=6
-		b.add_theme_stylebox_override(state,box)
+func complete_task(command:Callable) -> void:
+	if command.call():
+		clear_selection()
+	save_and_refresh()
 
 func make_detail(value:String="") -> Label:
 	detail=label(panel_body,value,16,DIM)
@@ -1187,8 +1176,9 @@ func select_weapon(id:String) -> void:
 func toggle_tasks(page:String) -> void:
 	if info_panel.visible:
 		close_team()
-	expanded=not expanded or task_page!=page
-	task_page=page
+	expanded=false
+	task_page="main" if task_page==page else page
+	opening_tasks=task_page!="main"
 	weapon_transfer=false
 	refresh_panel()
 
@@ -1214,9 +1204,9 @@ func layout_panel() -> void:
 	quick_actions.visible=has_selection and selected_room<0 and g.free_person(g.person(selected_id)) and not weapon_transfer
 	drawer_button.visible=has_selection and selected_room<0 and not quick_actions.visible and not weapon_transfer
 	drawer.visible=not camp or selected_room<0
-	destinations.set_pressed_no_signal(expanded and task_page=="rooms")
-	scouting.set_pressed_no_signal(expanded and task_page=="scout")
-	caring.set_pressed_no_signal(expanded and task_page=="care")
+	destinations.set_pressed_no_signal(task_page=="rooms")
+	scouting.set_pressed_no_signal(task_page=="scout")
+	caring.set_pressed_no_signal(task_page=="care")
 	drawer.offset_top=0
 	if g.s.p not in ["oyun","son"]:
 		panel_slot.custom_minimum_size.y=selection_height() if selecting else 280
@@ -1427,39 +1417,38 @@ func render_team() -> void:
 	if not g.free_person(x) or weapon_transfer:
 		task_page="profile"
 		return
+	if task_page not in ["rooms","scout","care"]:
+		return
+	var title={"rooms":"Odaya gönder","scout":"Keşif","care":"Bakım"}[task_page]
 	if task_page=="rooms":
-		var grid=action_grid()
 		for index in [3,5,0,1,4,2]+range(6,s.rooms.size()):
-			add_room_task(grid,index)
+			add_room_task(index)
 	elif task_page=="scout":
-		var grid=action_grid()
-		if grid.columns<=3:
-			grid.columns=2
 		for id in g.scout_places():
-			add_place(grid,x,id)
-	elif task_page=="care":
+			add_place(x,id)
+	else:
 		render_care(x)
+	room_picker.present(title,null,opening_tasks,task_page=="scout")
+	opening_tasks=false
+	update_task_header(x)
 
-## Medicine and campfire work for the selected person.
+func update_task_header(x:Dictionary) -> void:
+	room_picker.detail.text="%s   ·   Sağlık %d   ·   Enerji %d" % [g.person_name(x.id),roundi(x.hp),roundi(x.en)]
+
 func render_care(x:Dictionary) -> void:
 	var s=g.s
 	var id=x.id
-	var grid=action_grid()
-	grid.columns=4 if grid.columns>3 else 2
-	care_option(grid,"Sargı (%d)" % s.med.sargi,"medicine",g.use_medicine.bind(id,"sargi"),s.med.sargi>0 and x.hp<100 and x.st!="git")
-	care_option(grid,"Ağrı kesici (%d)" % s.med.agri,"medicine",g.use_medicine.bind(id,"agri"),s.med.agri>0 and not x.pain and x.st!="git")
+	var bandages=s.med.sargi
+	var pills=s.med.agri
+	var bandage_text="%d adet · Sağlık tam" % bandages if x.hp>=100 else "%d adet" % bandages
+	var pill_text="%d adet · Etkin" % pills if x.pain else "%d adet" % pills
+	task_choice(preload("res://assets/hud/bandage.svg"),"Sargı",bandage_text,Color("#ecc398"),g.use_medicine.bind(id,"sargi"),bandages>0 and x.hp<100 and x.st!="git")
+	task_choice(preload("res://assets/hud/painkiller.svg"),"Ağrı kesici",pill_text,Color("#9dcfc4"),g.use_medicine.bind(id,"agri"),pills>0 and not x.pain and x.st!="git")
 	if s.broken>0:
-		care_option(grid,"Tabanca onar · %d" % g.PISTOL_COST,"pistol",g.repair_pistol.bind(id),g.can_repair_pistol())
+		task_choice(TASK_ICONS.pistol,"Tabanca onar","%d malzeme" % g.PISTOL_COST,HOT,g.repair_pistol.bind(id),g.can_repair_pistol())
 	var names=g.unmourned()
 	if not names.is_empty():
-		care_option(grid,"Anma: "+g.person_name(names[0]),"memory",g.carve_name.bind(id),true)
-
-func care_option(grid:GridContainer,caption:String,kind:String,command:Callable,enabled:bool) -> void:
-	task_option(grid,caption,kind,func():
-		command.call()
-		clear_selection()
-		save_and_refresh())
-	grid.get_child(-1).disabled=not enabled
+		task_choice(TASK_ICONS.memory,"Anma",g.person_name(names[0]),Color("#d2b7a4"),g.carve_name.bind(id),true)
 
 func stock_text() -> String:
 	var s=g.s
@@ -1470,22 +1459,27 @@ func stock_text() -> String:
 	return (g.garage_status(root.size.x<700) if g.garage_active() else g.pl().n)+("\n"+" · ".join(parts) if parts else "")
 
 ## Name and part, what is left there, then the price of going.
-func add_place(grid:GridContainer,x:Dictionary,id:String) -> void:
+func add_place(x:Dictionary,id:String) -> void:
 	var spot=g.place(id)
-	var part=g.seeks_part(id)
 	var risk=int(spot.danger)
-	var late=g.returns_late(x,id)
-	var deadly=g.may_die(x,id)
-	var price="%s · %%%d yara · %d sn%s%s" % [g.danger(id).n,roundi(g.injury_chance(x,id)*100),roundi(g.trip_time(x,id))," · geceye kalır" if late else ""," · ölebilir" if deadly else ""]
-	if g.place_busy(id):
-		price="Biri orada"
-	task_option(grid,"%s%s\n%s\n%s" % [spot.n," · "+g.next_part() if part else "",place_contents(id),price],"garaj" if part else ["food","compass","fence"][risk] if id!="sweep" else "compass",scout.bind(id))
-	var b=grid.get_child(-1)
-	b.add_theme_font_size_override("font_size",16)
-	b.custom_minimum_size.y=82
-	b.disabled=not g.can_scout(id)
-	if late or deadly or risk==2:
-		b.add_theme_color_override("font_color",Color("#ea8b70"))
+	var part=g.seeks_part(id)
+	var title=spot.n+(" · "+g.next_part() if part else "")
+	var warnings=[]
+	if g.returns_late(x,id):
+		warnings.append("Geceye kalır")
+	if g.may_die(x,id):
+		warnings.append("Ölüm riski")
+	var stats="%s · %%%d yara · %d sn" % [g.danger(id).n.capitalize(),roundi(g.injury_chance(x,id)*100),roundi(g.trip_time(x,id))]
+	var item=Button.new()
+	item.disabled=not g.can_scout(id)
+	if item.disabled:
+		stats="Biri orada" if g.place_busy(id) else "Tükendi"
+		warnings.clear()
+	var symbol="garaj" if part else {"sweep":"compass","dere":"su","saglik":"medicine","eczane":"medicine","polis":"pistol","emniyet":"pistol","kereste":"build","orman_evi":"yatak"}.get(id,["food","materials","fence"][risk])
+	var color=[Color("#afc791"),HOT,Color("#ec9875")][risk]
+	room_picker.add_route(item,TASK_ICONS[symbol],title,place_contents(id),stats," · ".join(warnings),color)
+	touch_feedback(item)
+	item.pressed.connect(complete_task.bind(g.send_out.bind(x.id,id)))
 
 func place_contents(id:String) -> String:
 	if id=="sweep":
@@ -1507,34 +1501,23 @@ func place_contents(id:String) -> String:
 
 ## Time stands still while the player reads the list of places.
 func choosing_place() -> bool:
-	return expanded and task_page=="scout" and selected_id!="" and quick_actions.visible
+	return room_picker.visible and task_page=="scout" and selected_id!=""
 
-func scout(id:String) -> void:
-	g.send_out(selected_id,id)
-	clear_selection()
-	save_and_refresh()
-
-func add_room_task(grid:GridContainer,index:int) -> void:
+func add_room_task(index:int) -> void:
 	var room=g.s.rooms[index]
 	var kind=room.t if room.t!="" else room.b
 	if room.t=="atolye":
 		return
+	var send=g.assign.bind(selected_id,index)
 	if kind=="":
 		if g.fence_side(index)!="":
-			task_option(grid,"Sol çit" if index==3 else "Sağ çit","fence",func():
-				g.assign(selected_id,index)
-				clear_selection()
-				save_and_refresh())
+			var left=index==3
+			var art=preload("res://assets/hud/fence_left.svg") if left else preload("res://assets/hud/fence_right.svg")
+			task_choice(art,"Sol çit" if left else "Sağ çit","Nöbet",Color("#c2baa3"),send)
 		return
-	var title={"yatak":"Yatak","kule":"Kule","su":"Pompa"}.get(kind,g.data.ROOM[kind].n)
-	if kind=="mutfak":
-		title="Molotof · 5"
-	elif room.b!="":
-		title="Kur · "+title
-	task_option(grid,title,"build" if room.b!="" else kind,func():
-		g.assign(selected_id,index)
-		clear_selection()
-		save_and_refresh())
+	var notes={"ates":"Moral","yatak":"Dinlen","mutfak":"Molotof · 5 malz.","revir":"İyileş","kule":"Nöbet","su":"Su çıkar","bahce":"Yemek üret","kapiL":"Sol çit","kapiR":"Sağ çit","garaj":"Onarım"}
+	var subtitle="İnşa et" if room.b!="" else notes.get(kind,"Görev al")
+	task_choice(room_art(kind),g.data.ROOM[kind].n,subtitle,ROOM_COLORS.get(kind,HOT),send)
 
 func profile_text(x:Dictionary,include_stats:bool=true) -> String:
 	var s=g.s
@@ -1568,6 +1551,8 @@ func profile_text(x:Dictionary,include_stats:bool=true) -> String:
 	return info.strip_edges()
 
 func dismiss_room() -> void:
+	task_page="main"
+	opening_tasks=false
 	selected_room=-1
 	choosing_worker=false
 	refresh_panel()
@@ -1593,7 +1578,7 @@ func render_room() -> void:
 	choosing_worker=false
 	detail=room_picker.detail
 	if kind=="":
-		var colors={"yatak":"#e4bd8d","mutfak":"#eea06f","su":"#93c6cd","bahce":"#abc589","revir":"#e7cbb3","kule":"#c6bd9b","atolye":"#e2b360"}
+
 		for t in g.build_options(i):
 			var spec=g.data.ROOM[t]
 			var exists=g.s.rooms.any(func(q):return q.t==t or q.b==t)
@@ -1602,7 +1587,7 @@ func render_room() -> void:
 				cost="%d malzeme eksik" % ceili(spec.c-g.s.m)
 			var item=Button.new()
 			item.disabled=not g.can_build(i,t)
-			room_picker.add_choice(item,room_art(t),spec.n,cost,Color(colors.get(t,"#e9b46b")))
+			room_picker.add_choice(item,room_art(t),spec.n,cost,ROOM_COLORS.get(t,HOT))
 			touch_feedback(item)
 			item.pressed.connect(start_build.bind(i,t))
 		room_picker.present("Hızlı çit onarımı" if i in [3,5] and g.garage_active() else "Oda kur",null,animate)
@@ -1682,6 +1667,8 @@ func update_detail() -> void:
 		return
 	var x=g.person(selected_id)
 	if not x.is_empty():
+		if room_picker.visible:
+			update_task_header(x)
 		detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		if weapon_transfer:
 			detail.text="%s  ·  %s  →  Kime?" % [g.person_name(x.id),g.data.ARM[x.arm].n]

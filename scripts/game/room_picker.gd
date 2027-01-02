@@ -12,6 +12,7 @@ var options=Control.new()
 var action:Button
 var illustration=TextureRect.new()
 var intro:Tween
+var routes=false
 
 func surface(fill:Color,radius:int,depth:int=0) -> StyleBoxFlat:
 	var box=StyleBoxFlat.new()
@@ -71,7 +72,8 @@ func reset() -> void:
 	detail.text=""
 	hide()
 
-func present(title:String,art:Texture2D,animate:bool) -> void:
+func present(title:String,art:Texture2D,animate:bool,show_routes:bool=false) -> void:
+	routes=show_routes
 	heading.text=title
 	illustration.texture=art
 	illustration.visible=art!=null
@@ -94,9 +96,11 @@ func arrange() -> void:
 		return
 	var count=options.get_child_count()
 	var columns=mini(count,4 if size.x>=940 else 3 if size.x>=700 else 2)
+	if routes:
+		columns=mini(count,3 if size.x>=880 and count!=4 else 2)
 	var rows=ceili(float(count)/maxi(1,columns))
-	var w=minf(size.x-36,720 if count==0 else maxf(480,columns*234+28))
-	var h=minf(size.y-36,440 if count==0 else 116+rows*202)
+	var w=minf(size.x-36,720 if count==0 else maxf(480,columns*(376 if routes else 234)+28))
+	var h=minf(size.y-36,440 if count==0 else 116+rows*(187 if routes else 202))
 	place(plate,(size.x-w)/2,(size.y-h)/2,w,h)
 	plate.pivot_offset=plate.size/2
 	place(heading,26,12,w-126,62)
@@ -117,14 +121,17 @@ func arrange() -> void:
 		place(options.get_child(i),((columns-n)*0.5+i%columns)*(width+14),row*(height+14),width,height)
 
 func add_choice(item:Button,art:Texture2D,title:String,cost:String,accent:Color) -> void:
+	style_item(item,title+" · "+cost,accent)
+	item.draw.connect(draw_choice.bind(item,art,title,cost))
+
+func style_item(item:Button,description:String,accent:Color) -> void:
 	options.add_child(item)
-	item.accessibility_name=title+" · "+cost
+	item.accessibility_name=description
 	item.custom_minimum_size=Vector2.ZERO
 	var base=Color("#344640") if item.disabled else accent
 	for state in ["normal","hover","pressed","disabled"]:
 		var fill=base.lightened(0.07) if state=="hover" else base
 		item.add_theme_stylebox_override(state,surface(fill,16,1 if state=="pressed" else 6))
-	item.draw.connect(draw_choice.bind(item,art,title,cost))
 	item.resized.connect(item.queue_redraw)
 
 func draw_choice(item:Button,art:Texture2D,title:String,cost:String) -> void:
@@ -146,3 +153,36 @@ func draw_choice(item:Button,art:Texture2D,title:String,cost:String) -> void:
 		item.draw_texture_rect_region(art,Rect2(Vector2((w-target.x)/2,h-82-target.y),target),source,tint)
 	item.draw_string(font,Vector2(0,h-47),title,HORIZONTAL_ALIGNMENT_CENTER,w,26,strong)
 	item.draw_string(get_theme_font("font","Label"),Vector2(0,h-20),cost,HORIZONTAL_ALIGNMENT_CENTER,w,21,Color("#efbb96") if item.disabled else DARK)
+
+func add_route(item:Button,art:Texture2D,title:String,stock:String,stats:String,warning:String,accent:Color) -> void:
+	style_item(item," · ".join([title,stock,stats,warning]),accent)
+	item.draw.connect(draw_route.bind(item,art,title,stock,stats,warning))
+
+func line(item:Button,caption:String,x:float,baseline:float,width:float,point:int,color:Color,bold:bool=false) -> void:
+	var font=get_theme_font("font","Title" if bold else "Label")
+	var natural=font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x
+	var fitted=mini(point,floori(width*point/maxf(1,natural)))
+	item.draw_string(font,Vector2(x,baseline),caption,HORIZONTAL_ALIGNMENT_CENTER,width,fitted,color)
+
+func draw_route(item:Button,art:Texture2D,title:String,stock:String,stats:String,warning:String) -> void:
+	var w=item.size.x
+	var h=item.size.y
+	var text_color=INK if item.disabled else DARK
+	var header=minf(52,h*0.26 if not warning.is_empty() else h*0.31)
+	item.draw_style_box(surface(Color("#192b2aeb"),10),Rect2(8,8,w-16,header))
+	var icon=header-12
+	item.draw_texture_rect(art,Rect2(16,14,icon,icon),false)
+	line(item,title,icon+20,header/2+16,w-icon-38,26,INK,true)
+	var bottom=h-20
+	if not warning.is_empty():
+		line(item,warning,8,bottom,w-16,20,Color("#76281b"),true)
+		bottom-=22
+	line(item,stats,6,bottom,w-12,21,text_color,true)
+	var words=stock.split(" · ")
+	var mid=(header+bottom)/2
+	if words.size()>2 and (w<340 or words.size()>3):
+		var split=ceili(words.size()/2.0)
+		line(item," · ".join(words.slice(0,split)),6,mid-9,w-12,18,text_color)
+		line(item," · ".join(words.slice(split)),6,mid+11,w-12,18,text_color)
+	else:
+		line(item,stock,6,mid+2,w-12,20,text_color)
