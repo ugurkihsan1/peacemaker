@@ -48,9 +48,8 @@ func _run() -> void:
 	await create_timer(0.15).timeout
 	check(game.main_menu.visible and not game.continue_button.disabled and frozen==g.s.run,"menu freezes the run")
 	game.start_button.pressed.emit()
-	check(game.restart_dialog.visible,"new game needs confirmation when saved")
-	game.restart_dialog.hide()
-	game.restart_dialog.confirmed.emit()
+	check(game.prompt.visible and game.prompt_cancel.visible,"new game needs confirmation when saved")
+	game.prompt_accept.pressed.emit()
 	game.cards[0].pressed.emit()
 	game.return_to_menu()
 	game.continue_button.pressed.emit()

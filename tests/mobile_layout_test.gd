@@ -15,35 +15,54 @@ func settle() -> void:
 	for i in range(4):
 		await process_frame
 
+func tap_at(point:Vector2) -> void:
+	for down in [true,false]:
+		var event=InputEventMouseButton.new()
+		event.button_index=MOUSE_BUTTON_LEFT
+		event.position=point
+		event.pressed=down
+		root.push_input(event,true)
+
+func logical_rect(node:Control) -> Rect2:
+	var transform=Transform2D.IDENTITY
+	var parent=node
+	while parent is Control and parent.get_parent() is Control:
+		transform=parent.get_transform()*transform
+		parent=parent.get_parent()
+	return transform*Rect2(Vector2.ZERO,node.size)
+
 func check_layout(game, caption:String) -> void:
 	var w=game.size.x
+	check(w>=game.size.y and w>=1279,caption+" — always landscape")
+	var frame=game.get_transform()*Rect2(Vector2.ZERO,game.size)
+	check(frame.position.length()<1 and frame.size.distance_to(Vector2(root.size))<1,caption+" — fills screen")
 	var h=game.size.y
-	var stage_rect=game.stage.get_global_rect()
-	var panel_rect=game.panel.get_global_rect()
-	var header_rect=game.header.get_global_rect()
+	var stage_rect=logical_rect(game.stage)
+	var panel_rect=logical_rect(game.panel)
+	var header_rect=logical_rect(game.header)
 	check(game.root.size.x<=w+1 and game.root.size.y<=h+1,caption+" — root fits")
 	if game.g.s.p=="sec":
 		check(stage_rect.size.y>=108 and stage_rect.end.y<=panel_rect.position.y+1,caption+" — intro visible")
-		check(game.cards.size()==10 and game.roster.columns==(5 if w>=1100 else 2),caption+" — roster fits screen orientation")
-		check(panel_rect.encloses(game.panel_body.get_child(-1).get_global_rect()),caption+" — departure button visible")
+		check(game.cards.size()==10 and game.roster.columns==5,caption+" — roster fits screen orientation")
+		check(panel_rect.encloses(logical_rect(game.panel_body.get_child(-1))),caption+" — departure button visible")
 	else:
 		check(stage_rect.end.x<=w+1 and stage_rect.end.y<=h+1 and stage_rect.size.y>=320,caption+" — camp visible")
 	for card in game.cards:
 		if game.g.s.p=="oyun":
 			check(card.get_parent().get_parent()==game.team_sheet,caption+" — card belongs to crew screen")
 			continue
-		check(panel_rect.encloses(card.get_global_rect()),caption+" — "+card.cdata.n+" visible without scrolling")
+		check(panel_rect.encloses(logical_rect(card)),caption+" — "+card.cdata.n+" visible without scrolling")
 	check(panel_rect.end.x<=w+1 and panel_rect.end.y<=h+1 and panel_rect.size.y>0,caption+" — panel fits")
 	if game.g.s.p=="oyun" and not game.cards.is_empty() and game.selected_id=="" and game.selected_room<0:
 		check(stage_rect.size.y>=h*0.60,caption+" — shelter gets most of the screen")
 		check(game.panel_body.size.y<=panel_rect.size.y,caption+" — overview fits without scrolling")
 	elif game.room_picker.visible:
 		var sheet=game.room_picker
-		check(game.get_global_rect().encloses(sheet.plate.get_global_rect()),caption+" — centered room fits")
+		check(logical_rect(game).encloses(logical_rect(sheet.plate)),caption+" — centered room fits")
 		for tile in sheet.options.get_children():
-			check(sheet.plate.get_global_rect().encloses(tile.get_global_rect()) and tile.size.y>=110,caption+" — touch tile fits")
+			check(logical_rect(sheet.plate).encloses(logical_rect(tile)) and tile.size.y>=110,caption+" — touch tile fits")
 	elif game.g.s.p=="oyun":
-		check(panel_rect.encloses(game.panel_body.get_child(-1).get_global_rect()),caption+" — event options visible")
+		check(panel_rect.encloses(logical_rect(game.panel_body.get_child(-1))),caption+" — event options visible")
 	elif game.cards.is_empty() or game.g.s.p!="oyun":
 		check(panel_rect.size.y>=260,caption+" — decision panel visible")
 	check(header_rect.end.x<=w+1,caption+" — HUD fits")
@@ -95,8 +114,10 @@ func _run() -> void:
 	var game=load("res://scenes/game/game.tscn").instantiate()
 	root.add_child(game)
 	await settle()
-	check(game.main_menu.visible and game.get_global_rect().encloses(game.menu_list.get_global_rect()),"main menu fits portrait")
-	game.start_button.pressed.emit()
+	check(game.main_menu.visible and logical_rect(game).encloses(logical_rect(game.menu_list)),"main menu fits rotated window")
+	var start_center=logical_rect(game.start_button).get_center()*0.75
+	tap_at(Vector2(540-start_center.y,start_center.x))
+	check(not game.main_menu.visible,"rotated start button responds at physical screen coordinates")
 	await settle()
 	check_layout(game,"540x960 selection")
 	for id in ["defne","kemal","zeynep","ferit","nilgun"]:
@@ -146,15 +167,19 @@ func _run() -> void:
 	for room in ["mutfak","kule","bahce","atolye","su","pantry","radio"]:
 		var texture=game.stage.texture_for("res://assets/rooms/%s.svg" % room)
 		check(texture!=null and texture.get_width()>=540,room+" has high-resolution art")
-	check(game.stage.size.y>=680 and game.head_bg.size.y<=115,"compact five-person camp")
+	check(game.stage.size.y>=580 and game.head_bg.size.y<=60,"compact five-person camp")
 	for item in game.speed_buttons:
 		check(item.size.y>=54 and item.position.x>=game.stage.size.x-65,"speed control at upper right")
 	check(game.team_arrow.position.x==8,"crew opens from upper left")
-	var stage_before=game.stage.get_global_rect()
+	var pause_center=logical_rect(game.speed_buttons[2]).get_center()*0.75
+	tap_at(Vector2(540-pause_center.y,pause_center.x))
+	check(g.speed==2,"rotated speed button accepts screen input")
+	g.speed=0
+	var stage_before=logical_rect(game.stage)
 	g.notify("Bahçe hazır")
 	game.update_hud()
 	await settle()
-	check(game.detail.text=="Bahçe hazır" and stage_before==game.stage.get_global_rect(),"short message preserves stage position")
+	check(game.detail.text=="Bahçe hazır" and stage_before==logical_rect(game.stage),"short message preserves stage position")
 	for value in [2,2,1,0]:
 		game.speed_buttons[value].pressed.emit()
 		check(g.speed==value,"choose speed %d directly" % value)
@@ -177,7 +202,7 @@ func _run() -> void:
 	await settle()
 	check_layout(game,"540x960 night controls")
 	check(game.molotov_button.visible and game.command_button.visible,"night actions available")
-	check(game.head_bg.size.y<=96 and game.head_bg.size.x<=540,"night toolbar fits compact height and width")
+	check(game.head_bg.size.y<=60 and game.head_bg.size.x<=game.size.x+1,"night toolbar fits compact height and width")
 	check(game.command_button.icon==game.DEFENSE_ICON and game.phase_icon.texture==game.NIGHT_ICON,"night and defense icons")
 	game.select_room(4)
 	await settle()
@@ -197,7 +222,7 @@ func _run() -> void:
 			var widest=0.0
 			for text in line.text.split("\n"):
 				widest=maxf(widest,line.get_theme_font("font").get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,line.get_theme_font_size("font_size")).x)
-			check(game.panel.get_global_rect().end.y<=game.size.y+1 and widest<=line.size.x,"camp bar holds "+line.text.replace("\n"," / "))
+			check(logical_rect(game.panel).end.y<=game.size.y+1 and widest<=line.size.x,"camp bar holds "+line.text.replace("\n"," / "))
 	g.s.repair.step=garage[0]
 	g.s.repair.found=garage[1]
 	g.s.med={"sargi":1,"agri":0}
@@ -207,11 +232,11 @@ func _run() -> void:
 	game.update_hud()
 	game.select_character("defne")
 	await settle()
-	check(game.stage.get_global_rect()==stage_before and not game.expanded,"selection keeps shelter fixed")
+	check(logical_rect(game.stage)==stage_before and not game.expanded,"selection keeps shelter fixed")
 	check(game.quick_actions.visible and not game.drawer_button.visible,"direct actions")
 	game.destinations.pressed.emit()
 	await settle()
-	check(game.stage.get_global_rect()==stage_before and not game.expanded and game.room_picker.visible,"centered tasks over fixed shelter")
+	check(logical_rect(game.stage)==stage_before and not game.expanded and game.room_picker.visible,"centered tasks over fixed shelter")
 	check_layout(game,"540x960 tasks")
 	var grid=game.room_picker.options
 	check(grid.get_child_count()>0 and game.drawer.offset_top==0,"room cards without a raised drawer")
@@ -236,11 +261,11 @@ func _run() -> void:
 	check_layout(game,"540x960 care")
 	game.room_picker.close.pressed.emit()
 	await settle()
-	check(game.stage.get_global_rect()==stage_before and not game.room_picker.visible,"close tasks")
+	check(logical_rect(game.stage)==stage_before and not game.room_picker.visible,"close tasks")
 	game.team_arrow.pressed.emit()
 	await settle()
 	check(game.team_panel.visible and not game.info_panel.visible,"arrow opens portraits")
-	check(game.get_global_rect().encloses(game.team_sheet.get_global_rect()),"portrait crew sheet fits")
+	check(logical_rect(game).encloses(logical_rect(game.team_sheet)),"portrait crew sheet fits")
 	check(game.cards[0].weapon_button.icon!=null,"starting axe is visible")
 	game.cards[0].weapon_button.pressed.emit()
 	await settle()
@@ -278,7 +303,7 @@ func _run() -> void:
 	for resolution in [Vector2i(1280,720),Vector2i(768,1024),Vector2i(540,960)]:
 		root.size=resolution
 		await settle()
-		check(game.get_global_rect().encloses(game.profile_sheet.get_global_rect()),"profile fits "+str(resolution))
+		check(logical_rect(game).encloses(logical_rect(game.profile_sheet)),"profile fits "+str(resolution))
 		check(game.profile_details.get_rect().end.y<=game.transfer_button.position.y,"profile text clears transfer button")
 		check(not game.profile_card.get_rect().intersects(game.profile_details.get_rect()),"portrait and stats are separate")
 	game.profile_arrows[1].pressed.emit()
@@ -300,7 +325,7 @@ func _run() -> void:
 	game.select_room(11)
 	await settle()
 	check_layout(game,"540x960 construction")
-	check(game.stage.get_global_rect()==stage_before and game.room_picker.visible and not game.drawer.visible,"construction keeps shelter fixed")
+	check(logical_rect(game.stage)==stage_before and game.room_picker.visible and not game.drawer.visible,"construction keeps shelter fixed")
 	game.clear_selection()
 	for id in ["can","yusuf","elif","riza"]:
 		g.s.team.append(g.make_person(id,200,4))
@@ -310,16 +335,16 @@ func _run() -> void:
 	check_layout(game,"nine-person camp")
 	game.team_arrow.pressed.emit()
 	await settle()
-	check(game.roster.columns==2 and game.cards.size()==9,"nine portraits on a narrow screen")
+	check(game.roster.columns==5 and game.cards.size()==9,"nine portraits in landscape")
 	for card in game.cards:
-		check(game.team_sheet.get_global_rect().encloses(card.get_global_rect()),"all crew cards fit")
+		check(logical_rect(game.team_sheet).encloses(logical_rect(card)),"all crew cards fit")
 	for resolution in [Vector2i(1280,720),Vector2i(768,1024),Vector2i(540,960)]:
 		root.size=resolution
 		await settle()
-		check(game.get_global_rect().encloses(game.team_sheet.get_global_rect()),"crew sheet fits "+str(resolution))
+		check(logical_rect(game).encloses(logical_rect(game.team_sheet)),"crew sheet fits "+str(resolution))
 		for card in game.cards:
-			check(game.team_sheet.get_global_rect().encloses(card.get_global_rect()),"crew card fits "+str(resolution))
-			check(card.get_global_rect().encloses(card.inspect_button.get_global_rect()) and card.inspect_button.size.y>=44,"inspect fits card")
+			check(logical_rect(game.team_sheet).encloses(logical_rect(card)),"crew card fits "+str(resolution))
+			check(logical_rect(card).encloses(logical_rect(card.inspect_button)) and card.inspect_button.size.y>=44,"inspect fits card")
 	game.team_close.pressed.emit()
 	g.talk(g.s.team[0],"Acıktım")
 	g.quiet_routine_speech()
@@ -340,7 +365,7 @@ func _run() -> void:
 		game.select_room(index)
 		await settle()
 		check(game.room_picker.heading.text==title and game.station_action.is_visible_in_tree(),title+" exposes fence controls")
-		check(game.stage.get_global_rect()==stage_before,title+" preserves camera")
+		check(logical_rect(game.stage)==stage_before,title+" preserves camera")
 		game.station_action.pressed.emit()
 		await settle()
 		check(game.team_panel.visible,title+" opens guard picker")
@@ -365,10 +390,10 @@ func _run() -> void:
 	game.update_hud()
 	await settle()
 	check_layout(game,"540x960 visitor")
-	check(game.stage.get_global_rect()==stage_before,"visitor keeps shelter fixed")
+	check(logical_rect(game.stage)==stage_before,"visitor keeps shelter fixed")
 	game.room_picker.options.get_child(0).pressed.emit()
 	await settle()
-	check(game.stage.get_global_rect()==stage_before,"questioning keeps shelter fixed")
+	check(logical_rect(game.stage)==stage_before,"questioning keeps shelter fixed")
 	game.room_picker.options.get_child(2).pressed.emit()
 	check(g.s.guest.is_empty() and not game.room_picker.visible,"turn away visitor")
 	g.gang_come()
@@ -376,7 +401,7 @@ func _run() -> void:
 	game.update_hud()
 	await settle()
 	check_layout(game,"540x960 gang")
-	check(game.stage.get_global_rect()==stage_before,"gang keeps shelter fixed")
+	check(logical_rect(game.stage)==stage_before,"gang keeps shelter fixed")
 	game.room_picker.options.get_child(-1).pressed.emit()
 	check(g.s.gang.is_empty() and not game.room_picker.visible,"refuse tribute")
 	check(not g.s.msg.t.contains("soldan") and not g.s.msg.t.contains("sağdan"),"raid direction stays unknown")

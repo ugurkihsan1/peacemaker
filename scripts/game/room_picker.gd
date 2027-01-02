@@ -125,10 +125,10 @@ func arrange() -> void:
 	if not visible:
 		return
 	var count=options.get_child_count()
-	var columns=mini(count,4 if size.x>=940 else 3 if size.x>=700 else 2)
+	var columns=mini(count,4)
 	if routes:
-		columns=mini(count,3 if size.x>=880 and count!=4 else 2)
-	if decision and size.x>=790:
+		columns=mini(count,3 if count!=4 else 2)
+	if decision:
 		columns=count
 	var rows=ceili(float(count)/maxi(1,columns))
 	var w=minf(size.x-36,720 if count==0 else maxf(480,columns*(376 if routes else 234)+28))
@@ -136,7 +136,7 @@ func arrange() -> void:
 	var banner=108
 	if decision:
 		w=minf(size.x-36,1020 if columns==4 else 868)
-		banner=338 if w<620 else 260
+		banner=260
 		h=minf(size.y-36,banner+rows*198+24)
 	place(plate,(size.x-w)/2,(size.y-h)/2,w,h)
 	plate.pivot_offset=plate.size/2
@@ -149,15 +149,11 @@ func arrange() -> void:
 			place(action,22,h-96,w-44,72)
 		return
 	if decision:
-		var portrait_size=100 if w<620 else 158
+		var portrait_size=158
 		var offset=portrait_size+44
 		place(visitor,22,22,portrait_size,portrait_size)
 		place(heading,offset,14,w-offset-18,50)
-		if w<620:
-			place(description,24,122,w-48,banner-205)
-			place(heading,offset,40,w-offset-18,54)
-		else:
-			place(description,offset,62,w-offset-18,banner-137)
+		place(description,offset,62,w-offset-18,banner-137)
 		place(detail,20,banner-75,w-40,66)
 	else:
 		place(detail,18,70,w-36,34)

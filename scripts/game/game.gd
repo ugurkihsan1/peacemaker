@@ -50,7 +50,11 @@ var mixer=preload("res://scripts/game/game_audio.gd").new()
 var fullscreen_buttons: Array[Button]=[]
 var intro_fullscreen: Button
 var fullscreen_active=false
-var fullscreen_help: AcceptDialog
+var prompt: ColorRect
+var prompt_title: Label
+var prompt_message: Label
+var prompt_cancel: Button
+var prompt_accept: Button
 var fullscreen_attempt=0
 var sound_panel: PanelContainer
 var sound_sliders={}
@@ -115,7 +119,6 @@ var garage_button: Button
 var repair_route: Control
 var detail: Label
 var help_dialog=preload("res://scripts/game/room_picker.gd").new()
-var restart_dialog: ConfirmationDialog
 var main_menu: Control
 var menu_list: VBoxContainer
 var continue_button: Button
@@ -138,6 +141,8 @@ var message_timer=0.0
 func _ready() -> void:
 	add_child(mixer)
 	mixer.setup($Music)
+	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	request_landscape()
 	g=GameState
 	var loaded=g.load_game()
 	build_interface()
@@ -183,8 +188,7 @@ func toggle_fullscreen() -> void:
 		show_fullscreen_help("Bu pencere tam ekrana geçemedi. Bağlantıyı doğrudan tarayıcıda açıp tekrar dene.")
 
 func show_fullscreen_help(message:String) -> void:
-	fullscreen_help.dialog_text=message
-	fullscreen_help.popup_centered_clamped(Vector2i(650,380),0.94)
+	show_prompt("Tam ekran",message)
 
 func sync_fullscreen() -> void:
 	fullscreen_active=DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN
@@ -242,15 +246,14 @@ func menu_action(caption:String,callback:Callable) -> Button:
 
 func layout_menu() -> void:
 	main_menu.queue_redraw()
-	var bounds=root.get_global_rect()
-	var portrait=size.y>size.x
+	var bounds=root.get_rect()
 	var width=clampf(size.x*0.29,318,430)
 	for item in menu_list.get_children():
 		if item is Button:
 			item.custom_minimum_size.y=clampf(size.y*0.112,64,86)
 	menu_list.size=Vector2(width,0)
-	var x=(size.x-width)/2 if portrait else size.x*0.068
-	var y=size.y*(0.235 if portrait else 0.39)
+	var x=size.x*0.068
+	var y=size.y*0.39
 	menu_list.position=Vector2(maxf(bounds.position.x+8,x),minf(y,bounds.end.y-menu_list.size.y-12))
 
 func show_main_menu(loaded:bool) -> void:
@@ -280,7 +283,7 @@ func request_new_game() -> void:
 	if continue_button.disabled:
 		start_new_game()
 	else:
-		restart_dialog.popup_centered_clamped(Vector2i(480,210),0.94)
+		show_prompt("Yeni oyun","Yeni ekiple sığınağa girdiğinde mevcut kaydın değişecek. Ekip seçimine geçilsin mi?",true)
 
 func start_new_game() -> void:
 	keep_previous=not continue_button.disabled
@@ -612,20 +615,6 @@ func build_interface() -> void:
 	panel_body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	panel_body.minimum_size_changed.connect(fit_drawer)
 	root.resized.connect(fit_drawer)
-	fullscreen_help=AcceptDialog.new()
-	fullscreen_help.title="Tam ekran"
-	fullscreen_help.dialog_autowrap=true
-	fullscreen_help.get_label().add_theme_font_size_override("font_size",22)
-	fullscreen_help.get_ok_button().text="Tamam"
-	add_child(fullscreen_help)
-	restart_dialog=ConfirmationDialog.new()
-	restart_dialog.title="Yeni oyun"
-	restart_dialog.dialog_autowrap=true
-	restart_dialog.dialog_text="Yeni ekiple sığınağa girdiğinde mevcut kaydın değişecek. Ekip seçimine geçilsin mi?"
-	restart_dialog.get_cancel_button().text="Vazgeç"
-	restart_dialog.get_ok_button().text="Yeni oyun"
-	restart_dialog.confirmed.connect(start_new_game)
-	add_child(restart_dialog)
 	add_child(room_picker)
 	room_picker.dismissed.connect(dismiss_room)
 	touch_feedback(room_picker.close)
@@ -634,8 +623,48 @@ func build_interface() -> void:
 	help_dialog.dismissed.connect(help_dialog.hide)
 	touch_feedback(help_dialog.close)
 	build_sound_panel()
-	resized.connect(update_safe_area)
-	update_safe_area()
+	build_prompt()
+	get_viewport().size_changed.connect(fit_landscape)
+	fit_landscape()
+
+func build_prompt() -> void:
+	prompt=ColorRect.new()
+	prompt.color=Color("#091210d9")
+	add_child(prompt)
+	prompt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center=CenterContainer.new()
+	prompt.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var plate=PanelContainer.new()
+	var skin=style(PANEL,16)
+	skin.set_content_margin_all(24)
+	plate.add_theme_stylebox_override("panel",skin)
+	plate.custom_minimum_size.x=650
+	center.add_child(plate)
+	var body=vbox(plate,18)
+	prompt_title=label(body,"",30)
+	prompt_message=label(body,"",22)
+	var actions=hbox(body,12)
+	prompt_cancel=flex_button(actions,"Vazgeç",prompt.hide)
+	prompt_accept=flex_button(actions,"Tamam",accept_prompt,true,HOT)
+	prompt.hide()
+
+func show_prompt(title:String,message:String,restart:bool=false) -> void:
+	prompt_title.text=title
+	prompt_message.text=message
+	prompt_cancel.visible=restart
+	prompt_accept.text="Yeni oyun" if restart else "Tamam"
+	prompt.show()
+	if restart:
+		prompt_cancel.grab_focus()
+	else:
+		prompt_accept.grab_focus()
+
+func accept_prompt() -> void:
+	prompt.hide()
+	if prompt_cancel.visible:
+		start_new_game()
+
 
 func build_sound_panel() -> void:
 	sound_panel=PanelContainer.new()
@@ -703,6 +732,10 @@ func toggle_sound() -> void:
 func _input(event: InputEvent) -> void:
 	if not is_instance_valid(sound_panel):
 		return
+	if prompt.visible and event.is_action_pressed("ui_cancel"):
+		prompt.hide()
+		get_viewport().set_input_as_handled()
+		return
 	if info_panel.visible and event.is_action_pressed("ui_cancel"):
 		return_to_crew()
 		get_viewport().set_input_as_handled()
@@ -720,7 +753,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if not sound_panel.visible:
-		if not main_menu.visible and event.is_action_pressed("ui_cancel") and not fullscreen_help.visible and not help_dialog.visible and not restart_dialog.visible:
+		if not main_menu.visible and event.is_action_pressed("ui_cancel") and not prompt.visible and not help_dialog.visible:
 			return_to_menu()
 			get_viewport().set_input_as_handled()
 		return
@@ -728,42 +761,52 @@ func _input(event: InputEvent) -> void:
 		sound_panel.hide()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed:
-		if not sound_panel.get_global_rect().has_point(event.position):
+		if not sound_panel.get_rect().has_point(get_global_transform().affine_inverse()*event.position):
 			sound_panel.hide()
 			get_viewport().set_input_as_handled()
 
-func update_safe_area() -> void:
-	sound_panel.hide()
-	# Device safe-area dimensions are in physical pixels; convert to logical canvas units.
+func fit_landscape() -> void:
+	var viewport_size=get_viewport_rect().size
+	if viewport_size.x<=0 or viewport_size.y<=0:
+		return
+	var sideways=viewport_size.y>viewport_size.x
+	var extent=Vector2(viewport_size.y,viewport_size.x) if sideways else viewport_size
+	var zoom=minf(extent.x/1280.0,extent.y/720.0)
+	rotation=PI/2 if sideways else 0.0
+	scale=Vector2.ONE*zoom
+	size=extent/zoom
+	position=Vector2(viewport_size.x,0) if sideways else Vector2.ZERO
 	var padding=Vector4.ZERO
 	if OS.has_feature("mobile"):
 		var screen=DisplayServer.get_display_safe_area()
 		var pixels=Vector2(DisplayServer.window_get_size())
-		if screen.size.x>0 and screen.size.y>0 and pixels.x>0 and pixels.y>0:
-			var ratio=size/pixels
-			padding=Vector4(maxf(0,screen.position.x)*ratio.x,maxf(0,screen.position.y)*ratio.y,maxf(0,pixels.x-screen.end.x)*ratio.x,maxf(0,pixels.y-screen.end.y)*ratio.y)
+		if screen.has_area() and pixels.x>0 and pixels.y>0:
+			var ratio=viewport_size/pixels/zoom
+			var first=Vector2(screen.position).max(Vector2.ZERO)*ratio
+			var last=(pixels-Vector2(screen.end)).max(Vector2.ZERO)*ratio
+			padding=Vector4(first.y,last.x,last.y,first.x) if sideways else Vector4(first.x,first.y,last.x,last.y)
 	root.offset_left=padding.x
 	root.offset_top=padding.y
 	root.offset_right=-padding.z
 	root.offset_bottom=-padding.w
 	layout_menu()
-	toolbar.vertical=root.size.x<1100
-	time_label.add_theme_font_size_override("font_size",19 if root.size.x<620 else 23)
-	if is_instance_valid(repair_route):
-		repair_route.visible=root.size.x>=1040
-	if is_instance_valid(panel_body):
-		if g.s.p=="sec":
-			if is_instance_valid(roster):
-				roster.columns=selection_columns()
-			panel_slot.custom_minimum_size.y=selection_height()
+	if sound_panel.visible:
+		sound_panel.position=(size-sound_panel.size)/2
 
-func selection_columns() -> int:
-	return 5 if root.size.x>=1100 else 4 if root.size.x>=880 else 2
-
-func selection_height() -> float:
-	if selection_columns()>=4:
-		return 426 if selection_columns()==5 else 536
-	return clampf(roundf(root.size.y*0.79),750,812)
+func request_landscape() -> void:
+	if not OS.has_feature("web"):
+		return
+	JavaScriptBridge.eval("""
+		(() => {
+			const orientation = window.screen.orientation;
+			if (!orientation?.lock || !navigator.maxTouchPoints) return;
+			const lock = () => orientation.lock('landscape').catch(() => {});
+			lock();
+			document.addEventListener('fullscreenchange', () => {
+				if (document.fullscreenElement) lock();
+			});
+		})();
+	""",true)
 
 func show_help(page:int=0) -> void:
 	help_dialog.reset()
@@ -901,7 +944,7 @@ func add_card(parent:Node,id:String,mode:String,on:bool,callback:Callable) -> vo
 
 func card_grid(count:int) -> GridContainer:
 	roster=GridContainer.new()
-	roster.columns=selection_columns() if g.s.p=="sec" else clampi(count if count<=5 else ceili(count/2.0),1,5)
+	roster.columns=5 if g.s.p=="sec" else clampi(count if count<=5 else ceili(count/2.0),1,5)
 	var gap=3 if g.s.p=="goc" else 10
 	roster.add_theme_constant_override("h_separation",gap)
 	roster.add_theme_constant_override("v_separation",gap)
@@ -1046,9 +1089,8 @@ func build_profile() -> void:
 	root.resized.connect(arrange_profile)
 
 func arrange_profile() -> void:
-	var wide=root.size.x>=820
-	var width=minf(root.size.x-32,960 if wide else 600)
-	var height=minf(root.size.y-32,562 if wide else 828)
+	var width=minf(root.size.x-32,960)
+	var height=minf(root.size.y-32,562)
 	profile_sheet.size=Vector2(width,height)
 	profile_sheet.position=root.position+((root.size-profile_sheet.size)/2).floor()
 	profile_sheet.pivot_offset=profile_sheet.size/2
@@ -1057,7 +1099,7 @@ func arrange_profile() -> void:
 	profile_close.position=Vector2(width-128,10)
 	profile_close.size=Vector2(112,54)
 	profile_card.position=Vector2(16,76)
-	profile_card.size=Vector2(ceilf(width*0.34),height-94) if wide else Vector2(width-32,minf(286,height*0.34))
+	profile_card.size=Vector2(ceilf(width*0.34),height-94)
 	var w=profile_card.size.x
 	var h=profile_card.size.y
 	var face=minf(w-112,h-126)
@@ -1073,8 +1115,8 @@ func arrange_profile() -> void:
 	for i in range(2):
 		profile_arrows[i].position=Vector2(8 if i==0 else w-62,profile_face.position.y+face/2-27)
 		profile_arrows[i].size=Vector2(54,54)
-	var left=w+44 if wide else 24.0
-	profile_details.position=Vector2(left,88 if wide else h+94)
+	var left=w+44
+	profile_details.position=Vector2(left,88)
 	profile_details.size=Vector2(width-left-24,0)
 	transfer_button.position=Vector2(left,height-74)
 	transfer_button.size=Vector2(width-left-24,56)
@@ -1138,7 +1180,7 @@ func arrange_team() -> void:
 		return
 	var count=cards.size()
 	var available=root.size-Vector2(32,32)
-	var columns=mini(count,5 if available.x>=1000 else 4 if available.x>=780 else 3 if available.x>=570 else 2)
+	var columns=mini(count,5)
 	if count==6 and columns>3:
 		columns=3
 	var rows=ceili(float(count)/columns)
@@ -1266,7 +1308,7 @@ func layout_panel() -> void:
 	var has_selection=camp and (selected_id!="" or selected_room>=0)
 	panel_slot.size_flags_vertical=Control.SIZE_FILL if g.s.p in ["oyun","son"] else Control.SIZE_EXPAND_FILL
 	panel_body.add_theme_constant_override("separation",6 if camp else 10)
-	stage.size_flags_stretch_ratio=0.80 if selecting else 0.75 if g.s.p=="goc" else 1.25
+	stage.size_flags_stretch_ratio=0.80 if selecting else 1.0 if g.s.p=="goc" else 1.25
 	panel.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED if camp else ScrollContainer.SCROLL_MODE_AUTO
 	team_arrow.visible=camp and not g.s.team.is_empty()
 	if not team_arrow.visible:
@@ -1279,7 +1321,7 @@ func layout_panel() -> void:
 	caring.set_pressed_no_signal(task_page=="care")
 	drawer.offset_top=0
 	if g.s.p not in ["oyun","son"]:
-		panel_slot.custom_minimum_size.y=selection_height() if selecting else 280
+		panel_slot.custom_minimum_size.y=426 if selecting else 280
 		return
 	# The drawer overlaps the stage without changing its size or camera transform.
 	panel_slot.custom_minimum_size.y=72
@@ -1457,8 +1499,6 @@ func render_team() -> void:
 		camp_mark.texture=preload("res://assets/hud/camp.svg")
 		camp_mark.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		summary.add_child(camp_mark)
-		var narrow=root.size.x<700
-		camp_mark.visible=not narrow
 		if g.garage_active():
 			garage_button=bar_button(summary,"Garaj",146,select_room.bind(g.GARAGE),TASK_ICONS.garaj)
 			garage_button.draw.connect(draw_repair_meter)
@@ -1471,12 +1511,10 @@ func render_team() -> void:
 		if g.garage_active():
 			repair_route=Control.new()
 			repair_route.custom_minimum_size.x=420
-			repair_route.visible=root.size.x>=1040
 			repair_route.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			repair_route.draw.connect(draw_repair_route)
 			summary.add_child(repair_route)
 		summary_people=label(summary,"",19,DIM)
-		summary_people.visible=not narrow
 		summary_people.autowrap_mode=TextServer.AUTOWRAP_OFF
 		summary_people.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	elif selected_room>=0:
@@ -1529,7 +1567,7 @@ func stock_text() -> String:
 	for item in [[s.med.sargi,"sargı"],[s.med.agri,"ağrı kesici"]]:
 		if item[0]>0:
 			parts.append("%d %s" % item)
-	return (g.garage_status(root.size.x<700) if g.garage_active() else g.pl().n)+("\n"+" · ".join(parts) if parts else "")
+	return (g.garage_status(false) if g.garage_active() else g.pl().n)+("\n"+" · ".join(parts) if parts else "")
 
 ## Name and part, what is left there, then the price of going.
 func add_place(x:Dictionary,id:String) -> void:
@@ -1903,7 +1941,7 @@ func update_hud() -> void:
 		if is_instance_valid(garage_button):
 			garage_button.text="Yola çık" if g.road_ready() else "Garaj %d/4" % s.repair.step
 			garage_button.queue_redraw()
-			repair_route.visible=root.size.x>=1040 and not inline_notice
+			repair_route.visible=not inline_notice
 			repair_route.queue_redraw()
 		detail.add_theme_color_override("font_color",color if inline_notice else INK)
 	status_bg.visible=notice and not inline_notice
@@ -1915,7 +1953,7 @@ func _process(delta:float) -> void:
 	if main_menu.visible:
 		return
 	var s=g.s
-	if s.p=="oyun" and s.guest.is_empty() and s.gang.is_empty() and not fullscreen_help.visible and not help_dialog.visible and not restart_dialog.visible and not choosing_place() and s.td[0]:
+	if s.p=="oyun" and s.guest.is_empty() and s.gang.is_empty() and not prompt.visible and not help_dialog.visible and not choosing_place() and s.td[0]:
 		var dt=minf(delta,0.06)*(0.75 if selected_id!="" or stage.dragging else 0.22 if selected_room>=0 else 1.0)
 		for i in range(int(g.speed)):
 			var previous=s.run
