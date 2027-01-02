@@ -13,6 +13,9 @@ var action:Button
 var illustration=TextureRect.new()
 var intro:Tween
 var routes=false
+var decision=false
+var visitor=TextureRect.new()
+var description=Label.new()
 
 func surface(fill:Color,radius:int,depth:int=0) -> StyleBoxFlat:
 	var box=StyleBoxFlat.new()
@@ -32,7 +35,7 @@ func _ready() -> void:
 	skin.shadow_size=18
 	skin.shadow_color=Color("#080b0a77")
 	plate.add_theme_stylebox_override("panel",skin)
-	for child in [heading,close,detail,options,illustration]:
+	for child in [heading,close,detail,options,illustration,visitor,description]:
 		plate.add_child(child)
 	heading.add_theme_font_override("font",get_theme_font("font","Title"))
 	heading.add_theme_font_size_override("font_size",34)
@@ -52,14 +55,31 @@ func _ready() -> void:
 	detail.add_theme_font_size_override("font_size",22)
 	illustration.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	illustration.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	visitor.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	visitor.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	visitor.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	description.add_theme_font_size_override("font_size",21)
+	description.add_theme_color_override("font_color",INK)
+	description.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	description.add_theme_constant_override("line_spacing",3)
+	visitor.hide()
+	description.hide()
 	resized.connect(arrange)
 
 func _gui_input(event:InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
 		accept_event()
-		dismissed.emit()
+		if not decision:
+			dismissed.emit()
 
 func reset() -> void:
+	decision=false
+	visitor.hide()
+	description.hide()
+	description.tooltip_text=""
+	description.text=""
+	close.show()
 	if intro:
 		intro.kill()
 	for child in options.get_children():
@@ -71,6 +91,16 @@ func reset() -> void:
 	action=null
 	detail.text=""
 	hide()
+
+func present_decision(title:String,portrait:Texture2D,info:String,message:String,animate:bool) -> void:
+	decision=true
+	close.hide()
+	visitor.texture=portrait
+	visitor.show()
+	description.show()
+	present(title,null,animate)
+	description.text=info
+	detail.text=message
 
 func present(title:String,art:Texture2D,animate:bool,show_routes:bool=false) -> void:
 	routes=show_routes
@@ -98,9 +128,16 @@ func arrange() -> void:
 	var columns=mini(count,4 if size.x>=940 else 3 if size.x>=700 else 2)
 	if routes:
 		columns=mini(count,3 if size.x>=880 and count!=4 else 2)
+	if decision and size.x>=790:
+		columns=count
 	var rows=ceili(float(count)/maxi(1,columns))
 	var w=minf(size.x-36,720 if count==0 else maxf(480,columns*(376 if routes else 234)+28))
 	var h=minf(size.y-36,440 if count==0 else 116+rows*(187 if routes else 202))
+	var banner=108
+	if decision:
+		w=minf(size.x-36,1020 if columns==4 else 868)
+		banner=338 if w<620 else 260
+		h=minf(size.y-36,banner+rows*198+24)
 	place(plate,(size.x-w)/2,(size.y-h)/2,w,h)
 	plate.pivot_offset=plate.size/2
 	place(heading,26,12,w-126,62)
@@ -111,8 +148,20 @@ func arrange() -> void:
 		if action:
 			place(action,22,h-96,w-44,72)
 		return
-	place(detail,18,70,w-36,34)
-	place(options,20,108,w-40,h-130)
+	if decision:
+		var portrait_size=100 if w<620 else 158
+		var offset=portrait_size+44
+		place(visitor,22,22,portrait_size,portrait_size)
+		place(heading,offset,14,w-offset-18,50)
+		if w<620:
+			place(description,24,122,w-48,banner-205)
+			place(heading,offset,40,w-offset-18,54)
+		else:
+			place(description,offset,62,w-offset-18,banner-137)
+		place(detail,20,banner-75,w-40,66)
+	else:
+		place(detail,18,70,w-36,34)
+	place(options,20,banner,w-40,h-banner-22)
 	var width=(options.size.x+14)/columns-14
 	var height=(options.size.y+14)/rows-14
 	for i in range(count):
