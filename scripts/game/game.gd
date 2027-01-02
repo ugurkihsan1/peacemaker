@@ -796,7 +796,7 @@ func _input(event: InputEvent) -> void:
 		help_dialog.hide()
 		get_viewport().set_input_as_handled()
 		return
-	if room_picker.visible and event.is_action_pressed("ui_cancel"):
+	if room_picker.visible and not room_picker.decision and event.is_action_pressed("ui_cancel"):
 		dismiss_room()
 		get_viewport().set_input_as_handled()
 		return
@@ -1203,7 +1203,7 @@ func layout_panel() -> void:
 		close_team()
 	quick_actions.visible=has_selection and selected_room<0 and g.free_person(g.person(selected_id)) and not weapon_transfer
 	drawer_button.visible=has_selection and selected_room<0 and not quick_actions.visible and not weapon_transfer
-	drawer.visible=not camp or selected_room<0
+	drawer.visible=not room_picker.decision and (not camp or selected_room<0)
 	destinations.set_pressed_no_signal(task_page=="rooms")
 	scouting.set_pressed_no_signal(task_page=="scout")
 	caring.set_pressed_no_signal(task_page=="care")
@@ -1213,6 +1213,8 @@ func layout_panel() -> void:
 		return
 	# The drawer overlaps the stage without changing its size or camera transform.
 	panel_slot.custom_minimum_size.y=72
+	if room_picker.decision:
+		return
 	if not camp:
 		panel.scroll_vertical=0
 		fit_drawer()
@@ -1225,7 +1227,7 @@ func layout_panel() -> void:
 	fit_drawer()
 
 func fit_drawer() -> void:
-	if g.s.p in ["oyun","son"] and not is_instance_valid(roster):
+	if g.s.p=="son" and not is_instance_valid(roster):
 		var height=panel_body.get_combined_minimum_size().y+16
 		drawer.offset_top=-clampf(height-72,0,root.size.y*0.5)
 		return
@@ -1265,6 +1267,8 @@ func refresh_panel() -> void:
 	if intro_fullscreen:
 		intro_fullscreen.visible=selecting
 	stage.custom_minimum_size.y=108 if selecting else 170 if s.p=="goc" else 340
+	if s.p=="oyun" and (not s.guest.is_empty() or not s.gang.is_empty()):
+		sound_panel.hide()
 	if s.p=="oyun" and not s.guest.is_empty():
 		clear_selection()
 		render_guest()
@@ -1678,65 +1682,59 @@ func update_detail() -> void:
 		detail.text=stock_text()
 		summary_people.text="%d kişi" % g.home().size()
 
+enum DoorIcon { QUESTION, ENTER, LEAVE, FOOD, JEWEL, TALK, REFUSE }
+
+func door_choice(index:DoorIcon,title:String,subtitle:String,accent:Color,command:Callable,enabled:bool=true) -> void:
+	var art=AtlasTexture.new()
+	art.atlas=preload("res://assets/hud/door_choices.svg")
+	var width=art.atlas.get_width()/float(DoorIcon.size())
+	art.region=Rect2(index*width,0,width,art.atlas.get_height())
+	art.filter_clip=true
+	task_choice(art,title,subtitle,accent,command,enabled)
+
 func render_guest() -> void:
-	var s=g.s
-	var guest=s.guest
+	var guest=g.s.guest
 	var c=g.character(guest.id)
-	var row=hbox(panel_body,14)
-	var portrait=TextureRect.new()
-	portrait.texture=stage.portrait_for(guest.id)
-	portrait.custom_minimum_size=Vector2(88,130)
-	portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	row.add_child(portrait)
-	var text=vbox(row,4)
-	text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	label(text,"%s kapıda" % c.n,25)
-	label(text,"%s  ·  İkna %d   Hız %d   Güç %d\n%s" % [c.j,c.i,c.h,c.g,g.data.TRAIT[g.archetype(c.id)]],16,DIM)
+	var lines=["%s   ·   İkna %d   Hız %d   Güç %d" % [c.j,c.i,c.h,c.g],g.data.TRAIT[g.archetype(c.id)]]
 	if guest.hurt:
-		label(text,"Ağır yaralı ve aç.",16,Color("#ea8b70"))
+		lines.append("Ağır yaralı ve aç.")
 	var ties=[]
 	var history=[]
-	for x in s.team:
-		var r=g.rel(guest.id,x.id)
-		if r:
-			var name=g.person_name(x.id)
-			ties.append(("+ " if r>0 else "− ")+name)
-			history.append(name+" · "+g.why(guest.id,x.id))
+	for x in g.s.team:
+		var relation=g.rel(guest.id,x.id)
+		if relation:
+			var person=g.person_name(x.id)
+			ties.append(("+ " if relation>0 else "− ")+person)
+			history.append(person+" · "+g.why(guest.id,x.id))
 	if not ties.is_empty():
-		var relations=label(text,"    ".join(ties),17,DIM)
-		relations.tooltip_text="\n".join(history)
-		relations.mouse_filter=Control.MOUSE_FILTER_PASS
-	label(text,g.data.SECRET[guest.sec] if guest.ask==2 else "Kaçamak konuştu." if guest.ask else guest.clue,17,SUN)
-	var buttons=hbox(panel_body)
-	if guest.ask==0:
-		flex_button(buttons,"Sorgula",func():g.ask_guest();save_and_refresh())
-	flex_button(buttons,"İçeri al",func():g.answer_guest(true);save_and_refresh(),true,Color("#4a5946"))
-	flex_button(buttons,"Geri çevir",func():g.answer_guest(false);save_and_refresh(),true,Color("#723e32"))
+		lines.append("    ".join(ties))
+	var clue=g.data.SECRET[guest.sec] if guest.ask==2 else "Kaçamak konuştu." if guest.ask else guest.clue
+	var questioned=guest.ask!=0
+	door_choice(DoorIcon.QUESTION,"Sorgulandı" if questioned else "Sorgula","Yanıt alındı" if questioned else "%%%d başarı" % roundi(100*g.ask_odds()),HOT,g.ask_guest,not questioned)
+	door_choice(DoorIcon.ENTER,"İçeri al","Ekibe katılsın",Color("#abc589"),g.answer_guest.bind(true))
+	door_choice(DoorIcon.LEAVE,"Geri çevir","Kapıyı kapat",Color("#ec9875"),g.answer_guest.bind(false))
+	room_picker.present_decision("%s kapıda" % c.n,stage.portrait_for(guest.id),"\n".join(lines),clue,not questioned)
+	room_picker.description.tooltip_text="\n".join(history)
 
 func render_gang() -> void:
 	var s=g.s
 	var gang=s.gang
-	var row=hbox(panel_body,14)
-	var portrait=TextureRect.new()
-	portrait.texture=stage.texture_for("res://assets/characters/raider.svg")
-	portrait.custom_minimum_size=Vector2(76,120)
-	portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	row.add_child(portrait)
-	var content=vbox(row,4)
-	content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	label(content,"Çete kapıda",25)
-	label(content,"“%d yemek istiyoruz.”" % gang.y,19)
+	var info="“%d yemek istiyoruz.”" % gang.y
 	if gang.old!="":
-		label(content,"%s de aralarında." % g.person_name(gang.old),16,Color("#ea8b70"))
-	var choices=hbox(panel_body,8)
-	flex_button(choices,"Öde",func():g.gang_decision("ode");save_and_refresh(),s.y>=gang.y)
+		info+="\nAralarında %s var." % g.person_name(gang.old)
+	var stock="Erzak  ·  %d yemek" % floori(s.y)
+	if s.jewel>0:
+		stock+="   ·   %d mücevher" % s.jewel
+	door_choice(DoorIcon.FOOD,"Yemek ver","%d yemek" % gang.y,Color("#abc589"),g.gang_decision.bind("ode"),s.y>=gang.y)
 	if s.jewel>0:
 		var price=g.jewel_tribute()
-		flex_button(choices,"%d mücevher" % price.jewel+(" + %d yemek" % price.y if price.y>0 else ""),func():g.gang_decision("mucevher");save_and_refresh(),s.y>=price.y)
-	flex_button(choices,"Pazarlık et",func():g.gang_decision("ikna");save_and_refresh())
-	flex_button(choices,"Reddet",func():g.gang_decision("red");save_and_refresh(),true,Color("#723e32"))
+		var payment="%d mücevher" % price.jewel
+		if price.y>0:
+			payment+=" + %d yemek" % price.y
+		door_choice(DoorIcon.JEWEL,"Mücevher ver",payment,Color("#93c6cd"),g.gang_decision.bind("mucevher"),s.y>=price.y)
+	door_choice(DoorIcon.TALK,"Pazarlık et","%%%d başarı" % roundi(100*g.talk_odds()),HOT,g.gang_decision.bind("ikna"))
+	door_choice(DoorIcon.REFUSE,"Reddet","Ödeme yapma",Color("#ec9875"),g.gang_decision.bind("red"))
+	room_picker.present_decision("Çete kapıda",preload("res://assets/characters/raider_portrait.svg"),info,stock,true)
 
 func render_migration() -> void:
 	var s=g.s

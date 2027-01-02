@@ -105,18 +105,26 @@ func _run() -> void:
 	g.guest_come()
 	game.refresh_panel()
 	await process_frame
-	check(game.cards.is_empty(),"guest choice replaces regular panel")
-	g.ask_guest()
-	game.refresh_panel()
-	g.answer_guest(true)
-	game.refresh_panel()
+	var picker=game.room_picker
+	check(picker.decision and picker.visible and not game.drawer.visible and not picker.close.visible,"guest decision stays centered")
+	var choices=picker.options
+	check(choices.get_child_count()==3,"question, admit and decline")
+	choices.get_child(0).pressed.emit()
+	check(choices.get_child(0).disabled and g.s.guest.ask>0 and picker.visible,"question once without shifting choices")
+	choices.get_child(1).pressed.emit()
+	check(not picker.visible and not picker.decision,"guest decision closes after admission")
 	await process_frame
 	check(game.cards.size()==6,"new guest appears in team UI")
 	g.gang_come()
 	game.refresh_panel()
 	await process_frame
-	check(game.cards.is_empty(),"gang choices replace regular panel")
-	g.gang_decision("red")
+	check(picker.decision and picker.visible and not game.drawer.visible and choices.get_child_count()==3,"gang choices replace regular panel")
+	g.s.jewel=1
+	g.s.y=g.s.gang.y-3
+	game.refresh_panel()
+	check(choices.get_child_count()==4 and choices.get_child(0).disabled and not choices.get_child(1).disabled,"mixed tribute is affordable without full food")
+	choices.get_child(1).pressed.emit()
+	check(g.s.gang.is_empty() and g.s.jewel==0 and g.s.y==0 and not picker.visible,"one mixed payment returns to the shelter")
 	g.s.y=30.0
 	g.s.s=30.0
 	g.s.m=40.0

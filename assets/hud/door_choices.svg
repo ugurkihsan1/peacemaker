@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1344" height="144" viewBox="0 0 672 72" stroke-linejoin="round" stroke-linecap="round">
+  <!-- Question, welcome, turn away, provisions, jewel, bargain, refuse. -->
+  <g transform="translate(0 0)">
+    <path fill="#b07742" d="M15 17h66v37H43L26 65V54H15z"/>
+    <path fill="#f9dfac" d="M13 18q0-9 9-9h52q9 0 9 9v22q0 9-9 9H42L26 60V49h-4q-9 0-9-9z"/>
+    <path d="M39 24c0-11 19-11 19-1 0 7-10 6-10 11" stroke="#623d2c" stroke-width="6" fill="none"/>
+    <circle cx="48" cy="42" r="3" fill="#623d2c"/>
+  </g>
+  <g transform="translate(96 0)">
+    <path fill="#e6c18e" d="M23 63V7h47v56H23z"/><path fill="#2a5147" d="M30 14h33v49H30z"/>
+    <path fill="#ba7443" d="M61 14l21 9v44l-21-5z"/><circle cx="76" cy="44" r="3" fill="#ffda81"/>
+    <path d="M11 38h39m-13-13 13 13-13 13" fill="none" stroke="#b6edab" stroke-width="8"/>
+  </g>
+  <g transform="translate(192 0)">
+    <path fill="#794438" d="M35 9h44v55H35z"/><path fill="#c57950" d="M39 12h37v49H39z"/>
+    <path fill="#8d5038" d="M44 17h27v18H44zm0 25h27v14H44z"/><circle cx="70" cy="39" r="3" fill="#ffdd87"/>
+    <path d="M49 37H12m13-13L12 37l13 13" fill="none" stroke="#ffb797" stroke-width="8"/>
+  </g>
+  <g transform="translate(288 0)">
+    <rect x="19" y="12" width="36" height="48" rx="5" fill="#b3c0ad"/><path fill="#bd5e3e" d="M19 20h36v31H19z"/>
+    <path stroke="#e4e1c9" stroke-width="4" d="M18 13h38M18 58h38"/><circle fill="#ffe1a3" cx="37" cy="35" r="9"/>
+    <path fill="#bc793f" d="M46 44Q56 8 76 21Q94 35 69 57Q50 72 46 56Z"/>
+    <path fill="#f1be68" d="M45 47Q56 11 76 21Q89 30 67 51Q45 68 45 47Z"/>
+    <path stroke="#a96638" stroke-width="4" d="M58 26l9 6M51 36l8 6"/>
+  </g>
+  <g transform="translate(384 0)">
+    <path fill="#65c9cb" d="M12 30l15-18h42l15 18-36 34z"/><path fill="#357c97" d="M12 30h72L48 64Z"/>
+    <path fill="#a5eeee" d="M31 30l17-18 17 18z"/><path fill="#62bdc9" d="M31 30h34L48 64Z"/>
+    <path fill="#e6ffff" d="M27 12h21L31 30z"/><path fill="#ffde88" d="M74 3l2 8 8 2-8 2-2 8-2-8-8-2 8-2z"/>
+  </g>
+  <g transform="translate(480 0)">
+    <path fill="#c48e4b" d="M12 10h53v34H34L22 54V44H12z"/>
+    <path fill="#f5d993" d="M12 8h53v31H33L22 48v-9H12z"/>
+    <path stroke="#674c3a" stroke-width="4" d="M20 18h30M20 27h14"/>
+    <path fill="#80c2ad" d="M39 26h46v31H74v10L62 57H39z"/>
+    <path stroke="#244d48" stroke-width="5" d="M51 42l7 6 13-13" fill="none"/>
+  </g>
+  <g transform="translate(576 0)">
+    <path fill="#cca586" d="M48 5l30 10-4 27Q70 56 48 67Q26 56 22 42L18 15Z"/>
+    <path fill="#9c4738" d="M48 12l23 8-3 20Q64 51 48 60Q32 51 28 40L25 20Z"/>
+    <path stroke="#ffe4bd" stroke-width="7" d="M38 25l20 20m0-20L38 45"/>
+  </g>
+</svg>
