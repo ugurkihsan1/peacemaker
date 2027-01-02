@@ -343,6 +343,32 @@ func _run() -> void:
 	game.room_picker.options.get_child(-1).pressed.emit()
 	check(g.s.gang.is_empty() and not game.room_picker.visible,"refuse tribute")
 	check(not g.s.msg.t.contains("soldan") and not g.s.msg.t.contains("sağdan"),"raid direction stays unknown")
+	g.s.rooms[0].t="yatak"
+	g.s.night=false
+	g.s.t=g.DAY-g.DUSK
+	g.s.planned=-1
+	var full=g.s.team.size()
+	while g.s.team.size()<9:
+		g.s.team.append(g.make_person(g.data.C[g.s.team.size()].id+"",150.0,4))
+	check(g.open_plan(),"evening plan opens")
+	for resolution in [Vector2i(1280,720),Vector2i(540,960)]:
+		root.size=resolution
+		game.refresh_panel()
+		await settle()
+		var plan=game.night_plan
+		check(plan.visible and plan.rows.size()==9 and game.get_global_rect().encloses(plan.plate.get_global_rect()),"%s night plan fits" % resolution)
+		for row in plan.rows:
+			check(plan.plate.get_global_rect().encloses(row.get_global_rect()),"night plan row fits")
+			for i in range(3):
+				var choice=row.get_child(3+i)
+				check(row.get_global_rect().encloses(choice.get_global_rect()) and choice.size.x>=88 and choice.size.y>=48,"night choice is touch sized")
+	game.night_plan.rows[0].get_child(3).pressed.emit()
+	check(game.night_plan.rows[1].get_child(3).text.contains("1/2") and game.night_plan.confirm.disabled,"bed counter follows the picks")
+	for row in game.night_plan.rows.slice(1):
+		row.get_child(5).pressed.emit()
+	game.night_plan.confirm.pressed.emit()
+	check(not g.s.planning and not game.night_plan.visible,"confirming closes the plan")
+	g.s.team.resize(full)
 	g.s.y=30.0
 	g.s.s=30.0
 	g.s.m=40.0

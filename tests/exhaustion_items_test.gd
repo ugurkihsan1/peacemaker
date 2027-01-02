@@ -166,6 +166,62 @@ func check_expeditions(g) -> void:
 	needed.sort()
 	check(parts==needed,"every truck part is somewhere")
 
+func check_night_plan(g) -> void:
+	g.start(crew)
+	g.s.rooms[0].t="yatak"
+	g.s.t=g.DAY-g.DUSK
+	g.tick(0.01)
+	check(g.s.planning and g.s.plan.is_empty(),"plan opens empty at dusk")
+	var clock=g.s.t
+	g.tick(1.0)
+	check(g.s.t==clock and not g.confirm_plan(),"time waits until everyone has a place")
+	check(g.choose_night("defne","yatak") and g.choose_night("kemal","yatak") and g.beds_planned()==2,"two beds can be given")
+	check(not g.choose_night("zeynep","yatak") and g.choose_night("defne","yatak"),"no third bed")
+	check(g.choose_night("defne","yer") and g.choose_night("zeynep","yatak"),"a freed bed can be given again")
+	g.choose_night("ferit","nobet")
+	var first=g.s.plan.ferit.job
+	g.choose_night("ferit","nobet")
+	check(first in [3,5] and g.s.plan.ferit.job in [3,5] and g.s.plan.ferit.job!=first,"picking guard duty again switches fences")
+	g.choose_night("nilgun","nobet")
+	check(g.s.plan.nilgun.job!=g.s.plan.ferit.job,"the next guard covers the other fence")
+	g.person("nilgun").st="out"
+	g.person("nilgun").tm=99.0
+	check(g.confirm_plan() and not g.s.planning,"complete plan starts the evening")
+	check(g.person("nilgun").st=="out" and g.person("nilgun").back==g.s.plan.nilgun.job,"someone outside takes the post on return")
+	g.s.fc={"L":0,"R":0}
+	for x in g.s.team:
+		x.en=30.0
+		x.tok=90.0
+	g.person("ferit").en=12.0
+	g.tick(0.05)
+	check(g.person("ferit").st=="","planned guard does not go to bed before dark")
+	g.s.t=g.DAY
+	g.tick(0.05)
+	check(g.s.night and not g.s.planning,"night starts once")
+	g.person("ferit").en=90.0
+	for i in range(500):
+		g.tick(0.05)
+	var bed=g.person("kemal")
+	var ground=g.person("defne")
+	check(bed.act=="uyu" and g.person("zeynep").act=="uyu" and ground.act=="yer" and not ground.bed,"two in beds, one on the floor")
+	bed.en=20.0
+	ground.en=20.0
+	for i in range(100):
+		g.tick(0.05)
+	check(bed.en-20>1.7*(ground.en-20),"a bed rests better than the floor")
+	check(not g.on_guard(ground) and g.on_guard(g.person("ferit")),"sleepers are not guards")
+	bed.arm="balta"
+	g.wake_side("L")
+	check(bed.st=="" and bed.rest=="" and bed.job==3 and ground.st=="","a broken fence wakes sleepers and calls the armed")
+	g.person("nilgun").st=""
+	g.s.t=g.NIGHT
+	g.tick(0.01)
+	check(not g.s.night and g.s.team.all(func(x):return x.rest=="" and not x.bed),"morning clears the plan")
+	g.s.t=g.DAY-g.DUSK
+	g.s.gd=g.s.day
+	g.tick(0.01)
+	check(g.s.planning and g.s.plan.is_empty(),"the next evening starts empty again")
+
 func check_items(g) -> void:
 	g.start(crew)
 	var x=g.person("kemal")
@@ -300,6 +356,7 @@ func _run() -> void:
 	seed(4107)
 	var g=load("res://scripts/core/game_state.gd").new()
 	check_guard(g)
+	check_night_plan(g)
 	check_collapse(g)
 	check_expeditions(g)
 	check_items(g)

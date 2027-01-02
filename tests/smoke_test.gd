@@ -170,6 +170,11 @@ func _run() -> void:
 	state.auto_defense()
 	state.s.t=state.DAY-0.01
 	state.tick(0.05)
+	check(state.s.planning and not state.s.night,"night waits for the plan")
+	for x in state.s.team:
+		state.choose_night(x.id,"nobet")
+	check(state.confirm_plan(),"everyone on guard")
+	state.tick(0.05)
 	check(state.s.night and state.s.q.size()>0,"day turns to night and attack queue created")
 	advance(state,25)
 	check(state.s.zid>0,"night enemies spawn")

@@ -35,11 +35,12 @@ const GUIDE=[
 	["Sığınağı kur","yatak","Boş odaya dokunup bir yapı seç. Odaya önceden birini gönderirsen orada bekler ve inşaata yardım eder."],
 	["Yola hazırlan","garage","Keşifle iki parça bul. Garaja bir tamirci gönder. Dört onarım tamamlanınca yola çıkabilirsin."],
 	["Gece nöbeti","kule","Çitlerde oda kurmadan da nöbet tutulur. Kiler soldaki, telsiz sağdaki çitin onarımını iki kat hızlandırır."],
+	["Gece planı","yatak","Hava kararmadan oyun durur. Herkes için yatak, yer ya da nöbet seç. Nöbete tekrar dokunursan çit değişir. Yatakta uyuyan iki kat hızlı dinlenir, çit yıkılınca uyuyanlar uyanır."],
 	["Savunma","kule","Yalnız silahlı kişiler savaşır. Kule en üst kata kurulur, ateşli silah ister ve yalnız dışarıdaki zombileri vurur. Hedef seçmek için zombiye dokun."],
 	["Yorgunluk","yatak","Gece nöbetinde uyuyakalan kişiye dokunarak onu uyandır. Çatışmada enerjisi tükenenler bitkin düşer."],
 	["Keşif","radio","Boşalan yerlerin stokları yenilenmez. Tehlikeli yerlerde daha çok eşya bulabilirsin ama yaralanma riski de artar."],
 	["Bakım","revir","Bakım menüsünden sargı ve ağrı kesici kullanabilir, tabanca onarabilir ve kaybettiklerini anabilirsin."],
-	["İş bölümü","atolye","İş ver ve Savunma görevleri dağıtır. Hız düğmesiyle zamanı hızlandırabilir veya durdurabilirsin."]
+	["İş bölümü","atolye","İş ver gündüz görevlerini dağıtır, gece Savunma herkesi çitlere çağırır. Hız düğmesiyle zamanı hızlandırabilir veya durdurabilirsin."]
 ]
 var g
 var stage
@@ -118,6 +119,7 @@ var keep_previous=false
 var selected_id=""
 var selected_room=-1
 var room_picker=preload("res://scripts/game/room_picker.gd").new()
+var night_plan=preload("res://scripts/game/night_plan.gd").new()
 var choosing_worker=false
 var weapon_transfer=false
 var molotov_mode=false
@@ -705,6 +707,10 @@ func build_interface() -> void:
 	add_child(room_picker)
 	room_picker.dismissed.connect(dismiss_room)
 	touch_feedback(room_picker.close)
+	add_child(night_plan)
+	night_plan.picked.connect(pick_night)
+	night_plan.confirmed.connect(confirm_night)
+	touch_feedback(night_plan.confirm)
 	build_main_menu()
 	add_child(help_dialog)
 	help_dialog.dismissed.connect(help_dialog.hide)
@@ -931,12 +937,23 @@ func focus_zombie(id:int) -> void:
 func auto_command() -> void:
 	if g.s.p!="oyun" or not g.s.guest.is_empty() or not g.s.gang.is_empty():
 		return
-	if g.s.night or g.s.t>g.DAY-16:
+	if g.s.night:
 		g.auto_defense()
+	elif g.s.t>=g.DAY-g.DUSK:
+		g.open_plan()
 	else:
 		g.auto_day()
 	clear_selection()
 	save_and_refresh()
+
+func pick_night(id:String,choice:String) -> void:
+	g.choose_night(id,choice)
+	night_plan.update_plan()
+	save_progress()
+
+func confirm_night() -> void:
+	if g.confirm_plan():
+		save_and_refresh()
 
 func toggle_molotov() -> void:
 	molotov_mode=not molotov_mode
@@ -1015,6 +1032,8 @@ func panel_key() -> String:
 		return "guest:%s:%s" % [s.guest.id,s.guest.ask]
 	if not s.gang.is_empty():
 		return "gang"
+	if s.planning:
+		return "plan"
 	var x=g.person(selected_id)
 	var rooms=s.rooms.map(func(r):return r.t+":"+r.b)
 	var affordability=[]
@@ -1238,6 +1257,8 @@ func fit_drawer() -> void:
 
 func refresh_panel() -> void:
 	room_picker.reset()
+	if not (g.s.p=="oyun" and g.s.planning):
+		night_plan.close_plan()
 	if selected_room<0 or selected_room!=stage.selected_room:
 		choosing_worker=false
 	var old_mode=rendered_mode
@@ -1275,6 +1296,10 @@ func refresh_panel() -> void:
 	elif s.p=="oyun" and not s.gang.is_empty():
 		clear_selection()
 		render_gang()
+	elif s.p=="oyun" and s.planning:
+		clear_selection()
+		render_team()
+		night_plan.open(g,stage.portrait_for)
 	elif s.p=="sec":
 		render_selection()
 	elif s.p=="goc":
@@ -1806,10 +1831,10 @@ func update_hud() -> void:
 		speed_button.add_theme_color_override("font_color",SUN if g.speed==0 else MINT)
 	command_button.visible=playing and s.guest.is_empty() and s.gang.is_empty()
 	if playing:
-		var defending=s.night or s.t>g.DAY-16
-		command_button.icon=DEFENSE_ICON if defending else WORK_ICON
-		command_button.text="Savunma" if defending else "İş ver (%d)" % g.idle().size()
-		command_button.disabled=not s.night and s.t<=g.DAY-16 and g.idle().is_empty()
+		var dusk=not s.night and s.t>=g.DAY-g.DUSK
+		command_button.icon=NIGHT_ICON if dusk else DEFENSE_ICON if s.night else WORK_ICON
+		command_button.text="Gece planı" if dusk else "Savunma" if s.night else "İş ver (%d)" % g.idle().size()
+		command_button.disabled=not s.night and not dusk and g.idle().is_empty()
 	molotov_button.visible=playing and s.night and s.get("mol",0)>0 and s.get("mn",0)<2
 	if molotov_button.visible:
 		molotov_button.text="Tarafa dokun" if molotov_mode else "Molotof (%d)" % mini(s.mol,2-s.mn)

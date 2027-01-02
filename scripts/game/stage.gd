@@ -874,7 +874,7 @@ func draw_person(x: Dictionary) -> void:
 	# Lying on the ground or slumped against the fence.
 	var tilt=0.0
 	var base=p
-	if x.act=="yat":
+	if x.act in ["yat","yer"]:
 		tilt=-PI/2
 		facing=1
 		base=p+Vector2(18,-7)
