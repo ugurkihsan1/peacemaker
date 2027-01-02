@@ -1,6 +1,6 @@
 {
   "SWEEP": {"n": "Çevreyi tara", "danger": 0, "y": 2, "s": 2, "m": 1},
-  "TUNING": {"carry": 5, "main": 0.67, "part_carry": 3, "part_time": 10, "jewel": 0.25, "medicine": 0.35, "armed": 0.7, "zeynep": 0.5, "riza": 2, "plenty": 12, "some": 4},
+  "TUNING": {"trip": 1.45, "carry": 5, "main": 0.67, "part_carry": 3, "part_time": 10, "jewel": 0.25, "medicine": 0.35, "armed": 0.7, "zeynep": 0.5, "riza": 2, "plenty": 12, "some": 4},
   "DANGER": [
     {"n": "sakin", "day": 1, "injury": 0.10, "hurt": [8, 16], "time": 0, "carry": 0, "weapon": 0.1},
     {"n": "normal", "day": 2, "injury": 0.22, "hurt": [10, 22], "time": 4, "carry": 1, "weapon": 0.2},

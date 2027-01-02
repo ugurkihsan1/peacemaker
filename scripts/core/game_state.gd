@@ -488,7 +488,8 @@ func may_die(x: Dictionary, id: String) -> bool:
 	return x.hp<=danger(id).hurt[1]
 
 func trip_time(x: Dictionary, id: String = "sweep") -> float:
-	return (30-character(x.id).h*2.4)/(2 if archetype(x.id)=="zeynep" else 1)+4+danger(id).time+(scouting.TUNING.part_time if x.part or seeks_part(id) else 0.0)
+	var base = (30-character(x.id).h*2.4)/(2 if archetype(x.id)=="zeynep" else 1)+4
+	return scouting.TUNING.trip*(base+danger(id).time+(scouting.TUNING.part_time if x.part or seeks_part(id) else 0.0))
 
 ## True if the trip would end after dark, so the interface can warn first.
 func returns_late(x: Dictionary, what: String = "sweep") -> bool:

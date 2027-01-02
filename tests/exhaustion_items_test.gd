@@ -150,6 +150,8 @@ func check_expeditions(g) -> void:
 	g.s.night=false
 	g.s.t=0.0
 	check(not g.returns_late(g.person("ferit")),"morning trip is safe")
+	var stroll=(30-g.character("ferit").h*2.4+4)*g.DAY/62.0
+	check(absf(g.trip_time(g.person("ferit"))-stroll)<0.5,"trips lengthen in step with the day")
 	g.s.t=g.DAY-20
 	check(g.returns_late(g.person("ferit")),"late trip is flagged")
 	for where in ["okul","benzin","kopru","kasaba"]:
