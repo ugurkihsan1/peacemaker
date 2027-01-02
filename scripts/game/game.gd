@@ -82,7 +82,17 @@ var team_sheet: Panel
 var team_title: Label
 var team_close: Button
 var team_arrow: Button
-var info_panel: PanelContainer
+var info_panel: ColorRect
+var profile_sheet: Panel
+var profile_card: Panel
+var profile_title: Label
+var profile_task: Label
+var profile_trait: Label
+var profile_details: VBoxContainer
+var profile_close: Button
+var profile_arrows: Array[Button]=[]
+var profile_skills: Array[Label]=[]
+var profile_meters: Array[ProgressBar]=[]
 var info_button: Button
 var profile_face: TextureRect
 var profile_name: Label
@@ -694,6 +704,10 @@ func toggle_sound() -> void:
 func _input(event: InputEvent) -> void:
 	if not is_instance_valid(sound_panel):
 		return
+	if info_panel.visible and event.is_action_pressed("ui_cancel"):
+		close_team()
+		get_viewport().set_input_as_handled()
+		return
 	if team_panel.visible and event.is_action_pressed("ui_cancel"):
 		toggle_team()
 		get_viewport().set_input_as_handled()
@@ -958,12 +972,113 @@ func build_speed_controls() -> void:
 			item.add_theme_color_override(key,BG if active else INK)
 		speed_buttons.append(item)
 
-func layout_speed_controls() -> void:
-	var top=8.0
-	if info_panel.visible and stage.size.x<144+info_panel.size.x:
-		top=info_panel.size.y+16
-	for i in range(speed_buttons.size()):
-		speed_buttons[i].position.y=top+i*60
+func build_profile() -> void:
+	info_panel=ColorRect.new()
+	info_panel.color=team_panel.color
+	add_child(info_panel)
+	info_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	info_panel.gui_input.connect(func(event):
+		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+			close_team())
+	profile_sheet=Panel.new()
+	profile_sheet.add_theme_stylebox_override("panel",style(BG,18))
+	info_panel.add_child(profile_sheet)
+	profile_title=label(profile_sheet,"",28,INK)
+	profile_title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	profile_close=hud_button(profile_sheet,"Kapat  ×",112,close_team)
+	profile_close.add_theme_stylebox_override("normal",style(PANEL,10))
+	profile_card=Panel.new()
+	profile_card.add_theme_stylebox_override("panel",style(PANEL,13))
+	profile_sheet.add_child(profile_card)
+	profile_face=TextureRect.new()
+	profile_face.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	profile_face.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	profile_face.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	profile_card.add_child(profile_face)
+	profile_name=label(profile_card,"",36,INK)
+	profile_job=label(profile_card,"",20,DIM)
+	profile_task=label(profile_card,"",23,CharacterCard.MINT)
+	for item in [profile_name,profile_job,profile_task]:
+		item.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		item.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		item.autowrap_mode=TextServer.AUTOWRAP_OFF
+		item.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	for direction in [-1,1]:
+		var arrow=hud_button(profile_card,"‹" if direction<0 else "›",54,step_profile.bind(direction))
+		arrow.accessibility_name="Önceki kişi" if direction<0 else "Sonraki kişi"
+		arrow.add_theme_font_size_override("font_size",32)
+		arrow.add_theme_stylebox_override("normal",style(BG,12))
+		profile_arrows.append(arrow)
+	var stats=vbox(profile_sheet,8)
+	profile_details=stats
+	for i in range(4):
+		var row=hbox(stats,12)
+		var title=label(row,["Sağlık","Tokluk","Enerji","Moral"][i],20)
+		title.custom_minimum_size.x=78
+		var meter=ProgressBar.new()
+		meter.show_percentage=false
+		meter.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		meter.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		meter.custom_minimum_size.y=10
+		meter.accessibility_name=title.text
+		var color=CharacterCard.METER_COLORS[i]
+		for part in ["background","fill"]:
+			var skin=style(color if part=="fill" else TILE,4)
+			skin.set_content_margin_all(0)
+			meter.add_theme_stylebox_override(part,skin)
+		row.add_child(meter)
+		profile_meters.append(meter)
+		var value=label(row,"",23,color)
+		value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		value.custom_minimum_size.x=44
+		profile_stats.append(value)
+	var skills=hbox(stats,8)
+	for i in range(3):
+		var skill=label(skills,"",22,CharacterCard.GOLD)
+		skill.add_theme_stylebox_override("normal",style(PANEL,8))
+		skill.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		skill.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		profile_skills.append(skill)
+	profile_trait=label(stats,"",21,INK)
+	team_info=label(stats,"",19,DIM)
+	transfer_button=button(profile_sheet,"Silahı ver",begin_transfer,true,HOT)
+	transfer_button.custom_minimum_size.y=56
+	root.resized.connect(arrange_profile)
+
+func arrange_profile() -> void:
+	var wide=root.size.x>=820
+	var width=minf(root.size.x-32,960 if wide else 600)
+	var height=minf(root.size.y-32,562 if wide else 828)
+	profile_sheet.size=Vector2(width,height)
+	profile_sheet.position=root.position+((root.size-profile_sheet.size)/2).floor()
+	profile_sheet.pivot_offset=profile_sheet.size/2
+	profile_title.position=Vector2(22,10)
+	profile_title.size=Vector2(width-166,54)
+	profile_close.position=Vector2(width-128,10)
+	profile_close.size=Vector2(112,54)
+	profile_card.position=Vector2(16,76)
+	profile_card.size=Vector2(ceilf(width*0.34),height-94) if wide else Vector2(width-32,minf(286,height*0.34))
+	var w=profile_card.size.x
+	var h=profile_card.size.y
+	var face=minf(w-112,h-126)
+	profile_face.position=Vector2((w-face)/2,(h-face-118)/2)
+	profile_face.size=Vector2(face,face)
+	var y=profile_face.position.y+face
+	profile_name.position=Vector2(6,y)
+	profile_name.size=Vector2(w-12,46)
+	profile_job.position=Vector2(6,y+46)
+	profile_job.size=Vector2(w-12,30)
+	profile_task.position=Vector2(6,y+79)
+	profile_task.size=Vector2(w-12,32)
+	for i in range(2):
+		profile_arrows[i].position=Vector2(8 if i==0 else w-62,profile_face.position.y+face/2-27)
+		profile_arrows[i].size=Vector2(54,54)
+	var left=w+44 if wide else 24.0
+	profile_details.position=Vector2(left,88 if wide else h+94)
+	profile_details.size=Vector2(width-left-24,0)
+	transfer_button.position=Vector2(left,height-74)
+	transfer_button.size=Vector2(width-left-24,56)
+
 
 func build_team_panel() -> void:
 	team_panel=ColorRect.new()
@@ -983,42 +1098,7 @@ func build_team_panel() -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 			toggle_team())
 	root.resized.connect(arrange_team)
-	info_panel=PanelContainer.new()
-	info_panel.add_theme_stylebox_override("panel",style(PANEL,16))
-	stage.add_child(info_panel)
-	info_panel.offset_top=8
-	info_panel.offset_left=72
-	info_panel.offset_right=532
-	stage.resized.connect(layout_speed_controls)
-	info_panel.resized.connect(layout_speed_controls)
-	info_panel.visibility_changed.connect(layout_speed_controls)
-	info_panel.minimum_size_changed.connect(func():info_panel.size.y=0)
-	var body=vbox(info_panel,10)
-	var heading=hbox(body,8)
-	hud_button(heading,"‹",54,step_profile.bind(-1))
-	profile_face=TextureRect.new()
-	profile_face.custom_minimum_size=Vector2(60,68)
-	profile_face.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	profile_face.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	profile_face.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	heading.add_child(profile_face)
-	profile_name=label(heading,"",24,MINT)
-	profile_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	profile_name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	profile_name.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	hud_button(heading,"›",54,step_profile.bind(1))
-	profile_job=label(body,"",19,SUN)
-	profile_job.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var stats=GridContainer.new()
-	stats.columns=2
-	body.add_child(stats)
-	for color in CharacterCard.METER_COLORS:
-		var stat=label(stats,"",19,color)
-		stat.add_theme_stylebox_override("normal",style(TILE,8))
-		stat.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		profile_stats.append(stat)
-	team_info=label(body,"",19,INK)
-	transfer_button=button(body,"Silahı ver",begin_transfer)
+	build_profile()
 	team_arrow=hud_button(stage,"",56,toggle_team)
 	team_arrow.icon=preload("res://assets/hud/crew.svg")
 	team_arrow.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -1052,8 +1132,11 @@ func toggle_team() -> void:
 	close_team()
 	arrange_team()
 	team_panel.show()
+	open_sheet(team_sheet)
+
+func open_sheet(sheet:Panel) -> void:
 	team_motion=create_tween()
-	team_motion.tween_property(team_sheet,"scale",Vector2.ONE,0.18).from(Vector2.ONE*0.94).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	team_motion.tween_property(sheet,"scale",Vector2.ONE,0.18).from(Vector2.ONE*0.94).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func arrange_team() -> void:
 	if not is_instance_valid(roster) or roster.get_parent()!=team_sheet or cards.is_empty():
@@ -1101,17 +1184,18 @@ func toggle_info() -> void:
 		toggle_drawer()
 	viewed_id=selected_id if selected_id!="" else g.s.team[0].id
 	info_panel.visible=true
-	info_button.text="×"
 	refresh_team_info()
+	arrange_profile()
+	open_sheet(profile_sheet)
 
 func close_team() -> void:
 	if team_motion:
 		team_motion.kill()
 		team_sheet.scale=Vector2.ONE
+		profile_sheet.scale=Vector2.ONE
 	team_arrow.tooltip_text="Ekip"
 	team_panel.visible=false
 	info_panel.visible=false
-	info_button.text="Bilgi"
 
 func step_profile(direction:int) -> void:
 	var index=g.s.team.find(g.person(viewed_id))
@@ -1127,13 +1211,27 @@ func refresh_team_info() -> void:
 	var character=g.character(viewed_id)
 	profile_face.texture=stage.portrait_for(viewed_id)
 	profile_name.text=character.n
-	profile_job.text="%s  ·  %s" % [character.j,g.job_text(person)]
+	profile_title.text="Karakter  ·  %d / %d" % [g.s.team.find(person)+1,g.s.team.size()]
+	profile_job.text=character.j
+	profile_task.text=g.job_text(person)
+	profile_trait.text=g.data.TRAIT[g.archetype(person.id)]
+	if person.known!="":
+		profile_trait.text+="  ·  "+g.data.SECRET[person.known]
+	var skills=["Güç  %d" % character.g,"Hız  %d" % character.h,"İkna  %d" % character.i]
+	for i in range(3):
+		profile_skills[i].text=skills[i]
 	var values=[person.hp,person.tok,person.en,person.mor]
-	var titles=["Sağlık","Tokluk","Enerji","Moral"]
 	for i in range(values.size()):
-		profile_stats[i].text="%s   %d" % [titles[i],roundi(values[i])]
-	team_info.text=profile_text(person,false)
+		profile_stats[i].text=str(roundi(values[i]))
+		profile_meters[i].value=values[i]
+	team_info.text=profile_notes(person)
 	transfer_button.visible=person.arm!="" and g.free_person(person)
+	if transfer_button.visible:
+		transfer_button.icon=CharacterCard.WEAPONS.get(person.arm)
+		transfer_button.text=g.data.ARM[person.arm].n+"  ·  Silahı ver"
+	elif person.arm!="":
+		team_info.text+="\n"+g.data.ARM[person.arm].n
+	team_info.visible=not team_info.text.is_empty()
 
 func begin_transfer() -> void:
 	select_weapon(viewed_id)
@@ -1504,9 +1602,9 @@ func add_room_task(index:int) -> void:
 	var subtitle="İnşa et" if room.b!="" else notes.get(kind,"Görev al")
 	task_choice(room_art(kind),g.data.ROOM[kind].n,subtitle,ROOM_COLORS.get(kind,HOT),send)
 
-func profile_text(x:Dictionary,include_stats:bool=true) -> String:
+func profile_notes(x:Dictionary) -> String:
 	var s=g.s
-	var c=g.character(x.id)
+	var info=""
 	var friends=[]
 	var enemies=[]
 	for y in s.team:
@@ -1517,16 +1615,10 @@ func profile_text(x:Dictionary,include_stats:bool=true) -> String:
 			friends.append(g.person_name(y.id))
 		elif r<0:
 			enemies.append(g.person_name(y.id))
-	var known="" if x.known=="" else " • "+g.data.SECRET[x.known]
-	var info="Güç %d     Hız %d     İkna %d\n%s%s" % [c.g,c.h,c.i,g.data.TRAIT[g.archetype(x.id)],known]
-	if include_stats:
-		info+="\nSağlık %d   Tokluk %d   Enerji %d   Moral %d" % [roundi(x.hp),roundi(x.tok),roundi(x.en),roundi(x.mor)]
 	if not friends.is_empty():
 		info+="\nDostları · "+", ".join(friends)
 	if not enemies.is_empty():
 		info+="\nAnlaşamadıkları · "+", ".join(enemies)
-	if x.arm!="":
-		info+="\n"+g.data.ARM[x.arm].n
 	if x.st=="out":
 		info+="\nDönüşe %d sn." % ceili(x.tm)
 	elif not g.free_person(x):
@@ -1534,6 +1626,15 @@ func profile_text(x:Dictionary,include_stats:bool=true) -> String:
 	elif x.mor<45 and x.why!="":
 		info+="\nÜzgün: "+x.why
 	return info.strip_edges()
+
+func profile_text(x:Dictionary) -> String:
+	var c=g.character(x.id)
+	var known="" if x.known=="" else " • "+g.data.SECRET[x.known]
+	var info="Güç %d     Hız %d     İkna %d\n%s%s" % [c.g,c.h,c.i,g.data.TRAIT[g.archetype(x.id)],known]
+	info+="\nSağlık %d   Tokluk %d   Enerji %d   Moral %d" % [roundi(x.hp),roundi(x.tok),roundi(x.en),roundi(x.mor)]
+	if x.arm!="":
+		info+="\n"+g.data.ARM[x.arm].n
+	return (info+"\n"+profile_notes(x)).strip_edges()
 
 func dismiss_room() -> void:
 	task_page="main"
