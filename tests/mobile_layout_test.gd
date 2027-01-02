@@ -147,16 +147,19 @@ func _run() -> void:
 		var texture=game.stage.texture_for("res://assets/rooms/%s.svg" % room)
 		check(texture!=null and texture.get_width()>=540,room+" has high-resolution art")
 	check(game.stage.size.y>=680 and game.head_bg.size.y<=115,"compact five-person camp")
-	check(game.speed_button.size.y>=54,"speed remains touch-sized")
+	for item in game.speed_buttons:
+		check(item.size.y>=54 and item.position.x>=game.stage.size.x-65,"speed control at upper right")
+	check(game.team_arrow.position.x==8 and game.info_button.position.x==8,"team controls at upper left")
 	var stage_before=game.stage.get_global_rect()
 	g.notify("Bahçe hazır")
 	game.update_hud()
 	await settle()
 	check(game.detail.text=="Bahçe hazır" and stage_before==game.stage.get_global_rect(),"short message preserves stage position")
-	for value in [1,2,0]:
-		game.speed_button.pressed.emit()
-		check(g.speed==value,"cycle speed to %d" % value)
-		check(game.speed_button.text==("Ⅱ" if value==0 else "%d×" % value),"speed caption follows state")
+	for value in [2,2,1,0]:
+		game.speed_buttons[value].pressed.emit()
+		check(g.speed==value,"choose speed %d directly" % value)
+		for i in range(3):
+			check(game.speed_buttons[i].button_pressed==(i==value),"only current speed highlighted")
 	game.stage.view_transform()
 	check(game.stage.scale_factor.y*340>stage_before.size.y*0.78,"tall camp uses vertical space")
 	for actor in g.home():
@@ -237,6 +240,7 @@ func _run() -> void:
 	game.team_arrow.pressed.emit()
 	await settle()
 	check(game.team_panel.visible and not game.info_panel.visible,"arrow opens portraits")
+	check(game.speed_buttons[0].position.y>=game.team_panel.get_rect().end.y,"portrait roster leaves speed controls accessible")
 	check(game.cards[0].weapon_button.icon!=null,"starting axe is visible")
 	game.cards[0].weapon_button.pressed.emit()
 	await settle()

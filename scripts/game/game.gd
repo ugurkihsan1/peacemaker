@@ -47,19 +47,16 @@ var root: VBoxContainer
 var header: VBoxContainer
 var toolbar: BoxContainer
 var mixer=preload("res://scripts/game/game_audio.gd").new()
-var sound_button: Button
 var fullscreen_buttons: Array[Button]=[]
 var intro_fullscreen: Button
 var fullscreen_active=false
 var fullscreen_help: AcceptDialog
 var fullscreen_attempt=0
-var intro_sound: Button
 var sound_panel: PanelContainer
 var sound_sliders={}
 var roster: GridContainer
 var status_bg: PanelContainer
 var head_bg: PanelContainer
-var intro_help: Button
 var rendered_mode=""
 var time_label: Label
 var phase_icon: TextureRect
@@ -69,7 +66,7 @@ const WORK_ICON=preload("res://assets/hud/work.svg")
 const DEFENSE_ICON=preload("res://assets/hud/defense.svg")
 var resource_labels: Array[Label]=[]
 var clock: ProgressBar
-var speed_button: Button
+var speed_buttons: Array[Button]=[]
 var command_button: Button
 var molotov_button: Button
 var status: Label
@@ -207,7 +204,7 @@ func build_main_menu() -> void:
 	main_menu.resized.connect(layout_menu)
 	if not fullscreen_buttons.is_empty():
 		add_fullscreen_button(main_menu,16)
-		intro_fullscreen=add_fullscreen_button(stage,152)
+		intro_fullscreen=add_fullscreen_button(stage,16)
 		sync_fullscreen()
 
 func menu_action(caption:String,callback:Callable) -> Button:
@@ -400,8 +397,8 @@ func hud_button(parent: Node, caption: String, width: int, callback: Callable) -
 	control.add_theme_font_size_override("font_size",19)
 	return control
 
-func cycle_speed() -> void:
-	g.speed=0.0 if g.speed==2.0 else g.speed+1.0
+func select_speed(value:int) -> void:
+	g.speed=value
 	update_hud()
 
 func bar_button(parent:Node,caption:String,width:int,callback:Callable,icon:Texture2D=null,primary:bool=false) -> Button:
@@ -427,10 +424,7 @@ func bar_button(parent:Node,caption:String,width:int,callback:Callable,icon:Text
 		box.set_content_margin_all(4)
 		box.expand_margin_top=-4
 		box.expand_margin_bottom=-4
-		if callback==cycle_speed and state=="normal":
-			box.bg_color=BG
-			box.expand_margin_left=-8
-		if primary or callback==cycle_speed:
+		if primary:
 			box.content_margin_left=13
 			box.content_margin_right=10
 		if state=="focus":
@@ -529,13 +523,8 @@ func build_interface() -> void:
 		stat.tooltip_text=names[i]
 		stat.mouse_filter=Control.MOUSE_FILTER_PASS
 		resource_labels.append(stat)
-	sound_button=bar_button(stats,"",52,toggle_sound,preload("res://assets/hud/sound.svg"))
-	sound_button.custom_minimum_size.y=36
-	sound_button.tooltip_text="Ses ayarları"
 	var controls=hbox(toolbar,6)
 	controls.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	speed_button=bar_button(controls,"1×",84,cycle_speed)
-	speed_button.add_theme_font_override("font",theme.get_font("font","Title"))
 	command_button=bar_button(controls,"İş ver",144,auto_command,WORK_ICON,true)
 	molotov_button=bar_button(controls,"Molotof",134,toggle_molotov)
 	var spacer=Control.new()
@@ -543,9 +532,6 @@ func build_interface() -> void:
 	controls.add_child(spacer)
 	if OS.has_feature("web"):
 		add_fullscreen_button(controls)
-	var help_btn=bar_button(controls,"",52,show_help,preload("res://assets/hud/help.svg"))
-	help_btn.tooltip_text="Nasıl oynanır?"
-	help_btn.accessibility_name=help_btn.tooltip_text
 	var new_btn=bar_button(controls,"Menü",74,return_to_menu)
 	new_btn.tooltip_text="Ana menü"
 	clock=ProgressBar.new()
@@ -566,25 +552,7 @@ func build_interface() -> void:
 	stage.character_dropped.connect(assign_drop)
 	stage.side_clicked.connect(use_molotov)
 	root.add_child(stage)
-	intro_help=button(stage,"?",show_help)
-	intro_help.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	intro_help.offset_left=-76
-	intro_help.offset_right=-16
-	intro_help.offset_top=16
-	intro_help.offset_bottom=76
-	intro_help.custom_minimum_size=Vector2(60,60)
-	intro_help.tooltip_text="Nasıl oynanır?"
-	intro_sound=bar_button(stage,"",60,toggle_sound,preload("res://assets/hud/sound.svg"))
-	intro_sound.tooltip_text="Ses ayarları"
-	intro_sound.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	intro_sound.offset_left=-144
-	intro_sound.offset_right=-84
-	intro_sound.offset_top=16
-	intro_sound.offset_bottom=76
-	for item in [intro_sound,intro_help]:
-		var plate=style(Color("#172823"),2)
-		plate.border_color=Color("#708479")
-		item.add_theme_stylebox_override("normal",plate)
+	build_speed_controls()
 	status_bg=PanelContainer.new()
 	var status_style=style(PANEL,0)
 	status_style.set_content_margin_all(4)
@@ -694,7 +662,6 @@ func build_sound_panel() -> void:
 			amount.text="%%%d" % value
 			mixer.levels[key]=int(value)
 			mixer.apply_levels()
-			update_sound_icon()
 			if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 				mixer.save_levels())
 		slider.drag_ended.connect(func(changed):
@@ -708,13 +675,6 @@ func build_sound_panel() -> void:
 				settings_button.grab_focus()
 			else:
 				sound_sliders.master.grab_focus())
-	update_sound_icon()
-
-func update_sound_icon() -> void:
-	var muted=mixer.levels.master==0 or (mixer.levels.music==0 and mixer.levels.effects==0)
-	sound_button.icon=preload("res://assets/hud/mute.svg") if muted else preload("res://assets/hud/sound.svg")
-	intro_sound.icon=sound_button.icon
-
 func toggle_sound() -> void:
 	sound_panel.visible=not sound_panel.visible
 	if sound_panel.visible:
@@ -726,12 +686,7 @@ func toggle_sound() -> void:
 		sound_panel.modulate.a=1.0
 		sound_panel.pivot_offset=sound_panel.size/2
 		sound_panel.create_tween().tween_property(sound_panel,"scale",Vector2.ONE,0.18).from(Vector2.ONE*0.92).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		if main_menu.visible:
-			sound_panel.position=(size-sound_panel.size)/2
-			return
-		var anchor=intro_sound if intro_sound.visible else sound_button
-		var bounds=anchor.get_global_rect()
-		sound_panel.global_position=Vector2(clampf(bounds.end.x-sound_panel.size.x,root.global_position.x+8,root.get_global_rect().end.x-sound_panel.size.x-8),maxf(bounds.end.y,head_bg.get_global_rect().end.y if head_bg.visible else 0.0)+6)
+		sound_panel.position=(size-sound_panel.size)/2
 
 func _input(event: InputEvent) -> void:
 	if not is_instance_valid(sound_panel):
@@ -753,8 +708,7 @@ func _input(event: InputEvent) -> void:
 		sound_panel.hide()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed:
-		var anchor=intro_sound if intro_sound.visible else sound_button
-		if not sound_panel.get_global_rect().has_point(event.position) and (main_menu.visible or not anchor.get_global_rect().has_point(event.position)):
+		if not sound_panel.get_global_rect().has_point(event.position):
 			sound_panel.hide()
 			get_viewport().set_input_as_handled()
 
@@ -972,21 +926,55 @@ func care_key(x:Dictionary) -> Array:
 		return []
 	return [g.s.med,g.can_repair_pistol(),g.unmourned(),g.scout_places().map(func(id):return [id,g.can_scout(id),g.returns_late(x,id),g.may_die(x,id)]),x.pain,x.hp<100]
 
+func build_speed_controls() -> void:
+	var captions=["Ⅱ","1×","2×"]
+	var descriptions=["Duraklat","Normal hız","İki kat hız"]
+	for i in range(captions.size()):
+		var item=hud_button(stage,captions[i],56,select_speed.bind(i))
+		item.toggle_mode=true
+		item.tooltip_text=descriptions[i]
+		item.accessibility_name=descriptions[i]
+		item.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		item.offset_left=-64
+		item.offset_right=-8
+		item.offset_top=8+i*60
+		item.offset_bottom=item.offset_top+56
+		item.add_theme_font_override("font",theme.get_font("font","Title"))
+		item.add_theme_font_size_override("font_size",23)
+		for state in ["normal","hover","pressed","hover_pressed"]:
+			var active=state.ends_with("pressed")
+			var plate=style(SUN if active else TILE if state=="hover" else PANEL,6)
+			plate.set_content_margin_all(4)
+			item.add_theme_stylebox_override(state,plate)
+			var key="font_color" if state=="normal" else "font_"+state+"_color"
+			item.add_theme_color_override(key,BG if active else INK)
+		speed_buttons.append(item)
+
+func layout_speed_controls() -> void:
+	var top=8.0
+	for overlay in [team_panel,info_panel]:
+		if overlay.visible and stage.size.x<72+overlay.size.x+72:
+			top=maxf(top,overlay.size.y+16)
+	for i in range(speed_buttons.size()):
+		speed_buttons[i].position.y=top+i*60
+
 func build_team_panel() -> void:
 	team_panel=PanelContainer.new()
 	team_panel.add_theme_stylebox_override("panel",style(BG,4))
 	stage.add_child(team_panel)
-	team_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	team_panel.offset_top=8
 	team_panel.offset_right=460
 	team_panel.minimum_size_changed.connect(func():team_panel.size.y=0)
 	info_panel=PanelContainer.new()
 	info_panel.add_theme_stylebox_override("panel",style(PANEL,16))
 	stage.add_child(info_panel)
-	info_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	info_panel.offset_top=8
-	info_panel.offset_left=-532
-	info_panel.offset_right=-72
+	info_panel.offset_left=72
+	info_panel.offset_right=532
+	stage.resized.connect(layout_speed_controls)
+	for overlay in [team_panel,info_panel]:
+		overlay.resized.connect(layout_speed_controls)
+		overlay.visibility_changed.connect(layout_speed_controls)
 	info_panel.minimum_size_changed.connect(func():info_panel.size.y=0)
 	var body=vbox(info_panel,10)
 	var heading=hbox(body,8)
@@ -1014,9 +1002,9 @@ func build_team_panel() -> void:
 		profile_stats.append(stat)
 	team_info=label(body,"",19,INK)
 	transfer_button=button(body,"Silahı ver",begin_transfer)
-	team_arrow=hud_button(stage,"‹",56,toggle_team)
+	team_arrow=hud_button(stage,"›",56,toggle_team)
 	team_arrow.icon=preload("res://assets/hud/crew.svg")
-	team_arrow.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	team_arrow.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	team_arrow.add_theme_constant_override("h_separation",1)
 	team_arrow.add_theme_font_size_override("font_size",25)
 	team_arrow.accessibility_name="Ekip"
@@ -1026,12 +1014,11 @@ func build_team_panel() -> void:
 		var tab=style(PANEL,4)
 		tab.set_content_margin_all(4)
 		tab.border_width_top=0
-		tab.border_width_left=3
+		tab.border_width_right=3
 		tab.border_color=Color("#b45c44")
 		control.add_theme_stylebox_override("normal",tab)
-		control.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		control.offset_left=-64
-		control.offset_right=-8
+		control.offset_left=8
+		control.offset_right=64
 		control.offset_top=8 if control==team_arrow else 72
 		control.offset_bottom=control.offset_top+56
 
@@ -1046,11 +1033,11 @@ func toggle_team() -> void:
 			refresh_panel()
 		return
 	close_team()
-	team_arrow.text="›"
+	team_arrow.text="‹"
 	team_arrow.tooltip_text="Ekibi kapat"
 	team_panel.visible=true
 	team_slide=create_tween()
-	team_slide.tween_property(team_panel,"position:x",stage.size.x-532,0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	team_slide.tween_property(team_panel,"position:x",72,0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 func toggle_info() -> void:
 	if weapon_transfer:
@@ -1070,10 +1057,10 @@ func toggle_info() -> void:
 func close_team() -> void:
 	if team_slide:
 		team_slide.kill()
-	team_arrow.text="‹"
+	team_arrow.text="›"
 	team_arrow.tooltip_text="Ekip"
 	team_panel.visible=false
-	team_panel.position.x=stage.size.x
+	team_panel.position.x=-460
 	team_panel.size.x=460
 	info_panel.visible=false
 	info_button.text="Bilgi"
@@ -1206,8 +1193,6 @@ func refresh_panel() -> void:
 	var s=g.s
 	var selecting=s.p=="sec"
 	head_bg.visible=not selecting
-	intro_help.visible=selecting
-	intro_sound.visible=selecting
 	if intro_fullscreen:
 		intro_fullscreen.visible=selecting
 	stage.custom_minimum_size.y=108 if selecting else 170 if s.p=="goc" else 340
@@ -1732,18 +1717,15 @@ func update_hud() -> void:
 	phase_icon.texture=NIGHT_ICON if playing and s.night else DAY_ICON
 	phase_icon.visible=playing
 	clock.visible=playing or s.p=="son"
-	speed_button.visible=playing
 	for i in range(3):
 		var amount=floori(s.get(["y","s","m"][i],0))
 		resource_labels[i].text=str(amount)
 		resource_labels[i].add_theme_color_override("font_color",SUN if amount<=2 else INK)
 	clock.max_value=g.NIGHT if s.night else g.DAY
 	clock.value=clock.max_value-s.get("t",0)
-	if playing:
-		speed_button.icon=null if g.speed==0 else preload("res://assets/hud/speed.svg")
-		speed_button.text="Ⅱ" if g.speed==0 else "%d×" % int(g.speed)
-		speed_button.tooltip_text={0:"Duraklatıldı · Devam et",1:"Normal hız · Hızlandır",2:"İki kat hız · Duraklat"}[int(g.speed)]
-		speed_button.add_theme_color_override("font_color",SUN if g.speed==0 else MINT)
+	for i in range(speed_buttons.size()):
+		speed_buttons[i].visible=playing
+		speed_buttons[i].set_pressed_no_signal(g.speed==i)
 	command_button.visible=playing and s.guest.is_empty() and s.gang.is_empty()
 	if playing:
 		var defending=s.night or s.t>g.DAY-16

@@ -58,7 +58,8 @@ func _run() -> void:
 	game.update_hud()
 	await process_frame
 	check(game.cards.size()==5,"game shows the selected team")
-	game.sound_button.pressed.emit()
+	game.return_to_menu()
+	game.settings_button.pressed.emit()
 	await process_frame
 	await process_frame
 	check(game.sound_panel.visible and game.sound_panel.size.y<300,"compact audio overlay")
@@ -70,7 +71,8 @@ func _run() -> void:
 	check(music.volume_linear<0.001 and game.mixer.voices.fence.volume_linear>0.0,"independent music and effects")
 	var saved=ConfigFile.new()
 	check(saved.load(game.mixer.settings_path)==OK and saved.get_value("audio","effects")==38,"sound settings persist")
-	game.sound_button.pressed.emit()
+	game.toggle_sound()
+	game.continue_button.pressed.emit()
 	var scene=g.s.duplicate(true)
 	var fighter=scene.team[0]
 	fighter.act="vur"
