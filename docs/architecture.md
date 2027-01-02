@@ -31,7 +31,7 @@ Enemy pursuit uses `LAD` for every vertical step. Horizontal movement resumes on
 ## Core API
 
 Selection: `new_selection`, `toggle_selection`, `start`.
-Simulation: `tick(dt)`, `assign`, `build`, `send_out`, `auto_day`, `auto_defense`, `give_weapon`, `throw_molotov`, `wake_guard`, `use_medicine(id, "sargi"|"agri")`, `repair_pistol`, `carve_name`, `open_plan`, `choose_night`, `confirm_plan`.
+Simulation: `tick(dt)`, `assign`, `build`, `send_out`, `auto_day`, `auto_defense`, `give_weapon`, `throw_molotov`, `wake_guard`, `use_medicine(id, "sargi"|"agri")`, `repair_pistol`, `carve_name`.
 Queries for the view: `returns_late`, `can_repair_pistol`, `unmourned`, `jewel_tribute`.
 Events: `ask_guest`, `answer_guest`, `gang_decision`.
 Migration: `toggle_passenger`, `change_load`, `upgrade_car`, `migrate`.
@@ -49,8 +49,6 @@ This goes beyond the v5 reference. Tuning values are constants at the top of `ga
 
 - **Guards:** `on_guard` covers both fence rooms, built or not, and an armed tower guard at night. They do not leave to eat or sleep, and hunger does not hurt them until morning. Fighting drains energy faster (`FIGHT_DRAIN`) and each expedition costs `TRIP_FATIGUE`.
 - **Watchtower:** `buildable` offers it only on the top floor (`sees_outside`). Its shooter hits only ground-level zombies outside the fences (`x < XL` or `x > XR`), never inside the shelter. A tower left on a lower floor by an old save cannot shoot, and its occupant is not a guard.
-- **Night plan:** `DUSK` seconds before dark `open_plan` sets `s.planning`, which stops `tick` like a visitor does. `choose_night(id, "yatak"|"yer"|"nobet")` fills `s.plan`; repeating `"nobet"` moves to the next of `posts(x)`. `confirm_plan` needs a pick for everyone in the team. Picks start empty every evening; reopening the plan the same evening keeps them. `x.rest` holds the sleeping place until morning, and sleepers never count as guards. People outside take their post on return.
-- **Sleep:** one sleeping area has `BEDS` beds (`x.bed`), by day and by night. Others sleep on the floor by the campfire, at about half speed and without healing. At night both rates are scaled by `NIGHT_REST`. When a fence falls `wake_side` rouses all sleepers and sends the armed ones to that fence.
 - **Day length:** `DAY` is 90 seconds and `NIGHT` 42. Daytime hunger, energy and morale loss are multiplied by `DAY_PACE`, so a day costs what it did at 62 seconds. Stranger and gang visits scale with `DAY`. Expeditions take `TUNING.trip` (1.45) times as long, in step with the day. Production, building and truck repair times are unchanged, so the truck is finished in fewer days than with the 62-second day.
 - **Person states:** at zero energy a guard who has not exchanged blows for two seconds enters `doze`. Anyone in a fight enters `down` at most once per `tot`. A teammate in `tasi` pulls them inside, where `safe` keeps enemies from targeting them. Until then they can be killed. Other new states are `sar` (bandaging), `oku` (reading), `tamir` (pistol repair) and `anma` (carving). `free_person` rejects `doze`, `down` and `sar`.
 - **Shared stock:** `s.med` (`sargi`, `agri`), `s.jewel`, `s.broken` (broken pistols), `s.book` and `s.wall` (carved names). They travel to the next camp without using load capacity.

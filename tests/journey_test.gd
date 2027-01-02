@@ -38,10 +38,6 @@ func _run() -> void:
 			g.answer_guest(true)
 		if not s.gang.is_empty():
 			g.gang_decision("ode")
-		if s.planning:
-			for x in s.team:
-				g.choose_night(x.id,"nobet")
-			g.confirm_plan()
 		if g.garage_active():
 			if g.road_ready():
 				print("Truck restored on day ",s.day)

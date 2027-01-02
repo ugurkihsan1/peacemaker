@@ -29,17 +29,10 @@ const JEWEL_VALUE = 3
 # Repair speed at a fence whose Kiler or Telsiz is not built yet.
 const BARE_REPAIR = 0.5
 const HELPLESS = ["doze","down"]
-## The night plan opens this many seconds before dark.
-const DUSK = 16.0
-const BEDS = 2
-## Energy per second asleep. At night it is spread over the whole night, so a bed matters.
-const BED_REST = 4.6
-const FLOOR_REST = 2.4
-const NIGHT_REST = 0.48
 const MED_NAMES = {"sargi":"sargı","agri":"ağrı kesici"}
 # Also merged into older saves, which do not have these keys.
-const ITEM_DEFAULTS = {"med":{"sargi":1,"agri":0},"jewel":0,"broken":0,"book":false,"wall":[],"planning":false,"plan":{},"planned":-1}
-const PERSON_DEFAULTS = {"hit":-99.0,"fell":-1,"woken":-1,"read":-1,"pain":false,"safe":false,"part":false,"rest":"","bed":false}
+const ITEM_DEFAULTS = {"med":{"sargi":1,"agri":0},"jewel":0,"broken":0,"book":false,"wall":[]}
+const PERSON_DEFAULTS = {"hit":-99.0,"fell":-1,"woken":-1,"read":-1,"pain":false,"safe":false,"part":false}
 
 var data: Dictionary
 var scouting: Dictionary
@@ -247,7 +240,7 @@ func settle() -> void:
 	weather.push_front("sakin")
 	s.merge({"day": 1, "night": false, "t": 0.0, "z": [], "q": [], "fx": [], "rooms": empty_rooms(),
 		"door": {"L": 70.0, "R": 70.0}, "guest": {}, "gang": {}, "raid": {}, "mn": 0, "brk": {},
-		"focus": 0, "gd": 0, "msg": {}, "evs": weather, "planning": false, "plan": {}}, true)
+		"focus": 0, "gd": 0, "msg": {}, "evs": weather}, true)
 	if s.no==1:
 		for room in s.rooms:
 			room.t=""
@@ -272,7 +265,7 @@ func settle() -> void:
 	for i in range(s.team.size()):
 		var x = s.team[i]
 		x.merge({"x":130.0+i%5*32.0,"y":288.0,"job":4,"st":"","crisis":0.0,"hold":false,
-			"dj":-1,"ad":-1,"arr":false,"going":false,"run":"","act":"","safe":false,"rest":"","bed":false}, true)
+			"dj":-1,"ad":-1,"arr":false,"going":false,"run":"","act":"","safe":false}, true)
 	for i in range(int(p.get("in", 0))):
 		spawn("R" if i else "L", {"x": 300.0 if i else 100.0, "y":388.0, "lurk":true})
 	forecast()
@@ -311,20 +304,19 @@ func assign(id: String, i: int, automatic: bool = false) -> bool:
 	var r = s.rooms[i]
 	if r.t == "atolye":
 		return false
-	if not automatic and not s.night and s.t < DAY-DUSK:
+	if not automatic and not s.night and s.t < DAY-16:
 		x.dj = i
 	if x.st=="tasi":
 		x.cd = 6.0
 	x.part = false
 	x.ad = i if automatic else -1
 	x.job = i
-	x.rest = ""
 	x.st = ""
 	x.tm = 0.0
 	x.hold = true
 	x.fresh = true
 	s.td[0] = 1
-	if not automatic and (s.night or s.t>DAY-DUSK) and is_post(x) and x.en<TIRED:
+	if not automatic and (s.night or s.t>DAY-16) and is_post(x) and x.en<TIRED:
 		notify(tired_message([x]),true)
 	return true
 
@@ -340,8 +332,6 @@ func waiting(x: Dictionary) -> bool:
 	return x.job==4 and not x.hold or empty_room(x.job) and fence_side(x.job)==""
 
 func is_post(x: Dictionary) -> bool:
-	if x.rest!="":
-		return false
 	var kind=s.rooms[x.job].t
 	return fence_side(x.job)!="" or kind=="kule" and sees_outside(x.job) and bool(data.ARM.get(x.arm,{}).get("gun",0))
 
@@ -427,114 +417,6 @@ func auto_defense() -> void:
 	s.td[3]=1
 	var tired=tired_guards()
 	notify("Herkes çitlere!"+(" "+tired_message(tired) if tired.size()>0 else ""),tired.size()>0)
-
-## The night plan. Time stops until the player has picked a place for everyone.
-## Picks start empty every evening; reopening it the same evening keeps them.
-func open_plan() -> bool:
-	if s.p!="oyun" or s.night or s.t<DAY-DUSK or s.planning:
-		return false
-	if s.planned!=s.tot:
-		s.plan={}
-	for id in s.plan.keys():
-		if person(id).is_empty():
-			s.plan.erase(id)
-	s.planning=true
-	return true
-
-func beds() -> int:
-	return BEDS if room_index("yatak")>=0 else 0
-
-func beds_planned() -> int:
-	return s.plan.values().filter(func(pick):return pick.rest=="yatak").size()
-
-## Where a person can stand guard: both fences, and the tower for someone with a gun.
-func posts(x: Dictionary) -> Array:
-	var list=[3,5]
-	var tower=room_index("kule")
-	if tower>=0 and sees_outside(tower) and data.ARM.get(x.arm,{}).get("gun",0):
-		list.append(tower)
-	return list
-
-func weaker_post() -> int:
-	var cover={"L":0.0,"R":0.0}
-	for id in s.plan:
-		var side=fence_side(s.plan[id].job)
-		if side!="":
-			cover[side]+=defense_score(person(id))
-	var l=side_count("L")
-	var r=side_count("R")
-	if l and not r:
-		return 3
-	if r and not l:
-		return 5
-	return 3 if (cover.L+0.1)/(l+0.4)<=(cover.R+0.1)/(r+0.4) else 5
-
-## choice: "yatak", "yer" or "nobet". Picking guard duty again moves to the next post.
-func choose_night(id: String, choice: String) -> bool:
-	var x=person(id)
-	var old=s.plan.get(id,{})
-	if not s.planning or x.is_empty() or choice not in ["yatak","yer","nobet"]:
-		return false
-	if choice=="yatak" and old.get("rest","")!="yatak" and beds_planned()>=beds():
-		return false
-	if choice!="nobet":
-		s.plan[id]={"rest":choice,"job":-1}
-	elif old.get("job",-1)>=0:
-		var list=posts(x)
-		s.plan[id].job=list[(list.find(old.job)+1)%list.size()]
-	else:
-		s.plan.erase(id)
-		s.plan[id]={"rest":"","job":weaker_post()}
-	return true
-
-func plan_ready() -> bool:
-	return s.planning and s.team.all(func(x):return s.plan.has(x.id))
-
-func confirm_plan() -> bool:
-	if not plan_ready():
-		return false
-	for x in s.team:
-		var pick=s.plan[x.id]
-		x.rest=pick.rest
-		x.bed=pick.rest=="yatak"
-		if pick.job<0:
-			continue
-		# People already on their way out take the post when they come back.
-		x.back=pick.job
-		if x.st in ["out","git"]:
-			continue
-		if x.st=="uyku":
-			x.st=""
-			x.arr=false
-		if x.job!=pick.job:
-			x.job=pick.job
-			x.ad=pick.job
-			x.fresh=true
-		x.hold=true
-	s.planning=false
-	s.planned=s.tot
-	s.td[0]=1
-	s.td[3]=1
-	return true
-
-## Beds are limited, so whoever finds none sleeps on the floor.
-func take_bed(x: Dictionary) -> bool:
-	if not x.bed and x.rest!="yer":
-		x.bed=s.team.filter(func(y):return y.bed).size()<beds()
-	return x.bed
-
-func sleep(x: Dictionary, bed: bool, dt: float) -> void:
-	x.en=minf(100,x.en+(BED_REST if bed else FLOOR_REST)*(NIGHT_REST if s.night else 1.0)*dt)
-	if bed:
-		x.hp=minf(100,x.hp+0.5*dt)
-	x.act="uyu" if bed else "yer"
-
-func rouse(x: Dictionary) -> void:
-	x.rest=""
-	x.bed=false
-	if x.st=="uyku":
-		x.st=""
-		x.arr=false
 
 func send_out(id: String, what: String) -> bool:
 	var x = person(id)
@@ -751,13 +633,6 @@ func wake_side(side: String) -> void:
 		if x.st=="doze" and fence_side(x.job)==side:
 			wake_up(x)
 			talk(x,"Girdiler!")
-		elif s.night and x.rest!="" and x.st!="out":
-			rouse(x)
-			talk(x,"Girdiler!")
-			if x.arm!="" and x.st=="":
-				x.job=3 if side=="L" else 5
-				x.ad=x.job
-				x.hold=true
 
 func collapse(x: Dictionary) -> void:
 	x.st = "down"
@@ -1064,8 +939,6 @@ func update_person(x: Dictionary, dt: float) -> void:
 	var c=character(x.id)
 	var k=archetype(x.id)
 	x.sayT=maxf(0,x.sayT-dt)
-	if x.bed and x.rest!="yatak" and x.st!="uyku" and (x.st!="" or s.rooms[x.job].t!="yatak"):
-		x.bed=false
 	var pace=1.0 if s.night else DAY_PACE
 	x.tok=clampf(x.tok-0.44*pace*dt*(2 if k=="ferit" else 1),0,100)
 	if x.st not in HELPLESS and (x.st!="uyku" or not x.arr):
@@ -1238,10 +1111,9 @@ func update_person(x: Dictionary, dt: float) -> void:
 			x.st="ye"
 			x.tm=2.2
 			talk(x,"Acıktım")
-		elif x.en<16 and not (s.planned==s.tot and is_post(x)) or s.night and x.rest!="" and foe.is_empty():
+		elif x.en<16:
 			x.st="uyku"
-			if x.rest=="":
-				talk(x,"Uykum var")
+			talk(x,"Uykum var")
 		elif x.tok<20 and x.warn<=0:
 			x.warn=9.0
 			talk(x,"Yemek yok!" if s.y<1 else "Su yok!")
@@ -1267,17 +1139,14 @@ func update_person(x: Dictionary, dt: float) -> void:
 		return
 	if x.st=="uyku":
 		var bed=room_index("yatak")
-		var in_bed=take_bed(x)
-		var rest=bed if in_bed else fire
-		var all_night=s.night and x.rest!=""
+		var rest=bed if bed>=0 else fire
 		x.arr=go_to(x,room_x(rest)-24+(s.team.find(x)%5)*13,floor_y(rest),move_speed(x),dt)
 		if x.arr:
-			sleep(x,in_bed,dt)
-			if all_night and x.tok<15 and s.y>=1 and s.s>=1:
-				x.st="ye"
-				x.tm=2.2
-				x.arr=false
-			elif x.en>=88 and not all_night:
+			x.en=minf(100,x.en+(4.6 if bed>=0 else 2.4)*dt)
+			if bed>=0:
+				x.hp=minf(100,x.hp+0.5*dt)
+			x.act="uyu" if bed>=0 else "otur"
+			if x.en>=88:
 				x.st=""
 				x.arr=false
 		return
@@ -1338,7 +1207,9 @@ func update_person(x: Dictionary, dt: float) -> void:
 	elif r.t=="garaj":
 		work_on_truck(x,dt)
 	elif r.t=="yatak":
-		sleep(x,take_bed(x),dt)
+		x.en=minf(100,x.en+4.6*dt)
+		x.hp=minf(100,x.hp+0.6*dt)
+		x.act="uyu"
 	elif r.t=="ates":
 		x.mor=minf(100,x.mor+2*dt)
 		for y in home():
@@ -1418,8 +1289,6 @@ func update_zombie(z: Dictionary, dt: float) -> void:
 		if prey.st=="doze":
 			wake_up(prey)
 			talk(prey,"Ah!")
-		elif prey.st=="uyku":
-			rouse(prey)
 		hurt(prey,(6 if z.k else 4.5)*dt,"çete baskını" if z.k else "ısırılan yabancı" if z.infected else "zombiler")
 		return
 	if outside and s.door[z.side]>0:
@@ -1645,7 +1514,7 @@ func bond() -> void:
 						note(msg)
 
 func tick(dt: float) -> void:
-	if s.p!="oyun" or not s.guest.is_empty() or not s.gang.is_empty() or s.planning:
+	if s.p!="oyun" or not s.guest.is_empty() or not s.gang.is_empty():
 		return
 	s.t+=dt
 	s.run+=dt
@@ -1694,8 +1563,6 @@ func tick(dt: float) -> void:
 			s.gg=s.no
 			gang_come()
 			return
-		if s.t>=DAY-DUSK and s.planned!=s.tot and open_plan():
-			return
 	if not s.night and s.t>=DAY:
 		s.night=true
 		s.t=0.0
@@ -1725,7 +1592,6 @@ func tick(dt: float) -> void:
 		s.z=s.z.filter(func(z): return not z.k and z.x>XL-6 and z.x<XR+6)
 		bond()
 		for x in s.team:
-			rouse(x)
 			if x.pain:
 				x.pain=false
 				x.hp=maxf(minf(x.hp,1),x.hp-10)
