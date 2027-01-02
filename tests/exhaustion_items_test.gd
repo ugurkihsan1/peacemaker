@@ -211,10 +211,9 @@ func check_items(g) -> void:
 	check(friend.mor==60 and other.mor==54 and g.unmourned().is_empty(),"memorial comforts everyone, friends most")
 	g.s.gang={"y":6,"n":2,"side":"L","old":""}
 	g.s.y=3.0
-	g.s.jewel=1
-	check(g.gang_decision("mucevher") and g.s.jewel==0 and g.s.y==0,"one jewel replaces three food in tribute")
-	g.s.gang={"y":6,"n":2,"side":"L","old":""}
-	check(not g.gang_decision("mucevher"),"no jewels, no jewel tribute")
+	check(not g.gang_decision("ode") and not g.s.gang.is_empty(),"insufficient tribute keeps the decision open")
+	g.s.y=6
+	check(g.gang_decision("ode") and g.s.y==0,"food pays the full tribute")
 
 ## Rules from the garage stop and the exhaustion package working together.
 func check_garage(g) -> void:

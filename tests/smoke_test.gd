@@ -148,9 +148,15 @@ func _run() -> void:
 	state.s.t=state.DAY-0.01
 	state.tick(0.05)
 	check(state.s.night and state.s.q.size()>0,"day turns to night and attack queue created")
-	advance(state,25)
+	var fence_hit=false
+	for frame in range(500):
+		var left=state.s.door.L
+		var right=state.s.door.R
+		state.tick(0.05)
+		if state.s.door.L<left or state.s.door.R<right:
+			fence_hit=true
 	check(state.s.zid>0,"night enemies spawn")
-	check(state.s.kills>0 or state.s.door.L<70 or state.s.door.R<70,"combat or fence damage occurs")
+	check(state.s.kills>0 or fence_hit,"combat or fence damage occurs")
 	var mol=state.s.mol
 	check(state.throw_molotov("L") and state.s.mol==mol-1,"molotov consumes stock")
 	state.s.night=false
@@ -175,10 +181,12 @@ func _run() -> void:
 	check(state.s.g.l.y+state.s.g.l.s+state.s.g.l.m<=32,"truck load capacity")
 	check(state.upgrade_car() and state.s.car==2 and state.s.g.come.size()<=8,"vehicle upgrade changes capacity")
 	check(state.migrate("okul") and state.s.no==2 and state.s.pl=="okul" and state.s.rooms[8].t=="revir","migration to school with prebuilt infirmary")
+	state.s.jewel=2 # Legacy save.
 	check(state.save_game(),"save game")
 	var restored=load("res://scripts/core/game_state.gd").new()
 	restored.save_path=state.save_path
 	check(restored.load_game() and restored.s.no==state.s.no and restored.s.team.size()==state.s.team.size() and restored.speed==0,"restore game with paused simulation")
+	check(not restored.s.has("jewel") and restored.s.med==state.s.med,"legacy saves drop only retired stock")
 	restored.s.rooms.resize(9)
 	restored.s.rooms[6].b="bahce"
 	restored.s.rooms[6].p=0.4

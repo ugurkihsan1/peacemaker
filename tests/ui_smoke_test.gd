@@ -129,15 +129,14 @@ func _run() -> void:
 	check(picker.decision and picker.visible and not game.drawer.visible and choices.get_child_count()==3,"gang choices replace regular panel")
 	check(not "%" in choices.get_child(1).accessibility_name,"bargaining hides odds without Hatice")
 	g.s.team.append(g.make_person("hatice",200,4))
-	g.s.jewel=1
 	g.s.y=g.s.gang.y-3
 	game.refresh_panel()
-	check("%" in choices.get_child(2).accessibility_name,"Hatice identifies negotiation odds")
+	check(choices.get_child(0).disabled and "%" in choices.get_child(1).accessibility_name,"Hatice identifies negotiation odds")
 	g.s.team.pop_back()
+	g.s.y=g.s.gang.y
 	game.refresh_panel()
-	check(choices.get_child_count()==4 and choices.get_child(0).disabled and not choices.get_child(1).disabled,"mixed tribute is affordable without full food")
-	choices.get_child(1).pressed.emit()
-	check(g.s.gang.is_empty() and g.s.jewel==0 and g.s.y==0 and not picker.visible,"one mixed payment returns to the shelter")
+	choices.get_child(0).pressed.emit()
+	check(g.s.gang.is_empty() and g.s.y==0 and not picker.visible,"food tribute returns to shelter")
 	g.s.y=30.0
 	g.s.s=30.0
 	g.s.m=40.0

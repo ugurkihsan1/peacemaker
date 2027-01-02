@@ -62,7 +62,6 @@ var head_bg: PanelContainer
 var intro_help: Button
 var rendered_mode=""
 var time_label: Label
-var dial: Control
 var phase_icon: TextureRect
 const DAY_ICON=preload("res://assets/hud/day.svg")
 const NIGHT_ICON=preload("res://assets/hud/night.svg")
@@ -474,35 +473,6 @@ func task_button(caption:String,page:String,icon:Texture2D,primary:bool) -> Butt
 		b.add_theme_stylebox_override(state,box)
 	return b
 
-func draw_dial(dial:Control) -> void:
-	var c=dial.size/2
-	var r=minf(c.x,c.y)-1
-	dial.draw_circle(c,r,Color("#8a9484"),true,-1,true)
-	dial.draw_circle(c,r-1.6,BG,true,-1,true)
-	dial.draw_arc(c,r-5,PI*0.82,PI*2.18,48,Color("#e1d4ad"),1.3,true)
-	for i in range(13):
-		var needle=Vector2.from_angle(PI*(0.82+1.36*i/12))
-		dial.draw_line(c+needle*(r-5),c+needle*(r-8 if i%3==0 else r-6),INK,1.2,true)
-	var angle=PI*(0.82+1.36*(1-clock.ratio))
-	var axis=Vector2.from_angle(angle)
-	dial.draw_line(c-axis*4,c+axis*(r-3),Color("#ff6637"),2.2,true)
-	dial.draw_circle(c,3,Color("#e1d4ad"),true,-1,true)
-
-func draw_counter(counter:Control) -> void:
-	var w=counter.size.x
-	var y=roundf(counter.size.y/2)
-	counter.draw_rect(Rect2(0,y-14,w,29),Color("#6e7566"))
-	counter.draw_rect(Rect2(1,y-14,w-2,28),Color("#0d1716"))
-	for i in range(int(w/15)):
-		counter.draw_rect(Rect2(2+i*15,y-12,14,24),Color("#26302a"))
-		counter.draw_line(Vector2(2+i*15,y),Vector2(16+i*15,y),Color("#0e1816"))
-
-func draw_grille(control:Control) -> void:
-	var y=control.size.y/2
-	for i in range(0,int(control.size.x)-6,7):
-		control.draw_line(Vector2(i+4,y-9),Vector2(i+4,y+9),Color("#65786c"),3)
-		control.draw_line(Vector2(i+3,y-10),Vector2(i+3,y+8),BG,3)
-
 func build_interface() -> void:
 	theme=make_theme()
 	var background=ColorRect.new()
@@ -512,7 +482,7 @@ func build_interface() -> void:
 	root=vbox(self,0)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	head_bg=PanelContainer.new()
-	var head_style=style(Color("#354b44"),0)
+	var head_style=style(BG,0)
 	head_style.set_content_margin_all(0)
 	head_bg.add_theme_stylebox_override("panel",head_style)
 	root.add_child(head_bg)
@@ -523,22 +493,9 @@ func build_interface() -> void:
 	var stats=hbox(toolbar,8)
 	stats.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	stats.custom_minimum_size.y=36
-	stats.draw.connect(func():
-		stats.draw_rect(Rect2(0,0,stats.size.x,stats.size.y),BG)
-		var bottom=stats.size.y-1
-		stats.draw_line(Vector2(0,bottom),Vector2(stats.size.x,bottom),Color("#3a3933"))
-		for n in range(4,7):
-			var x=stats.get_child(n).position.x-4
-			stats.draw_line(Vector2(x,bottom/2-8),Vector2(x,bottom/2+8),Color("#524e43"))
-	)
-	stats.resized.connect(stats.queue_redraw)
 	var inset=Control.new()
-	inset.custom_minimum_size.x=4
+	inset.custom_minimum_size.x=8
 	stats.add_child(inset)
-	dial=Control.new()
-	dial.custom_minimum_size=Vector2(50,36)
-	dial.draw.connect(draw_dial.bind(dial))
-	stats.add_child(dial)
 	phase_icon=TextureRect.new()
 	phase_icon.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	stats.add_child(phase_icon)
@@ -552,24 +509,19 @@ func build_interface() -> void:
 	var names=["Yemek","Su","Malzeme"]
 	var icons=[preload("res://assets/hud/food.svg"),preload("res://assets/hud/water.svg"),preload("res://assets/hud/supplies.svg")]
 	for i in range(3):
-		var group=hbox(stats,4)
-		group.custom_minimum_size.x=74
+		var group=hbox(stats,6)
+		group.custom_minimum_size.x=72
 		var icon=TextureRect.new()
 		icon.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		icon.texture=icons[i]
 		icon.tooltip_text=names[i]
 		icon.mouse_filter=Control.MOUSE_FILTER_PASS
 		group.add_child(icon)
-		var counter=Control.new()
-		counter.custom_minimum_size.x=48
-		counter.draw.connect(draw_counter.bind(counter))
-		group.add_child(counter)
-		var stat=label(counter,"",21,INK)
-		stat.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		stat.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var stat=label(group,"",23,INK)
+		stat.custom_minimum_size.x=36
+		stat.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 		var digits=FontVariation.new()
 		digits.base_font=theme.get_font("font","Title")
-		digits.spacing_glyph=4
 		digits.opentype_features={TextServerManager.get_primary_interface().name_to_tag("tnum"):1}
 		stat.add_theme_font_override("font",digits)
 		stat.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -586,27 +538,19 @@ func build_interface() -> void:
 	speed_button.add_theme_font_override("font",theme.get_font("font","Title"))
 	command_button=bar_button(controls,"İş ver",144,auto_command,WORK_ICON,true)
 	molotov_button=bar_button(controls,"Molotof",134,toggle_molotov)
-	var vent=Control.new()
-	vent.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	vent.draw.connect(draw_grille.bind(vent))
-	controls.add_child(vent)
+	var spacer=Control.new()
+	spacer.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	controls.add_child(spacer)
 	if OS.has_feature("web"):
 		add_fullscreen_button(controls)
 	var help_btn=bar_button(controls,"",52,show_help,preload("res://assets/hud/help.svg"))
 	help_btn.tooltip_text="Nasıl oynanır?"
 	help_btn.accessibility_name=help_btn.tooltip_text
-	var new_btn=bar_button(controls,"Menü",88,return_to_menu,preload("res://assets/hud/restart.svg"))
+	var new_btn=bar_button(controls,"Menü",74,return_to_menu)
 	new_btn.tooltip_text="Ana menü"
-	var gap=Control.new()
-	gap.custom_minimum_size.y=2
-	header.add_child(gap)
 	clock=ProgressBar.new()
 	clock.show_percentage=false
-	clock.custom_minimum_size.y=4
-	clock.draw.connect(func():
-		for n in range(1,48):
-			var x=roundf(clock.size.x*n/48.0)
-			clock.draw_rect(Rect2(x,0,2 if n%6==0 else 1,4),BG))
+	clock.custom_minimum_size.y=3
 	for part in ["background","fill"]:
 		var track=style(Color("#bd583c") if part=="fill" else TILE,0)
 		track.set_content_margin_all(0)
@@ -1457,7 +1401,7 @@ func render_care(x:Dictionary) -> void:
 func stock_text() -> String:
 	var s=g.s
 	var parts=[]
-	for item in [[s.med.sargi,"sargı"],[s.med.agri,"ağrı kesici"],[s.jewel,"mücevher"]]:
+	for item in [[s.med.sargi,"sargı"],[s.med.agri,"ağrı kesici"]]:
 		if item[0]>0:
 			parts.append("%d %s" % item)
 	return (g.garage_status(root.size.x<700) if g.garage_active() else g.pl().n)+("\n"+" · ".join(parts) if parts else "")
@@ -1685,7 +1629,7 @@ func update_detail() -> void:
 		detail.text=stock_text()
 		summary_people.text="%d kişi" % g.home().size()
 
-enum DoorIcon { QUESTION, ENTER, LEAVE, FOOD, JEWEL, TALK, REFUSE }
+enum DoorIcon { QUESTION, ENTER, LEAVE, FOOD, TALK, REFUSE }
 
 func door_choice(index:DoorIcon,title:String,subtitle:String,accent:Color,command:Callable,enabled:bool=true) -> void:
 	var art=AtlasTexture.new()
@@ -1727,15 +1671,7 @@ func render_gang() -> void:
 	if gang.old!="":
 		info+="\nAralarında %s var." % g.person_name(gang.old)
 	var stock="Erzak  ·  %d yemek" % floori(s.y)
-	if s.jewel>0:
-		stock+="   ·   %d mücevher" % s.jewel
 	door_choice(DoorIcon.FOOD,"Yemek ver","%d yemek" % gang.y,Color("#abc589"),g.gang_decision.bind("ode"),s.y>=gang.y)
-	if s.jewel>0:
-		var price=g.jewel_tribute()
-		var payment="%d mücevher" % price.jewel
-		if price.y>0:
-			payment+=" + %d yemek" % price.y
-		door_choice(DoorIcon.JEWEL,"Mücevher ver",payment,Color("#93c6cd"),g.gang_decision.bind("mucevher"),s.y>=price.y)
 	var hint="%%%d başarı" % roundi(100*g.talk_odds()) if g.has_trait("hatice") else "Daha az teklif et"
 	door_choice(DoorIcon.TALK,"Pazarlık et",hint,HOT,g.gang_decision.bind("ikna"))
 	door_choice(DoorIcon.REFUSE,"Reddet","Ödeme yapma",Color("#ec9875"),g.gang_decision.bind("red"))
@@ -1790,20 +1726,19 @@ func update_hud() -> void:
 	time_label.text="Göç" if s.p=="goc" else "Yolculuk bitti" if s.p=="son" else "" if s.p=="sec" else "%s %d/%d%s" % [
 		"Gece" if s.night else "Gün",s.day,g.pl().days," · "+g.data.EVT[g.ev()][0] if g.ev()!="sakin" else ""]
 	if g.garage_active():
-		time_label.text=("Gece " if s.night else "Gün ")+str(s.day)+" · "+g.data.EVT[g.ev()][0]
+		time_label.text=("Gece " if s.night else "Gün ")+str(s.day)
+		if g.ev()!="sakin":
+			time_label.text+=" · "+g.data.EVT[g.ev()][0]
 	phase_icon.texture=NIGHT_ICON if playing and s.night else DAY_ICON
 	phase_icon.visible=playing
 	clock.visible=playing or s.p=="son"
 	speed_button.visible=playing
 	for i in range(3):
 		var amount=floori(s.get(["y","s","m"][i],0))
-		resource_labels[i].text="%03d" % amount
-		resource_labels[i].get_parent().custom_minimum_size.x=48 if amount<1000 else 68
+		resource_labels[i].text=str(amount)
 		resource_labels[i].add_theme_color_override("font_color",SUN if amount<=2 else INK)
 	clock.max_value=g.NIGHT if s.night else g.DAY
 	clock.value=clock.max_value-s.get("t",0)
-	dial.visible=playing
-	dial.queue_redraw()
 	if playing:
 		speed_button.icon=null if g.speed==0 else preload("res://assets/hud/speed.svg")
 		speed_button.text="Ⅱ" if g.speed==0 else "%d×" % int(g.speed)

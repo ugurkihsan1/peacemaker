@@ -19,7 +19,7 @@ Hedef Godot 4.3+; bu aktarım Godot 4.8 ile headless test edildi. Windows/macOS 
 - İlk durak yalnızca ateş başı ve garajla başlar; kiler, telsiz, yatak yeri ve mutfak boş odalara kurulur. Sekiz parça ve dört onarımla kamyonet hazırlanınca yola çıkılır.
 - Gece nöbetçileri yerinden ayrılmaz; enerjisi biten uyuyakalır (dokunup uyandırılır), dövüşürken biten bitkin düşer.
 - Keşifte gidilecek yer seçilir. Yerlerin eşyası, tehlikesi ve yolu farklıdır; eşya biter. Sayılar `data/scouting.json` içinde.
-- Sargı, ağrı kesici, bozuk tabanca onarımı, ortak kitap, anma duvarı ve mücevherle haraç.
+- Sargı, ağrı kesici, bozuk tabanca onarımı, ortak kitap, anma duvarı ve erzakla haraç.
 - Orijinal 62 saniye gündüz / 42 saniye gece, hava olayları, çitler ve düşmanlar.
 - Kapıya gelen yabancıları sorgula, içeri al veya reddet; gizli özellikler ve çete haracı.
 - Yeni oyunda ilk seçtiğin karakter baltayla başlar. Sağ üstteki ekip listesinden silaha, ardından alıcıya dokun. İki kişi de silahlıysa silahlarını takas ederler.

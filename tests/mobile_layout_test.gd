@@ -183,7 +183,6 @@ func _run() -> void:
 	await settle()
 	check_layout(game,"return to overview")
 	g.s.med={"sargi":2,"agri":2}
-	g.s.jewel=2
 	var garage=[g.s.repair.step,g.s.repair.found]
 	for step in range(4):
 		for found in range(3):
@@ -199,7 +198,6 @@ func _run() -> void:
 	g.s.repair.step=garage[0]
 	g.s.repair.found=garage[1]
 	g.s.med={"sargi":1,"agri":0}
-	g.s.jewel=0
 	game.refresh_panel()
 	await settle()
 	g.s.night=false

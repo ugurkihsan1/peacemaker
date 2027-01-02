@@ -23,13 +23,12 @@ const TIRED = 40.0
 const PAIN_HP = 80.0
 # Kept low because the garage stop already spends materials on rooms and the truck.
 const PISTOL_COST = 2
-const JEWEL_VALUE = 3
 # Repair speed at a fence whose Kiler or Telsiz is not built yet.
 const BARE_REPAIR = 0.5
 const HELPLESS = ["doze","down"]
 const MED_NAMES = {"sargi":"sargı","agri":"ağrı kesici"}
 # Also merged into older saves, which do not have these keys.
-const ITEM_DEFAULTS = {"med":{"sargi":1,"agri":0},"jewel":0,"broken":0,"book":false,"wall":[]}
+const ITEM_DEFAULTS = {"med":{"sargi":1,"agri":0},"broken":0,"book":false,"wall":[]}
 const PERSON_DEFAULTS = {"hit":-99.0,"fell":-1,"woken":-1,"read":-1,"pain":false,"safe":false,"part":false}
 
 var data: Dictionary
@@ -543,9 +542,6 @@ func extra_finds(x: Dictionary) -> String:
 	if s.trip==1 and not s.book:
 		s.book = true
 		found += ", bir kitap"
-	if randf()<scouting.TUNING.jewel:
-		s.jewel += 1
-		found += ", 1 mücevher"
 	var gun = s.places.get(x.what,{}).get("gun","")
 	if s.trip==2:
 		s.broken += 1
@@ -1404,29 +1400,12 @@ func gang_come() -> void:
 func talk_odds() -> float:
 	return minf(0.9,0.1+voice()*0.13)
 
-## Tribute paid with jewellery first; food covers what is missing.
-func jewel_tribute() -> Dictionary:
-	var jewels=mini(int(s.jewel),ceili(s.gang.y/float(JEWEL_VALUE)))
-	return {"jewel":jewels,"y":maxi(0,int(s.gang.y)-jewels*JEWEL_VALUE)}
-
 func gang_decision(action: String) -> bool:
-	if s.gang.is_empty() or action not in ["ode","mucevher","ikna","red"]:
+	if s.gang.is_empty() or action not in ["ode","ikna","red"]:
 		return false
 	var g=s.gang
 	if action=="ode" and s.y<g.y:
 		return false
-	if action=="mucevher":
-		var price=jewel_tribute()
-		if price.jewel<=0 or s.y<price.y:
-			return false
-		s.gang={}
-		s.jewel-=price.jewel
-		s.y-=price.y
-		var paid="%d mücevher" % price.jewel+(" ve %d yemek" % price.y if price.y>0 else "")
-		group_mood(-5,"çeteye haraç verildi")
-		notify("%s verdin, çete gitti" % paid)
-		note("Çeteye %s verdin" % paid)
-		return true
 	s.gang={}
 	if action=="ode":
 		s.y-=g.y
@@ -1752,6 +1731,7 @@ func load_game() -> bool:
 	if not doc is Dictionary or not doc.has("state") or not doc.state is Dictionary or doc.state.get("v")!=6:
 		return false
 	s=doc.state
+	s.erase("jewel")
 	if s.rooms.size()==9:
 		s.rooms.append_array(empty_rooms().slice(9))
 	meta=doc.get("meta",meta)
