@@ -93,7 +93,6 @@ var profile_close: Button
 var profile_arrows: Array[Button]=[]
 var profile_skills: Array[Label]=[]
 var profile_meters: Array[ProgressBar]=[]
-var info_button: Button
 var profile_face: TextureRect
 var profile_name: Label
 var profile_job: Label
@@ -705,7 +704,7 @@ func _input(event: InputEvent) -> void:
 	if not is_instance_valid(sound_panel):
 		return
 	if info_panel.visible and event.is_action_pressed("ui_cancel"):
-		close_team()
+		return_to_crew()
 		get_viewport().set_input_as_handled()
 		return
 	if team_panel.visible and event.is_action_pressed("ui_cancel"):
@@ -883,6 +882,7 @@ func add_card(parent:Node,id:String,mode:String,on:bool,callback:Callable) -> vo
 	if mode=="oyun":
 		b.transferring=weapon_transfer
 		b.weapon_pressed.connect(select_weapon)
+		b.inspect_pressed.connect(inspect_survivor)
 	b.tooltip_text="%s • %s" % [b.cdata.n,b.cdata.j]
 	b.compact=mode=="oyun" or (mode=="goc" and g.s.team.size()>5)
 	var tile=style((Color("#f6d28e") if on else Color("#d8ceb2")) if mode=="sec" else (Color("#524633") if on else PANEL),13)
@@ -979,13 +979,13 @@ func build_profile() -> void:
 	info_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	info_panel.gui_input.connect(func(event):
 		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-			close_team())
+			return_to_crew())
 	profile_sheet=Panel.new()
 	profile_sheet.add_theme_stylebox_override("panel",style(BG,18))
 	info_panel.add_child(profile_sheet)
 	profile_title=label(profile_sheet,"",28,INK)
 	profile_title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	profile_close=hud_button(profile_sheet,"Kapat  ×",112,close_team)
+	profile_close=hud_button(profile_sheet,"‹  Ekip",112,return_to_crew)
 	profile_close.add_theme_stylebox_override("normal",style(PANEL,10))
 	profile_card=Panel.new()
 	profile_card.add_theme_stylebox_override("panel",style(PANEL,13))
@@ -1105,19 +1105,14 @@ func build_team_panel() -> void:
 	team_arrow.add_theme_constant_override("h_separation",1)
 	team_arrow.add_theme_font_size_override("font_size",25)
 	team_arrow.accessibility_name="Ekip"
-	info_button=hud_button(stage,"Bilgi",56,toggle_info)
-	info_button.add_theme_font_size_override("font_size",17)
-	for control in [team_arrow,info_button]:
-		var tab=style(PANEL,4)
-		tab.set_content_margin_all(4)
-		tab.border_width_top=0
-		tab.border_width_right=3
-		tab.border_color=Color("#b45c44")
-		control.add_theme_stylebox_override("normal",tab)
-		control.offset_left=8
-		control.offset_right=64
-		control.offset_top=8 if control==team_arrow else 72
-		control.offset_bottom=control.offset_top+56
+	var tab=style(PANEL,4)
+	tab.set_content_margin_all(4)
+	tab.border_width_top=0
+	tab.border_width_right=3
+	tab.border_color=Color("#b45c44")
+	team_arrow.add_theme_stylebox_override("normal",tab)
+	team_arrow.position=Vector2(8,8)
+	team_arrow.size=Vector2(56,56)
 
 func toggle_team() -> void:
 	if team_panel.visible:
@@ -1149,7 +1144,7 @@ func arrange_team() -> void:
 	var rows=ceili(float(count)/columns)
 	var width=minf(available.x,columns*250+32)
 	width=maxf(width,minf(480,available.x))
-	var height=minf(available.y,94+rows*(386 if rows==1 else 270)+(rows-1)*10)
+	var height=minf(available.y,94+rows*(442 if rows==1 else 294)+(rows-1)*10)
 	team_sheet.size=Vector2(width,height)
 	team_sheet.position=root.position+((root.size-team_sheet.size)/2).floor()
 	team_sheet.pivot_offset=team_sheet.size/2
@@ -1172,21 +1167,20 @@ func _notification(what:int) -> void:
 	if what==NOTIFICATION_DRAG_BEGIN and is_instance_valid(team_panel) and team_panel.visible:
 		close_team()
 
-func toggle_info() -> void:
-	if weapon_transfer:
-		clear_selection()
-		refresh_panel()
-	if info_panel.visible:
-		close_team()
+func inspect_survivor(id:String) -> void:
+	if g.person(id).is_empty():
 		return
 	close_team()
-	if expanded:
-		toggle_drawer()
-	viewed_id=selected_id if selected_id!="" else g.s.team[0].id
+	viewed_id=id
 	info_panel.visible=true
 	refresh_team_info()
 	arrange_profile()
 	open_sheet(profile_sheet)
+
+func return_to_crew() -> void:
+	close_team()
+	if team_arrow.visible:
+		toggle_team()
 
 func close_team() -> void:
 	if team_motion:
@@ -1225,7 +1219,7 @@ func refresh_team_info() -> void:
 		profile_stats[i].text=str(roundi(values[i]))
 		profile_meters[i].value=values[i]
 	team_info.text=profile_notes(person)
-	transfer_button.visible=person.arm!="" and g.free_person(person)
+	transfer_button.visible=not weapon_transfer and not choosing_worker and person.arm!="" and g.free_person(person)
 	if transfer_button.visible:
 		transfer_button.icon=CharacterCard.WEAPONS.get(person.arm)
 		transfer_button.text=g.data.ARM[person.arm].n+"  ·  Silahı ver"
@@ -1275,7 +1269,6 @@ func layout_panel() -> void:
 	stage.size_flags_stretch_ratio=0.80 if selecting else 0.75 if g.s.p=="goc" else 1.25
 	panel.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED if camp else ScrollContainer.SCROLL_MODE_AUTO
 	team_arrow.visible=camp and not g.s.team.is_empty()
-	info_button.visible=team_arrow.visible
 	if not team_arrow.visible:
 		close_team()
 	quick_actions.visible=has_selection and selected_room<0 and g.free_person(g.person(selected_id)) and not weapon_transfer
@@ -1659,7 +1652,7 @@ func render_room() -> void:
 	var room=g.s.rooms[i]
 	var kind=room.t if room.t!="" else room.b
 	var animate=i!=stage.selected_room
-	if choosing_worker and team_panel.visible and kind!="" and room.t!="atolye":
+	if choosing_worker and (team_panel.visible or info_panel.visible) and kind!="" and room.t!="atolye":
 		return
 	choosing_worker=false
 	detail=room_picker.detail

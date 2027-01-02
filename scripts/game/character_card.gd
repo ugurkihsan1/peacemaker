@@ -13,6 +13,8 @@ var active = false
 var compact = false
 var transferring = false
 var weapon_button: Button
+var inspect_button: Button
+signal inspect_pressed(id: String)
 signal weapon_pressed(id: String)
 const WEAPONS={
 	"balta":preload("res://assets/hud/axe.svg"),
@@ -35,6 +37,23 @@ func _ready() -> void:
 		size_flags_vertical=Control.SIZE_EXPAND_FILL
 		custom_minimum_size.y=116
 		accessibility_name=cdata.n+" · "+cdata.j
+		inspect_button=Button.new()
+		inspect_button.text="İncele  ›"
+		inspect_button.accessibility_name=cdata.n+" · İncele"
+		inspect_button.add_theme_font_size_override("font_size",19)
+		for state in ["normal","hover","pressed"]:
+			var plate=StyleBoxFlat.new()
+			plate.set_corner_radius_all(8)
+			plate.bg_color=Color("#122421") if state=="normal" else Color("#39544b")
+			inspect_button.add_theme_stylebox_override(state,plate)
+		inspect_button.add_theme_color_override("font_color",GOLD)
+		add_child(inspect_button)
+		inspect_button.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		inspect_button.offset_left=8
+		inspect_button.offset_right=-8
+		inspect_button.offset_top=-52
+		inspect_button.offset_bottom=-7
+		inspect_button.pressed.connect(func():inspect_pressed.emit(record.id))
 		if record.arm in WEAPONS:
 			weapon_button=Button.new()
 			weapon_button.icon=WEAPONS[record.arm]
@@ -108,8 +127,9 @@ func _draw() -> void:
 
 func draw_survivor(values:Array) -> void:
 	var w=size.x
-	var tall=size.y>=335
-	var compact_row=size.y<216
+	var tall=size.y>=390
+	var compact_row=size.y<250
+	var dense=size.y<216
 	var task=model.job_text(record)
 	if transferring:
 		task="İptal" if active else "Dışarıda" if record.st=="out" else "Takas" if record.arm!="" else "Ver"
@@ -125,10 +145,17 @@ func draw_survivor(values:Array) -> void:
 		var start=r*2+19
 		var space=w-start-(50 if weapon_button else 8)
 		caption(cdata.n,start,32,space,22,GOLD if active else TEXT,false,true)
-		caption(cdata.j,start,54,space,16,SECONDARY)
+		caption(task if dense else cdata.j,start,52,space,16,accent if dense else SECONDARY)
+		if dense:
+			for i in range(4):
+				var x=10+(i%2)*(w-12)/2
+				var y=75+floori(i/2.0)*21
+				caption(["Sağlık","Tokluk","Enerji","Moral"][i],x,y,50,15,SECONDARY)
+				caption(str(roundi(values[i])),x+50,y,36,16,METER_COLORS[i],true,true)
+			return
 		caption(task,12,76 if compact_row else 96,w-24,18,accent,false,true)
 	var first=264 if tall else 95 if compact_row else 122
-	var step=(size.y-first-13)/3.0
+	var step=(size.y-first-64)/3.0
 	var names=["Sağlık","Tokluk","Enerji","Moral"]
 	for i in range(4):
 		var y=roundf(first+step*i)
