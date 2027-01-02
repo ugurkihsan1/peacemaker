@@ -32,7 +32,9 @@ func _ready() -> void:
 	focus_mode = Control.FOCUS_ALL
 	clip_contents = true
 	if mode=="oyun":
+		size_flags_vertical=Control.SIZE_EXPAND_FILL
 		custom_minimum_size.y=116
+		accessibility_name=cdata.n+" · "+cdata.j
 		if record.arm in WEAPONS:
 			weapon_button=Button.new()
 			weapon_button.icon=WEAPONS[record.arm]
@@ -46,10 +48,10 @@ func _ready() -> void:
 				weapon_button.add_theme_stylebox_override(state,box)
 			add_child(weapon_button)
 			weapon_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-			weapon_button.offset_left=-44
-			weapon_button.offset_right=-2
-			weapon_button.offset_top=3
-			weapon_button.offset_bottom=47
+			weapon_button.offset_left=-51
+			weapon_button.offset_right=-5
+			weapon_button.offset_top=5
+			weapon_button.offset_bottom=51
 			weapon_button.disabled=record.st=="out"
 			weapon_button.pressed.connect(func():weapon_pressed.emit(record.id))
 
@@ -83,37 +85,62 @@ func _draw() -> void:
 			draw_arc(mark,13,0,TAU,32,Color("#ab381b"),2,true)
 			draw_polyline(PackedVector2Array([mark+Vector2(-7,-1),mark+Vector2(-2,5),mark+Vector2(10,-10)]),Color("#ab381b"),3,true)
 		return
-	var task = model.job_text(record) if mode == "oyun" else "Geliyor" if active else "Kalıyor"
+	var task = "Geliyor" if active else "Kalıyor"
 	var values = [record.hp,record.tok,record.en,record.mor]
 	var base = size.y - 56
 	if mode=="oyun":
-		if active:
-			draw_rect(Rect2(5,0,w-10,3),GOLD)
-		draw_portrait(Vector2(w/2 if record.arm=="" else (w-42)/2,25),18)
-		base=63
-		if transferring:
-			task="İptal" if active else "Dışarıda" if record.st=="out" else "Takas" if record.arm!="" else "Ver"
-	elif compact:
+		draw_survivor(values)
+		return
+	if compact:
 		draw_portrait(Vector2(w/2-18,26),20)
 		base = 66
 	else:
 		draw_portrait(Vector2(w/2,32),28)
-	var in_trouble=mode=="oyun" and record.st in model.HELPLESS
 	caption(cdata.n,3,base,w-6,18,GOLD if active else TEXT,true,true)
-	caption(task,3,base+19,w-6,16,METER_COLORS[0] if in_trouble else MINT if transferring and record.st!="out" else SECONDARY,true)
+	caption(task,3,base+19,w-6,16,SECONDARY,true)
 	for i in range(values.size()):
 		var bar = Rect2(10,base+27+i*6,w-20,4)
-		if mode=="oyun":
-			bar=Rect2(9,88+i*6,w-18,4)
-		elif compact:
+		if compact:
 			bar = Rect2(w/2+7,12+i*8,31,5)
 		draw_rect(bar,Color("#43413c"))
 		bar.size.x *= clampf(values[i]/100,0,1)
-		# A nearly empty energy bar blinks: this guard is about to fall asleep.
-		var blink=i==2 and mode=="oyun" and record.st!="out" and record.en<15 and fmod(model.s.run,1.0)<0.5
-		if blink:
-			bar=Rect2(9,bar.position.y,w-18,4)
-		draw_rect(bar,METER_COLORS[0] if blink else METER_COLORS[i])
+		draw_rect(bar,METER_COLORS[i])
+
+func draw_survivor(values:Array) -> void:
+	var w=size.x
+	var tall=size.y>=335
+	var compact_row=size.y<216
+	var task=model.job_text(record)
+	if transferring:
+		task="İptal" if active else "Dışarıda" if record.st=="out" else "Takas" if record.arm!="" else "Ver"
+	var accent=METER_COLORS[0] if record.st in model.HELPLESS else GOLD if transferring else MINT
+	if tall:
+		draw_portrait(Vector2(w/2,83),59)
+		caption(cdata.n,8,177,w-16,32,GOLD if active else TEXT,true,true)
+		caption(cdata.j,8,202,w-16,18,SECONDARY,true)
+		caption(task,8,231,w-16,22,accent,true,true)
+	else:
+		var r=23 if compact_row else 30
+		draw_portrait(Vector2(r+10,r+11),r)
+		var start=r*2+19
+		var space=w-start-(50 if weapon_button else 8)
+		caption(cdata.n,start,32,space,22,GOLD if active else TEXT,false,true)
+		caption(cdata.j,start,54,space,16,SECONDARY)
+		caption(task,12,76 if compact_row else 96,w-24,18,accent,false,true)
+	var first=264 if tall else 95 if compact_row else 122
+	var step=(size.y-first-13)/3.0
+	var names=["Sağlık","Tokluk","Enerji","Moral"]
+	for i in range(4):
+		var y=roundf(first+step*i)
+		var warning=i==2 and record.st!="out" and record.en<15 and fmod(model.s.run,1.0)<0.5
+		var color=METER_COLORS[0] if warning else METER_COLORS[i]
+		caption(names[i],12,y,54,16,SECONDARY)
+		var track=Rect2(70,y-9,w-117,6)
+		draw_rect(track,Color("#111e1b"))
+		track.size.x*=clampf(values[i]/100,0,1)
+		draw_rect(track,color)
+		caption(str(roundi(values[i])),w-42,y,36,17,color,true,true)
+
 
 func _get_drag_data(_pos: Vector2) -> Variant:
 	if transferring or OS.has_feature("mobile") or mode != "oyun" or not model.free_person(record):

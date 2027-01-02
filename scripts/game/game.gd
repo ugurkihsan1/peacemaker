@@ -77,7 +77,10 @@ var quick_actions: HBoxContainer
 var destinations: Button
 var scouting: Button
 var caring: Button
-var team_panel: PanelContainer
+var team_panel: ColorRect
+var team_sheet: Panel
+var team_title: Label
+var team_close: Button
 var team_arrow: Button
 var info_panel: PanelContainer
 var info_button: Button
@@ -87,7 +90,7 @@ var profile_job: Label
 var profile_stats: Array[Label]=[]
 var team_info: Label
 var transfer_button: Button
-var team_slide: Tween
+var team_motion: Tween
 var viewed_id=""
 var expanded=false
 var task_page="main"
@@ -691,6 +694,10 @@ func toggle_sound() -> void:
 func _input(event: InputEvent) -> void:
 	if not is_instance_valid(sound_panel):
 		return
+	if team_panel.visible and event.is_action_pressed("ui_cancel"):
+		toggle_team()
+		get_viewport().set_input_as_handled()
+		return
 	if help_dialog.visible and event.is_action_pressed("ui_cancel"):
 		help_dialog.hide()
 		get_viewport().set_input_as_handled()
@@ -780,6 +787,7 @@ func select_character(id:String) -> void:
 		weapon_transfer=false
 		selected_id=id
 	elif selected_room>=0 and g.s.rooms[selected_room].t!="atolye":
+		close_team()
 		assign_drop(id,selected_room)
 		return
 	else:
@@ -880,11 +888,11 @@ func add_card(parent:Node,id:String,mode:String,on:bool,callback:Callable) -> vo
 func card_grid(count:int) -> GridContainer:
 	roster=GridContainer.new()
 	roster.columns=selection_columns() if g.s.p=="sec" else clampi(count if count<=5 else ceili(count/2.0),1,5)
-	var gap=8 if g.s.p=="sec" else 3
+	var gap=3 if g.s.p=="goc" else 10
 	roster.add_theme_constant_override("h_separation",gap)
 	roster.add_theme_constant_override("v_separation",gap)
 	if g.s.p=="oyun":
-		team_panel.add_child(roster)
+		team_sheet.add_child(roster)
 	else:
 		panel_body.add_child(roster)
 	return roster
@@ -952,19 +960,29 @@ func build_speed_controls() -> void:
 
 func layout_speed_controls() -> void:
 	var top=8.0
-	for overlay in [team_panel,info_panel]:
-		if overlay.visible and stage.size.x<72+overlay.size.x+72:
-			top=maxf(top,overlay.size.y+16)
+	if info_panel.visible and stage.size.x<144+info_panel.size.x:
+		top=info_panel.size.y+16
 	for i in range(speed_buttons.size()):
 		speed_buttons[i].position.y=top+i*60
 
 func build_team_panel() -> void:
-	team_panel=PanelContainer.new()
-	team_panel.add_theme_stylebox_override("panel",style(BG,4))
-	stage.add_child(team_panel)
-	team_panel.offset_top=8
-	team_panel.offset_right=460
-	team_panel.minimum_size_changed.connect(func():team_panel.size.y=0)
+	team_panel=ColorRect.new()
+	team_panel.color=Color("#091210d9")
+	add_child(team_panel)
+	team_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	team_sheet=Panel.new()
+	team_sheet.add_theme_stylebox_override("panel",style(BG,18))
+	team_panel.add_child(team_sheet)
+	team_title=label(team_sheet,"Ekip",30,INK)
+	team_title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	team_title.autowrap_mode=TextServer.AUTOWRAP_OFF
+	team_title.clip_text=true
+	team_close=hud_button(team_sheet,"Kapat  ×",112,toggle_team)
+	team_close.add_theme_stylebox_override("normal",style(PANEL,10))
+	team_panel.gui_input.connect(func(event):
+		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+			toggle_team())
+	root.resized.connect(arrange_team)
 	info_panel=PanelContainer.new()
 	info_panel.add_theme_stylebox_override("panel",style(PANEL,16))
 	stage.add_child(info_panel)
@@ -972,9 +990,8 @@ func build_team_panel() -> void:
 	info_panel.offset_left=72
 	info_panel.offset_right=532
 	stage.resized.connect(layout_speed_controls)
-	for overlay in [team_panel,info_panel]:
-		overlay.resized.connect(layout_speed_controls)
-		overlay.visibility_changed.connect(layout_speed_controls)
+	info_panel.resized.connect(layout_speed_controls)
+	info_panel.visibility_changed.connect(layout_speed_controls)
 	info_panel.minimum_size_changed.connect(func():info_panel.size.y=0)
 	var body=vbox(info_panel,10)
 	var heading=hbox(body,8)
@@ -1002,9 +1019,9 @@ func build_team_panel() -> void:
 		profile_stats.append(stat)
 	team_info=label(body,"",19,INK)
 	transfer_button=button(body,"Silahı ver",begin_transfer)
-	team_arrow=hud_button(stage,"›",56,toggle_team)
+	team_arrow=hud_button(stage,"",56,toggle_team)
 	team_arrow.icon=preload("res://assets/hud/crew.svg")
-	team_arrow.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	team_arrow.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	team_arrow.add_theme_constant_override("h_separation",1)
 	team_arrow.add_theme_font_size_override("font_size",25)
 	team_arrow.accessibility_name="Ekip"
@@ -1033,11 +1050,44 @@ func toggle_team() -> void:
 			refresh_panel()
 		return
 	close_team()
-	team_arrow.text="‹"
-	team_arrow.tooltip_text="Ekibi kapat"
-	team_panel.visible=true
-	team_slide=create_tween()
-	team_slide.tween_property(team_panel,"position:x",72,0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	arrange_team()
+	team_panel.show()
+	team_motion=create_tween()
+	team_motion.tween_property(team_sheet,"scale",Vector2.ONE,0.18).from(Vector2.ONE*0.94).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func arrange_team() -> void:
+	if not is_instance_valid(roster) or roster.get_parent()!=team_sheet or cards.is_empty():
+		return
+	var count=cards.size()
+	var available=root.size-Vector2(32,32)
+	var columns=mini(count,5 if available.x>=1000 else 4 if available.x>=780 else 3 if available.x>=570 else 2)
+	if count==6 and columns>3:
+		columns=3
+	var rows=ceili(float(count)/columns)
+	var width=minf(available.x,columns*250+32)
+	width=maxf(width,minf(480,available.x))
+	var height=minf(available.y,94+rows*(386 if rows==1 else 270)+(rows-1)*10)
+	team_sheet.size=Vector2(width,height)
+	team_sheet.position=root.position+((root.size-team_sheet.size)/2).floor()
+	team_sheet.pivot_offset=team_sheet.size/2
+	team_title.position=Vector2(22,10)
+	team_title.size=Vector2(width-166,54)
+	team_title.text="Ekip  ·  %d kişi" % count
+	if choosing_worker:
+		team_title.text="Görevli seç"
+	elif weapon_transfer:
+		team_title.text=g.person_name(selected_id)+"  →  Alıcı seç"
+	elif selected_id!="":
+		team_title.text="Ekip  ·  "+g.person_name(selected_id)
+	team_close.position=Vector2(width-128,10)
+	team_close.size=Vector2(112,54)
+	roster.columns=columns
+	roster.position=Vector2(16,76)
+	roster.size=Vector2(width-32,height-94)
+
+func _notification(what:int) -> void:
+	if what==NOTIFICATION_DRAG_BEGIN and is_instance_valid(team_panel) and team_panel.visible:
+		close_team()
 
 func toggle_info() -> void:
 	if weapon_transfer:
@@ -1055,13 +1105,11 @@ func toggle_info() -> void:
 	refresh_team_info()
 
 func close_team() -> void:
-	if team_slide:
-		team_slide.kill()
-	team_arrow.text="›"
+	if team_motion:
+		team_motion.kill()
+		team_sheet.scale=Vector2.ONE
 	team_arrow.tooltip_text="Ekip"
 	team_panel.visible=false
-	team_panel.position.x=-460
-	team_panel.size.x=460
 	info_panel.visible=false
 	info_button.text="Bilgi"
 
@@ -1176,8 +1224,8 @@ func refresh_panel() -> void:
 	if [selected_id,selected_room]!=previous_selection:
 		task_page="main"
 	var vertical=panel.scroll_vertical
-	if is_instance_valid(roster) and roster.get_parent()==team_panel:
-		team_panel.remove_child(roster)
+	if is_instance_valid(roster) and roster.get_parent()==team_sheet:
+		team_sheet.remove_child(roster)
 		roster.queue_free()
 	roster=null
 	for child in panel_body.get_children():
@@ -1310,6 +1358,7 @@ func render_team() -> void:
 	for x in s.team:
 		var id=x.id
 		add_card(row,id,"oyun",selected_id==id,func():select_character(id))
+	arrange_team()
 	if selected_id=="" and selected_room<0:
 		var summary=hbox(panel_body,12)
 		summary.size_flags_vertical=Control.SIZE_EXPAND_FILL

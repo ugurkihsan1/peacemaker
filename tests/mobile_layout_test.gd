@@ -30,7 +30,7 @@ func check_layout(game, caption:String) -> void:
 		check(stage_rect.end.x<=w+1 and stage_rect.end.y<=h+1 and stage_rect.size.y>=320,caption+" — camp visible")
 	for card in game.cards:
 		if game.g.s.p=="oyun":
-			check(card.get_parent().get_parent()==game.team_panel,caption+" — card belongs to upper strip")
+			check(card.get_parent().get_parent()==game.team_sheet,caption+" — card belongs to crew screen")
 			continue
 		check(panel_rect.encloses(card.get_global_rect()),caption+" — "+card.cdata.n+" visible without scrolling")
 	check(panel_rect.end.x<=w+1 and panel_rect.end.y<=h+1 and panel_rect.size.y>0,caption+" — panel fits")
@@ -240,7 +240,7 @@ func _run() -> void:
 	game.team_arrow.pressed.emit()
 	await settle()
 	check(game.team_panel.visible and not game.info_panel.visible,"arrow opens portraits")
-	check(game.speed_buttons[0].position.y>=game.team_panel.get_rect().end.y,"portrait roster leaves speed controls accessible")
+	check(game.get_global_rect().encloses(game.team_sheet.get_global_rect()),"portrait crew sheet fits")
 	check(game.cards[0].weapon_button.icon!=null,"starting axe is visible")
 	game.cards[0].weapon_button.pressed.emit()
 	await settle()
@@ -262,8 +262,8 @@ func _run() -> void:
 	game.cards[0].pressed.emit()
 	await settle()
 	check(game.team_panel.visible and game.team_panel.size.y>=game.roster.size.y,"roster remains framed after switching")
-	game.team_arrow.pressed.emit()
-	check(not game.team_panel.visible and game.selected_id=="defne","arrow closes roster without clearing selection")
+	game.team_close.pressed.emit()
+	check(not game.team_panel.visible and game.selected_id=="defne","close button dismisses roster without clearing selection")
 	game.info_button.pressed.emit()
 	await settle()
 	game.step_profile(1)
@@ -284,8 +284,16 @@ func _run() -> void:
 	check_layout(game,"nine-person camp")
 	game.team_arrow.pressed.emit()
 	await settle()
-	check(game.roster.columns==5 and game.cards.size()==9,"nine portraits in two rows")
-	game.team_arrow.pressed.emit()
+	check(game.roster.columns==2 and game.cards.size()==9,"nine portraits on a narrow screen")
+	for card in game.cards:
+		check(game.team_sheet.get_global_rect().encloses(card.get_global_rect()),"all crew cards fit")
+	for resolution in [Vector2i(1280,720),Vector2i(768,1024),Vector2i(540,960)]:
+		root.size=resolution
+		await settle()
+		check(game.get_global_rect().encloses(game.team_sheet.get_global_rect()),"crew sheet fits "+str(resolution))
+		for card in game.cards:
+			check(game.team_sheet.get_global_rect().encloses(card.get_global_rect()),"crew card fits "+str(resolution))
+	game.team_close.pressed.emit()
 	g.talk(g.s.team[0],"Acıktım")
 	g.quiet_routine_speech()
 	check(g.s.team[0].sayT>0,"needs visible at rest")
@@ -319,7 +327,7 @@ func _run() -> void:
 		var materials=g.s.m
 		g.update_person(actor,0.1)
 		check(g.s.door[side]>before and g.s.m<materials,title+" repairs adjacent fence")
-		game.team_arrow.pressed.emit()
+		check(not game.team_panel.visible,"guard assignment closes roster")
 	g.send_out("kemal","kamp")
 	game.select_room(5)
 	await settle()

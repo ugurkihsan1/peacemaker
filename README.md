@@ -22,7 +22,7 @@ Hedef Godot 4.3+; bu aktarım Godot 4.8 ile headless test edildi. Windows/macOS 
 - Sargı, ağrı kesici, bozuk tabanca onarımı, ortak kitap, anma duvarı ve erzakla haraç.
 - Orijinal 62 saniye gündüz / 42 saniye gece, hava olayları, çitler ve düşmanlar.
 - Kapıya gelen yabancıları sorgula, içeri al veya reddet; gizli özellikler ve çete haracı.
-- Yeni oyunda ilk seçtiğin karakter baltayla başlar. Sol üstteki ekip listesinden silaha, ardından alıcıya dokun. İki kişi de silahlıysa silahlarını takas ederler.
+- Yeni oyunda ilk seçtiğin karakter baltayla başlar. Sol üstten ekip ekranını aç. Silahı aktarmak için önce silaha, ardından alıcıya dokun. İki kişi de silahlıysa silahlarını takas ederler.
 - Zombiler kat değiştirirken ortadaki merdiveni kullanır. Silahsızlar çit onarabilir. Kuleden ateş etmek için tabanca veya av tüfeği gerekir.
 - Orman, okul, benzinlik, köprü ve kasaba; araç ve yük kapasitesiyle göç.
 - Otomatik yerel kayıt ve yükleme. Godot kayıt biçimi HTML'nin localStorage kaydıyla uyumlu değildir.
